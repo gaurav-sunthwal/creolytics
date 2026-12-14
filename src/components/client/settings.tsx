@@ -1,0 +1,98 @@
+"use client";
+
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { Avatar } from "@/components/avatar";
+import { Chip } from "@/components/badges";
+import { Field } from "@/components/field";
+import { Loaded, PageHeader, Panel } from "@/components/page";
+import { Switch } from "@/components/switch";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAction } from "@/hooks/use-action";
+import { accountService } from "@/lib/services/account";
+import type { Client, Member } from "@/types";
+
+const ALERTS = [["requests", "List decisions", "When an admin approves or rejects a list"], ["fresh", "New creators", "A weekly summary of new creators in your categories"], ["credits", "Low credits", "When you have 10 credits left"]] as const;
+
+export function ClientSettings() {
+  const query = useQuery({ queryKey: ["account"], queryFn: accountService.get });
+  return (
+    <>
+      <PageHeader title="Settings">Your company, your team and what we email you about.</PageHeader>
+      <Loaded query={query}>
+        {({ client, members }) => (
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <div className="space-y-5"><Profile key={client.company} client={client} owner={members[0]} /><Alerts /></div>
+            <Team client={client} members={members} />
+          </div>
+        )}
+      </Loaded>
+    </>
+  );
+}
+
+const companySchema = z.object({ company: z.string().trim().min(2, "Enter your company name.").max(60, "Keep it under 60 characters.") });
+
+function Profile({ client, owner }: { client: Client; owner?: Member }) {
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm({ resolver: zodResolver(companySchema), defaultValues: { company: client.company } });
+  const save = useAction(accountService.rename, () => "Company details saved");
+  return (
+    <Panel title="Profile and company">
+      <form noValidate className="space-y-5 p-5 pt-1" onSubmit={handleSubmit((v) => save.run([v.company]))}>
+        <div className="flex items-center gap-4"><Avatar name={owner?.name ?? client.company} className="size-12 text-base" /><div><p className="font-medium">{owner?.name}</p><p className="text-small text-muted-foreground">{owner?.email}</p></div></div>
+        <Field id="company" label="Company name" hint="Appears in the watermark on your approved lists." error={errors.company?.message}><Input id="company" aria-invalid={!!errors.company} autoComplete="organization" {...register("company")} /></Field>
+        <dl className="grid grid-cols-2 gap-4 text-small"><div><dt className="text-muted-foreground">Client ID</dt><dd className="mt-0.5 font-mono">{client.id}</dd></div><div><dt className="text-muted-foreground">Account type</dt><dd className="mt-0.5">{client.type}</dd></div></dl>
+        <div className="flex justify-end"><Button type="submit" disabled={!isDirty} loading={save.busy}>Save changes</Button></div>
+      </form>
+    </Panel>
+  );
+}
+
+const inviteSchema = z.object({ name: z.string().trim().min(2, "Enter a name."), email: z.email("Enter a valid email address.") });
+
+function Team({ client, members }: { client: Client; members: Member[] }) {
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({ resolver: zodResolver(inviteSchema), defaultValues: { name: "", email: "" } });
+  const invite = useAction(accountService.invite, (_, name) => ({ title: `${name} invited`, description: "This is a demo, so no email was sent." }));
+  const remove = useAction(accountService.removeMember, () => "Member removed");
+  return (
+    <Panel title="Team" note={`${members.length} of ${client.seats} seats used`}>
+      <ul className="divide-y border-y">
+        {members.map((m) => (
+          <li key={m.id} className="flex items-center gap-3 px-5 py-3">
+            <Avatar name={m.name} />
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{m.name}</span><span className="block truncate text-small text-muted-foreground">{m.email}</span></span>
+            <Chip tone={m.status === "invited" ? "warn" : "grey"}>{m.status === "invited" ? "Invited" : m.role}</Chip>
+            {m.role !== "Owner" && <Button size="sm" variant="ghost" aria-label={`Remove ${m.name}`} disabled={remove.busy} onClick={() => remove.run([m.id])}>Remove</Button>}
+          </li>
+        ))}
+      </ul>
+      <form noValidate className="grid gap-4 p-5 sm:grid-cols-2" onSubmit={handleSubmit((v) => invite.run([v.name, v.email], () => reset()))}>
+        <Field id="member-name" label="Name" error={errors.name?.message}><Input id="member-name" aria-invalid={!!errors.name} {...register("name")} /></Field>
+        <Field id="member-email" label="Work email" error={errors.email?.message}><Input id="member-email" type="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
+        <Button type="submit" variant="outline" className="sm:col-span-2 sm:justify-self-end" loading={invite.busy}>Invite member</Button>
+      </form>
+    </Panel>
+  );
+}
+
+function Alerts() {
+  // shortcut: kept in memory only, move into accountService when there is an email service to act on it.
+  const [on, setOn] = useState<Record<string, boolean>>({ requests: true, fresh: true, credits: false });
+  return (
+    <Panel title="Email notifications">
+      <ul className="divide-y border-t">
+        {ALERTS.map(([key, title, note]) => (
+          <li key={key} className="flex items-center justify-between gap-4 px-5 py-3.5">
+            <span><span className="block font-medium">{title}</span><span className="block text-small text-muted-foreground">{note}</span></span>
+            <Switch label={title} checked={on[key]} onChange={(v) => { setOn({ ...on, [key]: v }); toast.success(`${title} emails turned ${v ? "on" : "off"}`); }} />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}

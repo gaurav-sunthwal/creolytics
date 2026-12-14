@@ -1,0 +1,18 @@
+import type { Metadata } from "next";
+import { Legal } from "@/components/marketing/legal";
+import { site } from "@/config/site";
+
+export const metadata: Metadata = { title: "Privacy", description: `How ${site.name} handles personal data.`, alternates: { canonical: "/privacy" } };
+
+// TODO legal review, including the Digital Personal Data Protection Act, 2023.
+export default function Page() {
+  return (
+    <Legal title="Privacy" intro="What we collect, why we collect it, and how to have it removed." sections={[
+      ["Creators", ["We record public profile details, such as handle, followers and recent post stats. With the creator's agreement we also record contact details and rates.", "Contact details stay hidden until a paying client unlocks them. Each unlock is logged with the client's name and the time."]],
+      ["Clients", ["We keep your company name, your team's names and emails, and a record of what your account searched, unlocked and requested.", "We use that record to run your account, send invoices and spot misuse."]],
+      ["Who sees the data", ["Our analysts see only the records they added. Admins can see everything, and their actions are logged too. We don't sell personal data."]],
+      ["Having data corrected or removed", [`Creators and clients can ask for a copy, a correction or removal at any time. Write to ${site.supportEmail} from the account or email in question.`]],
+      ["This demo", ["The demo stores everything in your own browser. Clear it from the account menu with Reset demo data."]],
+    ]} />
+  );
+}
