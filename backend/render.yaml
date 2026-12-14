@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: creolytics-api
+    runtime: python
+    rootDir: backend
+    # Same region as the Neon database (ap-southeast-1). Elsewhere every query pays ~100 ms of network.
+    region: singapore
+    plan: free  # Move to starter before taking real payments: free instances sleep and restart.
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    # Migrations run on every start; safe with one instance.
+    startCommand: uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: FIREBASE_CREDENTIALS
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
