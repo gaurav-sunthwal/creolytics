@@ -70,7 +70,7 @@ export function DemoForm() {
       <Field id="date" label="Date" error={errors.date?.message} className="sm:col-span-2"><Input id="date" type="date" aria-invalid={!!errors.date} {...register("date")} /></Field>
       <fieldset className="sm:col-span-2">
         <legend className="mb-1.5 text-sm font-medium">Time (IST)</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{SLOTS.map((t) => <label key={t} className={cn("flex h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium transition-colors hover:border-[#cfd2da] has-checked:border-primary has-checked:bg-secondary has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/40", errors.time && "border-destructive")}><input type="radio" value={t} className="sr-only" {...register("time")} />{t}</label>)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{SLOTS.map((t) => <label key={t} className={cn("flex h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium transition-colors hover:border-border-strong has-checked:border-primary has-checked:bg-secondary has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/40", errors.time && "border-destructive")}><input type="radio" value={t} className="sr-only" {...register("time")} />{t}</label>)}</div>
         {errors.time && <p role="alert" className="mt-1.5 text-small text-destructive">{errors.time.message}</p>}
       </fieldset>
       <Field id="brief" label="What are you planning? (optional)" error={errors.brief?.message} className="sm:col-span-2"><Textarea id="brief" placeholder="Ten skincare creators in Maharashtra, around ₹15,000 each" {...register("brief")} /></Field>

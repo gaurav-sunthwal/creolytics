@@ -90,7 +90,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
               <motion.button
                 key={c.label} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.18, ease }}
                 onClick={() => set(c.clear)} aria-label={`Remove filter: ${c.label}`}
-                className="focus-ring touch-target flex min-h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-small font-medium text-primary hover:bg-[#e0e6ff]"
+                className="focus-ring touch-target flex min-h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-small font-medium text-primary hover:bg-secondary-hover"
               >
                 {c.label} <X className="size-3.5" />
               </motion.button>

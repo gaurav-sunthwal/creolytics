@@ -44,7 +44,7 @@ export function Shortlists() {
               <ul className="flex gap-2 max-xl:-mx-1 max-xl:overflow-x-auto max-xl:p-1 xl:flex-col">
                 {lists.map((l) => (
                   <li key={l.id} className="max-xl:w-60 max-xl:shrink-0">
-                    <Link href={`/app/shortlists?list=${l.id}`} scroll={false} aria-current={l === list ? "true" : undefined} className={cn("focus-ring block rounded-xl border bg-card p-4 transition-colors hover:border-[#cfd2da]", l === list && "border-primary hover:border-primary")}>
+                    <Link href={`/app/shortlists?list=${l.id}`} scroll={false} aria-current={l === list ? "true" : undefined} className={cn("focus-ring block rounded-xl border bg-card p-4 transition-colors hover:border-border-strong", l === list && "border-primary hover:border-primary")}>
                       <span className="block truncate font-medium">{l.name}</span>
                       <span className="mt-2 flex min-h-6 items-center justify-between gap-2 text-small text-muted-foreground">{count(l.creatorIds.length, "creator")}{l.request && <StatusChip status={l.request.status} />}</span>
                     </Link>

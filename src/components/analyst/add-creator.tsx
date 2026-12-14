@@ -189,7 +189,7 @@ function AddForm({ entry, start }: { entry?: Creator; start?: string }) {
                 <div className="flex flex-wrap gap-2">
                   {LANGUAGES.map((l) => {
                     const on = field.value.includes(l);
-                    return <button key={l} type="button" aria-pressed={on} onClick={() => field.onChange(on ? field.value.filter((x) => x !== l) : [...field.value, l])} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-[#e9eaee] aria-pressed:bg-secondary aria-pressed:text-primary">{l}</button>;
+                    return <button key={l} type="button" aria-pressed={on} onClick={() => field.onChange(on ? field.value.filter((x) => x !== l) : [...field.value, l])} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover aria-pressed:bg-secondary aria-pressed:text-primary">{l}</button>;
                   })}
                 </div>
                 {errors.languages && <p role="alert" className="mt-1.5 text-small text-destructive">{errors.languages.message}</p>}

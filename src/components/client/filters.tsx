@@ -60,7 +60,7 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
       <legend className="mb-2 text-sm font-medium">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <button key={o} type="button" aria-pressed={f[key] === o} onClick={() => set({ [key]: f[key] === o ? "" : o })} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-[#e9eaee] aria-pressed:bg-secondary aria-pressed:text-primary">{o}</button>
+          <button key={o} type="button" aria-pressed={f[key] === o} onClick={() => set({ [key]: f[key] === o ? "" : o })} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover aria-pressed:bg-secondary aria-pressed:text-primary">{o}</button>
         ))}
       </div>
     </fieldset>

@@ -78,7 +78,7 @@ export function ShortlistVisual() {
           const on = picked.includes(c.id);
           return (
             <li key={c.id}>
-              <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-[#cfd2da] has-focus-visible:ring-3 has-focus-visible:ring-ring/40", on && "border-primary/40 bg-secondary/40")}>
+              <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-border-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/40", on && "border-primary/40 bg-secondary/40")}>
                 <input type="checkbox" checked={on} onChange={() => setPicked(on ? picked.filter((x) => x !== c.id) : [...picked, c.id])} className="size-4 accent-primary outline-none" />
                 <Avatar name={c.name} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{maskName(c.name)}</span><span className="block text-xs text-muted-foreground">{c.category}, {c.city}</span></span>
                 <span className="font-mono text-small">{inr(c.ratePerReel)}</span>

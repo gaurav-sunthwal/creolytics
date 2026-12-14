@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
-import { Anek_Latin, Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Figtree, Geist, Geist_Mono } from "next/font/google";
 import { AppProvider } from "@/components/app-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { site } from "@/config/site";
 import "./globals.css";
 
 const body = Geist({ variable: "--font-body", subsets: ["latin"] });
-// Marketing headlines only. Ek Type, an Indian foundry, drew Anek for Indian scripts.
-const display = Anek_Latin({ variable: "--font-anek", subsets: ["latin"], axes: ["wdth"] });
+// Headlines: a round geometric sans at weight 500, close to Mixpanel's Apercu.
+const display = Figtree({ variable: "--font-display", subsets: ["latin"] });
 const numbers = Geist_Mono({ variable: "--font-numbers", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   openGraph: { siteName: site.name, type: "website", locale: "en_IN" },
   twitter: { card: "summary_large_image" },
 };
+
+export const viewport: Viewport = { themeColor: "#2f594b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -1,7 +1,7 @@
 import type { Plan, Role } from "../types/index.ts";
 
 // Rename the product here. Every page, the browser tab, the share image and the support email read from this file.
-const name = "CreatorBase";
+const name = "Creolytics";
 
 export const site = {
   name,

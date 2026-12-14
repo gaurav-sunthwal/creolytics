@@ -11,7 +11,7 @@ export function CreatorCard({ creator: c, onOpen, onUnlock, busy, children }: {
   creator: ClientCreator; onOpen: (id: string) => void; onUnlock: (id: string) => void; busy?: boolean; children?: React.ReactNode;
 }) {
   return (
-    <article className="flex flex-col rounded-xl border bg-card p-5 transition-colors hover:border-[#cfd2da]">
+    <article className="flex flex-col rounded-xl border bg-card p-5 transition-colors hover:border-border-strong">
       <div className="flex items-start gap-3">
         <button onClick={() => onOpen(c.id)} className="focus-ring group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left">
           <Avatar name={c.name} className="size-11 text-sm" />

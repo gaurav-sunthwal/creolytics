@@ -53,7 +53,7 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
       </TableHeader>
       <TableBody>
         {creators.map((c) => (
-          <TableRow key={c.id} data-testid="creator-row" data-state={selected?.includes(c.id) ? "selected" : undefined} className="bg-card data-[state=selected]:bg-[#f6f8ff]">
+          <TableRow key={c.id} data-testid="creator-row" data-state={selected?.includes(c.id) ? "selected" : undefined} className="bg-card data-[state=selected]:bg-secondary/50">
             {selected && onSelect && (
               <TableCell><Checkbox label={`Select ${c.name}`} checked={selected.includes(c.id)} onChange={() => onSelect(selected.includes(c.id) ? selected.filter((id) => id !== c.id) : [...selected, c.id])} /></TableCell>
             )}

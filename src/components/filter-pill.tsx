@@ -16,8 +16,8 @@ export function FilterPill({ label, value, options, onChange, required }: {
         aria-label={label}
         size="sm"
         className={cn(
-          "touch-target rounded-full! border-transparent bg-muted text-small font-medium hover:border-transparent hover:bg-[#e9eaee]",
-          value && !required && "bg-secondary text-primary hover:bg-[#e0e6ff] [&_svg]:text-primary!",
+          "touch-target rounded-full! border-transparent bg-muted text-small font-medium hover:border-transparent hover:bg-muted-hover",
+          value && !required && "bg-secondary text-primary hover:bg-secondary-hover [&_svg]:text-primary!",
         )}
       >
         <SelectValue />

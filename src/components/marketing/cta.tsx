@@ -1,17 +1,25 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Photo } from "@/components/marketing/photo";
+import mark from "@/assets/logo-mark.png";
+import { Reveal } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 
-/** Closing scene. The lake's empty sky holds the words, so keep the title short. */
-export function Cta({ title = "Your next ten creators are already in here", text }: { title?: string; text?: string }) {
+/** Closing call to action: one deep forest panel, the heron standing in the corner. */
+export function Cta({ title = "Your next ten creators are already in here", text = "No card required. Start with free unlocks and see the data for yourself." }: { title?: string; text?: string }) {
   return (
-    <section className="relative min-h-[620px] overflow-hidden bg-[#e6e6e8] lg:min-h-[min(66vw,980px)]">
-      <div className="absolute inset-x-0 bottom-0 h-[420px] mask-t-from-75% lg:h-[min(66vw,980px)] lg:mask-none"><Photo name="jaipur" sizes="100vw" decorative className="object-top" /></div>
-      <div className="wrap relative pt-14 text-center lg:pt-16">
-        <h2 className="mx-auto max-w-3xl text-[clamp(2.5rem,1.6rem+3.6vw,4.75rem)] leading-[0.98]">{title}</h2>
-        {text && <p className="mx-auto mt-3 max-w-lg text-balance text-foreground">{text}</p>}
-        <div className="mt-6 flex flex-wrap justify-center gap-3"><Button asChild size="lg" variant="dark"><Link href="/signup">Start free trial</Link></Button><Button asChild size="lg" variant="outline"><Link href="/book-demo">Book a demo</Link></Button></div>
-      </div>
+    <section className="wrap py-16 lg:py-24">
+      <Reveal className="relative overflow-hidden rounded-[28px] bg-deep px-6 py-16 text-center text-white sm:px-12 lg:py-24">
+        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(50%_70%_at_20%_110%,color-mix(in_srgb,var(--sage)_45%,transparent),transparent_70%),radial-gradient(40%_60%_at_95%_-10%,color-mix(in_srgb,var(--sand)_30%,transparent),transparent_70%)]" />
+        <div aria-hidden className="absolute right-12 bottom-0 hidden rounded-t-[28px] bg-linen px-7 pt-7 pb-3 lg:block"><Image src={mark} alt="" className="h-36 w-auto origin-bottom hover:animate-nod" /></div>
+        <div className="relative">
+          <h2 className="mx-auto max-w-3xl text-[clamp(2.25rem,1.6rem+3vw,4rem)] leading-[1.04]">{title}</h2>
+          {text && <p className="mx-auto mt-4 max-w-lg text-lead text-balance text-white/75">{text}</p>}
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Button asChild size="lg" className="bg-white text-foreground hover:bg-linen"><Link href="/signup">Get started free</Link></Button>
+            <Button asChild size="lg" variant="outline" className="border-white/30 bg-transparent text-white hover:border-white/60 hover:bg-white/10"><Link href="/book-demo">Book a demo</Link></Button>
+          </div>
+        </div>
+      </Reveal>
     </section>
   );
 }

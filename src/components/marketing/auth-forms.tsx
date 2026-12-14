@@ -72,7 +72,7 @@ export function SignupForm() {
           <legend className="mb-1.5 text-sm font-medium">I work at</legend>
           <div className="grid grid-cols-2 gap-3">
             {([["Brand", "A brand", Store], ["Agency", "An agency", Building2]] as const).map(([value, label, Icon]) => (
-              <label key={value} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 font-medium transition-colors hover:border-[#cfd2da] has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/40"><input type="radio" value={value} className="sr-only" {...register("type")} /><Icon className="size-5 text-primary" strokeWidth={1.75} /> {label}</label>
+              <label key={value} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 font-medium transition-colors hover:border-border-strong has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/40"><input type="radio" value={value} className="sr-only" {...register("type")} /><Icon className="size-5 text-primary" strokeWidth={1.75} /> {label}</label>
             ))}
           </div>
         </fieldset>

@@ -45,7 +45,7 @@ export function ProfileAnatomy() {
   return (
     <div className="mt-14 grid gap-12 lg:grid-cols-[1fr_minmax(0,460px)_1fr] lg:gap-0">
       <div className="max-lg:order-2"><Callouts items={left} side="left" /></div>
-      <Reveal className="overflow-hidden rounded-2xl border bg-card shadow-[0_24px_64px_-24px_rgba(11,11,15,0.18)]">
+      <Reveal className="overflow-hidden rounded-2xl border bg-card shadow-[0_24px_64px_-24px_rgba(16,36,29,0.22)]">
         <div className="flex items-center gap-4 p-6">
           <Avatar name={creator.name} className="size-14 text-lg" />
           <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-[-0.03em]">{maskName(creator.name)} <Rising /></p><p className="text-small text-muted-foreground">{creator.category}, {creator.city}. Verified {daysSinceCheck(creator)} days ago</p></div>

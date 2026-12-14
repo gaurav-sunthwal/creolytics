@@ -12,7 +12,7 @@ import { ease } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
 
-const link = "focus-ring group inline-flex min-h-10 items-center gap-1 rounded-lg px-3.5 text-[15px] font-medium text-body transition-colors hover:text-foreground data-[state=open]:text-foreground";
+const link = "focus-ring group inline-flex min-h-10 items-center gap-1 rounded-lg px-3.5 whitespace-nowrap text-[15px] font-medium text-body transition-colors hover:text-foreground data-[state=open]:text-foreground";
 
 function MenuPanel({ items }: { items: typeof productLinks }) {
   return (
@@ -47,7 +47,7 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background print:hidden">
+    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md backdrop-saturate-150 print:hidden">
       <a href="#main" className="sr-only z-50 rounded-lg bg-dark px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
       <div className="wrap flex h-[68px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" aria-label={`${site.name} home`} className="focus-ring flex min-h-11 items-center justify-self-start rounded-lg"><Logo /></Link>
@@ -67,7 +67,8 @@ export function Navbar() {
         </Nav.Root>
         <div className="flex items-center gap-2 justify-self-end">
           <Link href="/login" className={`${link} max-sm:hidden`}>Log in</Link>
-          <Button asChild variant="dark" className="h-10 px-4.5 max-sm:hidden"><Link href="/book-demo">Book a demo</Link></Button>
+          <Button asChild variant="outline" className="h-10 px-4.5 max-xl:hidden"><Link href="/book-demo">Book a demo</Link></Button>
+          <Button asChild className="h-10 px-4.5 max-sm:hidden"><Link href="/signup">Get started free</Link></Button>
           <Button variant="ghost" size="icon" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" className="-mr-2.5 lg:hidden" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
         </div>
       </div>
@@ -81,7 +82,7 @@ export function Navbar() {
               </ul>
               <p className="mt-3 border-t pt-4 text-small text-muted-foreground">Free tools</p>
               <ul>{toolLinks.map(({ href, icon: Icon, title }) => <li key={href}><Link href={href} className="focus-ring flex min-h-12 items-center gap-3 rounded-lg font-medium"><Icon className="size-5 text-primary" strokeWidth={1.75} /> {title}</Link></li>)}</ul>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-5"><Button asChild variant="outline"><Link href="/login">Log in</Link></Button><Button asChild variant="dark"><Link href="/book-demo">Book a demo</Link></Button></div>
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-5"><Button asChild variant="outline"><Link href="/login">Log in</Link></Button><Button asChild><Link href="/signup">Get started free</Link></Button></div>
             </div>
           </motion.nav>
         )}

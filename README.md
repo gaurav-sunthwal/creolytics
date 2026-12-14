@@ -1,4 +1,4 @@
-# CreatorBase demo
+# Creolytics demo
 
 A clickable demo of a human-verified Instagram creator database for Indian brands. It has a marketing site, free tools and three apps (client, analyst, admin).
 

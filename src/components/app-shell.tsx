@@ -120,7 +120,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
           {role === "client" && <TopSearch />}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {session?.role === "client" && role === "client" && client && (
-              <Link href="/app/billing" data-testid="credits" className="focus-ring touch-target flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-small font-medium whitespace-nowrap text-primary transition-colors hover:bg-[#e0e6ff]">
+              <Link href="/app/billing" data-testid="credits" className="focus-ring touch-target flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-small font-medium whitespace-nowrap text-primary transition-colors hover:bg-secondary-hover">
                 <Coins className="size-4" /> <NumberFlow value={client.credits} locales="en-IN" /> <span className="max-[359px]:sr-only">credits</span>
               </Link>
             )}

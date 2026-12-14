@@ -66,9 +66,9 @@ export function HeroPreview() {
   ];
 
   return (
-    <div ref={root} onPointerDown={() => { taken.current = true; }} onKeyDown={() => { taken.current = true; }} className="overflow-hidden rounded-2xl border bg-card text-left shadow-[0_24px_64px_-24px_rgba(11,11,15,0.18)]">
+    <div ref={root} onPointerDown={() => { taken.current = true; }} onKeyDown={() => { taken.current = true; }} className="overflow-hidden rounded-2xl border bg-card text-left shadow-[0_24px_64px_-24px_rgba(16,36,29,0.22)]">
       <div className="flex h-13 items-center justify-between border-b px-4 sm:px-5">
-        <Logo className="text-[15px] [&_svg]:size-6" />
+        <Logo className="text-[15px] [&_img]:h-6" />
         <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs leading-none font-medium text-primary"><Coins className="size-3.5" /> <NumberFlow value={10 - open.length} /> credits</span>
       </div>
       <div className="space-y-3 border-b p-4 sm:p-5">
@@ -97,7 +97,7 @@ export function HeroPreview() {
               const unlocked = open.includes(c.id);
               const match = matches.includes(c.id);
               return (
-                <motion.tr key={c.id} layout="position" transition={{ duration: 0.5, ease }} className={cn("border-b whitespace-nowrap transition-colors duration-500 last:border-0 hover:bg-subtle *:h-[60px] *:px-3", searching && match && "bg-[#f4f6ff]")}>
+                <motion.tr key={c.id} layout="position" transition={{ duration: 0.5, ease }} className={cn("border-b whitespace-nowrap transition-colors duration-500 last:border-0 hover:bg-subtle *:h-[60px] *:px-3", searching && match && "bg-secondary/60")}>
                   <td className="pl-4! sm:pl-5!"><span className="flex items-center gap-3"><Avatar name={c.name} /><span><span className="block font-medium">{unlocked ? c.name : maskName(c.name)}</span><span className="block text-small text-muted-foreground">{unlocked ? `@${c.handle}` : c.city}</span></span></span></td>
                   <td className="max-md:hidden">{c.category}</td>
                   <td className="text-right font-mono text-small max-sm:hidden">{num(c.followers)}</td>
