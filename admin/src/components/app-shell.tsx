@@ -87,10 +87,12 @@ function SideNav({ role, id, onNavigate }: { role: Role; id: string; onNavigate?
           );
         })}
       </nav>
-      <div className="frame-brand mt-auto flex items-end gap-3 overflow-hidden rounded-2xl p-3.5 pb-0">
-        <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
-        <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
-      </div>
+      {!apiEnabled && (
+        <div className="frame-brand mt-auto flex items-end gap-3 overflow-hidden rounded-2xl p-3.5 pb-0">
+          <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
+          <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
+        </div>
+      )}
     </div>
   );
 }
