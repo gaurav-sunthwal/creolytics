@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from app.models import Client, Creator, CreatorContact
+from app.models import Client, Creator
 from app.rules import benchmark, for_client, js_round, mask_handle, mask_name, unlock_blocker
 
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
@@ -19,14 +19,14 @@ def creator(**kw) -> Creator:
 
 
 def test_locked_creator_has_no_contact_and_masked_identity():
-    out = for_client(creator(), CreatorContact(email="a@b.example", phone="+91 1", notes="n"), unlocked=False).model_dump(by_alias=True)
+    out = for_client(creator(), {"email": "a@b.example", "phone": "+91 1"}, unlocked=False, notes="n").model_dump(by_alias=True)
     assert out["name"] == "Riddhi M." and out["handle"] == "@ri••••••"
     assert out["email"] is None and out["phone"] is None and out["notes"] is None
     assert out["lastVerifiedAt"] == int(NOW.timestamp() * 1000)
 
 
 def test_unlocked_creator_shows_contact():
-    out = for_client(creator(), CreatorContact(email="a@b.example", phone="+91 1", notes="n"), unlocked=True)
+    out = for_client(creator(), {"email": "a@b.example", "phone": "+91 1"}, unlocked=True, notes="n")
     assert (out.name, out.handle, out.email, out.phone) == ("Riddhi Malvankar", "@riddhi.drapes", "a@b.example", "+91 1")
 
 

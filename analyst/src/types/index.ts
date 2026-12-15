@@ -2,7 +2,8 @@ export type Role = "client" | "analyst" | "admin";
 export type PlanName = "Starter" | "Growth" | "Agency";
 export type Tier = "Metro" | "Tier 2";
 export type Gender = "Female" | "Male" | "Non-binary";
-export type CreatorStatus = "pending" | "changes" | "live" | "rejected" | "inactive";
+/** draft → pending (submitted) → review → live | changes (needs changes) | rejected. inactive is archived. */
+export type CreatorStatus = "draft" | "pending" | "review" | "changes" | "live" | "rejected" | "inactive";
 export type RequestStatus = "pending" | "approved" | "rejected";
 export type Decision = "approve" | "reject" | "changes";
 
@@ -57,7 +58,7 @@ export type Client = {
   lastActiveAt: number;
 };
 
-export type Analyst = { id: string; name: string; email: string; avgMinutes: number; weeklyTarget: number; status: "active" | "invited" };
+export type Analyst = { id: string; name: string; email: string; avgMinutes: number; weeklyTarget: number; status: "active" | "invited" | "suspended" };
 export type Member = { id: string; clientId: string; name: string; email: string; role: "Owner" | "Member"; status: "active" | "invited" };
 export type Unlock = { clientId: string; creatorId: string; at: number; via: "single" | "list" };
 export type Shortlist = { id: string; clientId: string; name: string; creatorIds: string[]; notes: Record<string, string>; createdAt: number };

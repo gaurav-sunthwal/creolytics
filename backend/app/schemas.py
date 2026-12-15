@@ -117,7 +117,7 @@ class SavedSearchOut(Out):
 
 
 class CreatorFull(Out):
-    """A creator with everything, for the analyst who added it and for admins."""
+    """A creator for the analyst who added it and for admins. Contacts are masked; admins reveal them one by one."""
 
     id: str
     name: str
@@ -146,6 +146,20 @@ class CreatorFull(Out):
     decided_at: Ms | None = None
     review_comment: str | None = None
     report: dict[str, Any] | None = None
+    youtube_url: str | None = None
+    niches: list[str] = []
+    sub_niche: str = ""
+    content_types: list[str] = []
+    state: str = ""
+    payment_types: list[str] = []
+    rate_card: dict[str, Any] = {}
+    collabs: list[dict[str, Any]] = []
+    consent: dict[str, Any] | None = None
+    stats_unavailable: str | None = None
+    flags: list[str] = []
+    field_comments: dict[str, str] = {}
+    # Masked, always: {type: "r••••@gmail.com"}. email and phone repeat the masked values for older screens.
+    contacts: dict[str, str] = {}
     email: str = ""
     phone: str = ""
     notes: str = ""

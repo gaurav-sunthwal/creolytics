@@ -1,11 +1,29 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import CORS_ORIGINS
+from app.db import engine
 from app.routers import account, admin, analyst, creators, lists, me, saved_searches
 
-app = FastAPI(title="Creolytics API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Row-level security does nothing for a superuser or a BYPASSRLS role: say so loudly. See docs/security.md.
+    try:
+        with engine.connect() as c:
+            if c.execute(text("select rolsuper or rolbypassrls from pg_roles where rolname = current_user")).scalar():
+                logging.getLogger("uvicorn.error").error("SECURITY: the database role bypasses row-level security. Connect as creolytics_app.")
+    except Exception:  # noqa: BLE001  A sleeping database mustn't stop start-up.
+        pass
+    yield
+
+
+app = FastAPI(title="Creolytics API", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"], max_age=600)
 
@@ -16,6 +34,12 @@ async def no_store(request: Request, call_next):
     # Every response is per-account and may hold unlocked contacts: no browser, proxy or CDN may keep a copy.
     response.headers.setdefault("Cache-Control", "no-store")  # /plans opts in to caching; nothing else does.
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if request.url.path not in ("/docs", "/redoc"):  # The API returns JSON only; nothing in it may run or be framed.
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
 
 

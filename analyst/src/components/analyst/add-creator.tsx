@@ -1,210 +1,295 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
-import { AtSign, CircleCheck, Loader2, TriangleAlert } from "lucide-react";
-import { Controller, useForm, type DefaultValues } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
-import { Avatar } from "@/components/avatar";
+import { CircleCheck, Loader2, Plus, TriangleAlert, X } from "lucide-react";
 import { Field } from "@/components/field";
-import { Gauge } from "@/components/gauge";
-import { ease } from "@/components/motion";
 import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { CATEGORIES, CITIES, CITY_INFO, GENDERS, LANGUAGES } from "@/data/mock/options";
+import { CATEGORIES, CITIES, GENDERS, LANGUAGES } from "@/data/mock/options";
 import { useAction } from "@/hooks/use-action";
-import { num, pct } from "@/lib/format";
-import { parseHandle } from "@/lib/instagram";
+import { day, num, pct } from "@/lib/format";
 import { analystService } from "@/lib/services/analyst";
-import type { Creator, Gender, Profile } from "@/types";
+import { cn } from "@/lib/utils";
+import {
+  CONTACT_TYPES, CONTENT_TYPES, PAYMENT_TYPES, RATE_KEYS, SOURCES, type ContactSource, type ContactType, type EntryDetail, type EntryInput, type Stats,
+} from "@/types/portal";
 
-const schema = z.object({
-  name: z.string().trim().min(2, "Enter the creator's name."),
-  category: z.string().min(1, "Choose a category."),
-  city: z.string().min(1, "Choose a city."),
-  gender: z.string().min(1, "Choose one."),
-  languages: z.array(z.string()).min(1, "Pick at least one language."),
-  ratePerReel: z.number("Enter the rate the creator quoted.").positive("Enter the rate the creator quoted."),
-  // An empty box means the creator gave no story rate.
-  ratePerStory: z.number().min(0, "Enter 0 or more.").or(z.nan()),
-  email: z.union([z.literal(""), z.email("Check this email address.")]),
-  phone: z.string(),
-  dmProof: z.string().trim().min(5, "Say where the creator confirmed the rates."),
-  notes: z.string().max(400, "Keep it under 400 characters."),
-}).refine((v) => v.email || v.phone.trim(), { path: ["email"], message: "Add an email or a phone number." });
-type Values = z.infer<typeof schema>;
+const CONTACT_LABELS: Record<ContactType, [label: string, type: string, placeholder: string]> = {
+  email: ["Email", "email", "name@gmail.com"],
+  phone: ["Phone", "tel", "+91 98765 43210"],
+  whatsapp: ["WhatsApp", "tel", "+91 98765 43210"],
+  manager_name: ["Manager or agency name", "text", "Pixel Talent"],
+  manager_email: ["Manager email", "email", "team@agency.in"],
+  manager_phone: ["Manager phone", "tel", "+91"],
+};
+const STATES = ["Andhra Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
 
-// The rates start empty. NaN would reach the number inputs and log a warning.
-const blank: DefaultValues<Values> = { name: "", category: "", city: "", gender: "", languages: [], email: "", phone: "", dmProof: "", notes: "" };
+type Form = Required<Omit<EntryInput, "contacts" | "consent" | "rateCard">> & {
+  contacts: Record<ContactType, { value: string; source: ContactSource }>;
+  rateCard: Record<string, { min: string; max: string }>;
+  consent: { given: "" | "yes" | "no"; date: string; method: string };
+};
+
+function toForm(e?: EntryDetail): Form {
+  const contacts = Object.fromEntries(CONTACT_TYPES.map((t) => [t, { value: e?.status === "draft" ? (e.contacts[t] ?? "") : "", source: e?.contactSources[t] ?? "creator" }])) as Form["contacts"];
+  const rateCard = Object.fromEntries(RATE_KEYS.map(([k]) => [k, { min: String(e?.rateCard[k]?.min ?? ""), max: String(e?.rateCard[k]?.max ?? "") }]));
+  return {
+    instagramUrl: e?.handle ? `https://www.instagram.com/${e.handle}/` : "", name: e?.name ?? "", youtubeUrl: e?.youtubeUrl ?? "", niches: e?.niches ?? [],
+    subNiche: e?.subNiche ?? "", contentTypes: e?.contentTypes ?? [], languages: e?.languages ?? [], city: e?.city ?? "", state: e?.state ?? "", gender: e?.gender ?? "",
+    paymentTypes: e?.paymentTypes ?? [], rateCard, collabs: e?.collabs ?? [], contacts, notes: e?.notes ?? "",
+    consent: { given: e?.consent ? (e.consent.given ? "yes" : "no") : "", date: e?.consent?.date ?? "", method: e?.consent?.method ?? "" },
+  };
+}
+
+/** Form → request body. After submit, contacts are write-only: an empty box means "unchanged", so it isn't sent. */
+function toInput(f: Form, draft: boolean): EntryInput {
+  const n = (s: string) => (s.trim() === "" ? null : Number(s));
+  return {
+    ...f,
+    instagramUrl: f.instagramUrl.trim() || undefined,
+    name: f.name.trim() || undefined,
+    youtubeUrl: f.youtubeUrl.trim() || undefined,
+    rateCard: Object.fromEntries(Object.entries(f.rateCard).map(([k, r]) => [k, { min: n(r.min), max: n(r.max) }])),
+    collabs: f.collabs.filter((c) => c.brand.trim()),
+    contacts: Object.fromEntries(CONTACT_TYPES.filter((t) => draft || f.contacts[t].value.trim()).map((t) => [t, f.contacts[t]])),
+    consent: f.consent.given ? { given: f.consent.given === "yes", date: f.consent.date || null, method: f.consent.method } : undefined,
+  };
+}
 
 export function AddCreator() {
-  const search = useSearchParams();
-  const editId = search.get("edit");
-  const start = search.get("handle") ?? "";
+  const editId = useSearchParams().get("edit");
   const entry = useQuery({ queryKey: ["entry", editId], queryFn: () => analystService.entry(editId!), enabled: !!editId });
-  if (!editId) return <AddForm key={start} start={start} />;
+  if (!editId) return <EntryForm />;
   return (
     <Loaded query={entry}>
-      {(c) =>
-        ["changes", "rejected"].includes(c.status) ? <AddForm key={c.id} entry={c} /> : (
-          <Panel><Empty icon={CircleCheck} title={`${c.name} is with the admin`} action={<Button asChild variant="outline"><Link href="/analyst/entries">My entries</Link></Button>}>You can edit it again only if changes are requested.</Empty></Panel>
-        )
-      }
+      {(e) => ["draft", "changes"].includes(e.status) ? <EntryForm key={e.id} entry={e} /> : (
+        <Panel><Empty icon={CircleCheck} title="This entry is with the admin" action={<Button asChild variant="outline"><Link href={`/analyst/entries/${e.id}`}>Open entry</Link></Button>}>To change it now, propose a correction from the entry page.</Empty></Panel>
+      )}
     </Loaded>
   );
 }
 
-/** `start` is a handle passed on from a look-up. */
-function AddForm({ entry, start }: { entry?: Creator; start?: string }) {
+function EntryForm({ entry }: { entry?: EntryDetail }) {
   const router = useRouter();
-  const [url, setUrl] = useState(start ? `https://www.instagram.com/${start}` : "");
-  const [urlError, setUrlError] = useState("");
-  const typed = entry?.handle ?? parseHandle(url);
-  // Waits for a pause in typing, so half a handle is never looked up.
-  const [handle, setHandle] = useState<string | null>(entry?.handle ?? null);
-  useEffect(() => {
-    const timer = setTimeout(() => setHandle(typed), 400);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const [f, setF] = useState<Form>(() => toForm(entry));
+  const [id, setId] = useState(entry?.id);
+  const [dupes, setDupes] = useState<Partial<Record<"handle" | "email" | "phone", string>>>({});
+  const [stats, setStats] = useState<Stats | "loading" | null>(null);
+  const comments = entry?.fieldComments ?? {};
+  const draft = !entry || entry.status === "draft";
+  const guide = useQuery({ queryKey: ["guide"], queryFn: analystService.guide, staleTime: 5 * 60_000 });
+  const niches = guide.data?.niches.length ? guide.data.niches : CATEGORIES;
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const toggle = (k: "niches" | "contentTypes" | "languages" | "paymentTypes", v: string) => set(k, f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]);
 
-  const twin = useQuery({ queryKey: ["handle", handle], queryFn: () => analystService.checkHandle(handle!), enabled: !!handle && !entry });
-  const duplicate = !entry && typed === handle ? twin.data : null;
-  // "static" because saving refreshes every other query, and each lookup costs a credit.
-  const lookup = useQuery({ queryKey: ["profile", handle], queryFn: () => analystService.fetchProfile(handle!), enabled: !!handle && !entry && twin.data === null, staleTime: "static" });
-  const profile: Profile | undefined = entry ?? (typed && typed === handle && !duplicate ? lookup.data : undefined);
-  const failed = !!typed && typed === handle && !duplicate && lookup.isError && !lookup.isFetching;
-  const fetching = !!typed && !duplicate && !profile && !entry && !failed;
-
-  const { register, control, handleSubmit, reset, setValue, formState: { errors } } = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: entry ? { ...blank, ...entry, ratePerStory: entry.ratePerStory || undefined } : blank,
-  });
-  const found = lookup.data;
-  useEffect(() => {
-    if (!found || entry) return;
-    setValue("name", found.name, { shouldValidate: true });
-    toast.success("Profile data filled in", { id: "profile", description: "Now add what the creator told you." });
-  }, [found, entry, setValue]);
-
-  const add = useAction(analystService.add, () => ({ title: "Creator submitted", description: "It is now pending admin approval." }));
-  const resubmit = useAction(analystService.resubmit, () => ({ title: "Creator sent again", description: "It is back in the approval queue." }));
-
-  const submit = handleSubmit(
-    (v) => {
-      if (!typed || duplicate || !profile) return setUrlError(duplicate ? "This creator is already in the database." : failed ? "The profile data didn't load. Try again." : typed ? "Wait for the profile data to load." : "Paste a profile link, such as https://www.instagram.com/name");
-      const details = { ...v, gender: v.gender as Gender, phone: v.phone.trim(), tier: CITY_INFO[v.city].tier, ratePerStory: Number.isNaN(v.ratePerStory) ? 0 : v.ratePerStory };
-      const done = () => {
-        // Next keeps this page in memory, so clear it for the next creator.
-        reset(blank);
-        setUrl("");
-        router.push("/analyst/entries");
-      };
-      if (entry) return resubmit.run([entry.id, details], done);
-      add.run([{ ...profile, ...details, handle: typed, isRising: (profile.followerGrowth30d ?? 0) >= 8 && profile.followers < 300_000 }], done);
-    },
-    () => { if (!typed) setUrlError("Paste a profile link, such as https://www.instagram.com/name"); toast.error("Some details are missing", { description: "Fix the fields marked in red." }); },
-  );
-
-  const select = (name: "category" | "city" | "gender", label: string, options: string[]) => (
-    <Field id={name} label={label} error={errors[name]?.message}>
-      <Controller control={control} name={name} render={({ field }) => (
-        <Select value={field.value} onValueChange={field.onChange}>
-          <SelectTrigger id={name} ref={field.ref} className="w-full" aria-invalid={!!errors[name]}><SelectValue placeholder="Choose one" /></SelectTrigger>
-          <SelectContent position="popper" className="max-h-72">{options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-        </Select>
-      )} />
-    </Field>
-  );
-  const input = (name: "name" | "email" | "phone" | "dmProof", label: string, props: React.ComponentProps<typeof Input> & { hint?: string; wide?: boolean } = {}) => {
-    const { hint, wide, ...rest } = props;
-    return <Field id={name} label={label} hint={hint} error={errors[name]?.message} className={wide ? "sm:col-span-2" : undefined}><Input id={name} aria-invalid={!!errors[name]} {...rest} {...register(name)} /></Field>;
+  // Checked when a field is left, not on every key: each check counts toward the analyst's daily limit.
+  const check = async (key: "handle" | "email" | "phone", value: string) => {
+    if (!value.trim()) return setDupes((d) => ({ ...d, [key]: undefined }));
+    const r = await analystService.check({ [key]: value, exclude: id }).catch((e: Error) => ({ duplicate: true, message: e.message }));
+    setDupes((d) => ({ ...d, [key]: r.duplicate ? r.message : undefined }));
   };
-  const rate = (name: "ratePerReel" | "ratePerStory", label: string, placeholder: string) => (
-    <Field id={name} label={label} error={errors[name]?.message}><Input id={name} type="number" min={0} inputMode="numeric" placeholder={placeholder} aria-invalid={!!errors[name]} {...register(name, { valueAsNumber: true })} /></Field>
-  );
+  const lookup = async (url: string) => {
+    if (!url.trim()) return setStats(null);
+    setStats("loading");
+    const s = await analystService.stats(url).catch((e: Error) => ({ available: false as const, reason: "error" as const, message: e.message }));
+    setStats(s);
+    if (s.available && !f.name) set("name", s.name);
+  };
+
+  const save = useAction(async (submitAfter: boolean) => {
+    const input = toInput(f, draft);
+    let entryId = id;
+    if (entryId) await analystService.update(entryId, input);
+    else entryId = (await analystService.create(input)).id;
+    setId(entryId);
+    if (submitAfter) await analystService.submit(entryId);
+    return { entryId, submitted: submitAfter };
+  }, (r) => r.submitted ? { title: "Submitted for review", description: "An admin will check it. Contacts are now hidden, even from you." } : "Draft saved");
+  const run = (submitAfter: boolean) => save.run([submitAfter], (r) => { if (r.submitted) router.push(`/analyst/entries/${r.entryId}`); else if (!entry) router.replace(`/analyst/add?edit=${r.entryId}`); });
+
+  // Keyboard: Ctrl/⌘+S saves the draft, Ctrl/⌘+Enter submits.
+  const form = useRef<HTMLFormElement>(null);
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || save.busy) return;
+    if (e.key === "s") { e.preventDefault(); run(false); }
+    if (e.key === "Enter") { e.preventDefault(); run(true); }
+  };
+  const blocked = !!(dupes.handle || dupes.email || dupes.phone);
+  const note = (key: string) => comments[key] && <p className="mt-1.5 rounded-md bg-warning-soft px-2.5 py-1.5 text-small text-warning">Admin: {comments[key]}</p>;
 
   return (
     <>
-      <PageHeader title={entry ? `Fix ${entry.name}` : "Add creator"}>{entry ? "Correct the details, then send it back for approval." : "Paste a profile link, then add what the creator told you in DMs."}</PageHeader>
+      <PageHeader title={entry ? (entry.status === "changes" ? `Fix @${entry.handle}` : "Edit draft") : "Add creator"}>
+        {entry?.status === "changes" ? "Fix what the admin marked, then submit again. Contact boxes are empty because saved contacts are hidden: type a value only to replace it." : "Paste the profile link first. Ctrl+S saves a draft, Ctrl+Enter submits."}
+      </PageHeader>
       {entry?.reviewComment && <p className="mb-5 rounded-xl border bg-warning-soft px-5 py-3.5 text-small text-warning"><span className="font-medium">Admin comment:</span> {entry.reviewComment}</p>}
-      <form onSubmit={submit} noValidate className="grid items-start gap-5 xl:grid-cols-[380px_1fr]">
-        <Panel title="Instagram profile" className="xl:sticky xl:top-20">
-          <div className="space-y-5 p-5 pt-1">
-            {entry ? <p className="flex items-center gap-2 rounded-lg bg-subtle px-3.5 py-3 font-medium"><AtSign className="size-4 text-muted-foreground" /> {entry.handle}</p> : (
-              <Field id="url" label="Profile link" error={urlError || (url.trim() && !typed ? "This isn't a profile link. Post and reel links don't work here." : undefined)}>
-                <Input id="url" value={url} autoComplete="off" placeholder="https://www.instagram.com/name" aria-invalid={!!urlError || !!duplicate} onChange={(e) => { setUrl(e.target.value); setUrlError(""); }} />
-              </Field>
-            )}
-            <AnimatePresence mode="wait" initial={false}>
-              {duplicate ? (
-                <motion.div key="dup" role="alert" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease }} className="flex gap-3 rounded-lg bg-warning-soft p-3.5 text-small text-warning">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                  <p><span className="font-semibold">@{typed} is already in the database.</span> {duplicate.mine ? <>You added this creator. <Link href="/analyst/entries" className="font-medium underline">See it in My entries</Link>.</> : "Another analyst added this creator, so try a different profile."}</p>
-                </motion.div>
-              ) : failed ? (
-                <motion.div key="failed" role="alert" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease }} className="space-y-3 rounded-lg bg-warning-soft p-3.5 text-small text-warning">
-                  <p className="flex gap-3"><TriangleAlert className="mt-0.5 size-4 shrink-0" /> {lookup.error?.message}</p>
-                  <Button type="button" size="sm" variant="outline" onClick={() => void lookup.refetch()}>Try again</Button>
-                </motion.div>
-              ) : fetching ? (
-                <motion.div key="wait" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="space-y-4">
-                  <p className="flex items-center gap-2 text-small font-medium text-primary"><Loader2 className="size-4 animate-spin" /> Fetching profile…</p>
-                  <div className="flex items-center gap-3"><Skeleton className="size-11 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-24" /></div></div>
-                  <Skeleton className="h-32 w-full rounded-xl" />
-                  <div className="grid grid-cols-2 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}</div>
-                </motion.div>
-              ) : profile ? (
-                <motion.div key="ready" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease }}>
-                  <div className="flex items-center gap-3"><Avatar name={profile.name} className="size-11 text-sm" /><div><p className="font-medium">{profile.name}</p><p className="text-small text-muted-foreground">@{typed}</p></div></div>
-                  {profile.qualityScore === null ? <p className="my-4 text-small text-muted-foreground">Instagram does not share fake followers or growth, so this profile has no quality score.</p> : <div className="my-4 flex justify-center"><Gauge value={profile.qualityScore} /></div>}
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 border-t pt-4">
-                    {[["Followers", num(profile.followers)], ["Posts", num(profile.posts)], ["Avg reel views", num(profile.avgReelViews)], ["Engagement", pct(profile.engagementRate)], ["Fake followers", pct(profile.fakeFollowerPct)], ["30-day growth", pct(profile.followerGrowth30d)]].map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono font-medium">{v}</dd></div>)}
-                  </dl>
-                </motion.div>
-              ) : (
-                <motion.p key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-lg bg-subtle p-4 text-small text-body">Followers, posts, reel views and engagement fill in by themselves.</motion.p>
-              )}
-            </AnimatePresence>
+      <form ref={form} onKeyDown={onKey} onSubmit={(e) => { e.preventDefault(); run(true); }} noValidate className="grid items-start gap-5 xl:grid-cols-[360px_1fr]">
+        <Panel title="Instagram" className="xl:sticky xl:top-20">
+          <div className="space-y-4 p-5 pt-1">
+            <Field id="instagramUrl" label="Profile link" error={dupes.handle}>
+              <Input id="instagramUrl" autoFocus={!entry} autoComplete="off" placeholder="https://www.instagram.com/name" value={f.instagramUrl} aria-invalid={!!dupes.handle}
+                onChange={(e) => set("instagramUrl", e.target.value)} onBlur={(e) => { void check("handle", e.target.value); void lookup(e.target.value); }} />
+            </Field>
+            {note("instagram_url")}
+            <StatsCard stats={stats} />
           </div>
         </Panel>
 
-        <Panel title="Details from the creator" note="What they told you directly.">
-          <div className="grid gap-5 p-5 pt-1 sm:grid-cols-2">
-            {input("name", "Name", { wide: true })}
-            {select("category", "Category", CATEGORIES)}
-            {select("city", "City", CITIES)}
-            {select("gender", "Gender", GENDERS)}
-            <Controller control={control} name="languages" render={({ field }) => (
-              <fieldset className="sm:col-span-2">
-                <legend className="mb-2 text-sm font-medium">Languages</legend>
-                <div className="flex flex-wrap gap-2">
-                  {LANGUAGES.map((l) => {
-                    const on = field.value.includes(l);
-                    return <button key={l} type="button" aria-pressed={on} onClick={() => field.onChange(on ? field.value.filter((x) => x !== l) : [...field.value, l])} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover aria-pressed:bg-secondary aria-pressed:text-primary">{l}</button>;
-                  })}
+        <div className="space-y-5">
+          <Panel title="Public profile" note="Brands see this once the entry is live.">
+            <div className="grid gap-5 p-5 pt-1 sm:grid-cols-2">
+              <Field id="name" label="Name"><Input id="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
+              <Field id="youtubeUrl" label="YouTube channel (optional)"><Input id="youtubeUrl" placeholder="https://youtube.com/@name" value={f.youtubeUrl} onChange={(e) => set("youtubeUrl", e.target.value)} /></Field>
+              <Checks legend="Niches" className="sm:col-span-2" options={niches.map((n) => [n, n])} value={f.niches} onToggle={(v) => toggle("niches", v)} after={note("niches")} />
+              <Field id="subNiche" label="Sub-niche"><Input id="subNiche" placeholder="Ethnic wear" value={f.subNiche} onChange={(e) => set("subNiche", e.target.value)} /></Field>
+              <Field id="gender" label="Creator gender (optional)">
+                <select id="gender" className="focus-ring h-10 w-full rounded-lg border bg-card px-3 text-sm" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
+                  <option value="">Not given</option>{GENDERS.map((g) => <option key={g}>{g}</option>)}
+                </select>
+              </Field>
+              <Checks legend="Content type" className="sm:col-span-2" options={CONTENT_TYPES} value={f.contentTypes} onToggle={(v) => toggle("contentTypes", v)} />
+              <Checks legend="Languages" className="sm:col-span-2" options={LANGUAGES.map((l) => [l, l])} value={f.languages} onToggle={(v) => toggle("languages", v)} />
+              <div>
+                <Field id="city" label="City"><Input id="city" list="cities" autoComplete="off" value={f.city} onChange={(e) => set("city", e.target.value)} /></Field>
+                <datalist id="cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>{note("city")}
+              </div>
+              <div>
+                <Field id="state" label="State"><Input id="state" list="states" autoComplete="off" value={f.state} onChange={(e) => set("state", e.target.value)} /></Field>
+                <datalist id="states">{STATES.map((s) => <option key={s} value={s} />)}</datalist>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel title="Commercial" note="Shown to brands only after they unlock the creator.">
+            <div className="space-y-5 p-5 pt-1">
+              <Checks legend="Payment accepted" options={PAYMENT_TYPES} value={f.paymentTypes} onToggle={(v) => toggle("paymentTypes", v)} />
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Rate card in ₹ (optional ranges)</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {RATE_KEYS.map(([k, label]) => (
+                    <div key={k} className="grid grid-cols-[90px_1fr_1fr] items-center gap-2">
+                      <span className="text-small text-body">{label}</span>
+                      {(["min", "max"] as const).map((side) => (
+                        <Input key={side} aria-label={`${label} ${side === "min" ? "from" : "to"}`} type="number" min={0} inputMode="numeric" placeholder={side === "min" ? "From" : "To"}
+                          value={f.rateCard[k][side]} onChange={(e) => set("rateCard", { ...f.rateCard, [k]: { ...f.rateCard[k], [side]: e.target.value } })} />
+                      ))}
+                    </div>
+                  ))}
                 </div>
-                {errors.languages && <p role="alert" className="mt-1.5 text-small text-destructive">{errors.languages.message}</p>}
               </fieldset>
-            )} />
-            {rate("ratePerReel", "Rate per reel (₹)", "25000")}
-            {rate("ratePerStory", "Rate per story (₹)", "8000")}
-            {input("email", "Email", { type: "email", placeholder: "name@email.com" })}
-            {input("phone", "Phone", { type: "tel", placeholder: "+91" })}
-            {input("dmProof", "DM proof", { wide: true, placeholder: "Rates quoted on 12 Dec, screenshot saved", hint: "Admins check this before they approve." })}
-            <Field id="notes" label="Internal notes" className="sm:col-span-2" error={errors.notes?.message}><Textarea id="notes" placeholder="Prefers two-reel packages, replies after 6 pm" {...register("notes")} /></Field>
-          </div>
-          <div className="flex justify-end border-t px-5 py-4"><Button type="submit" loading={add.busy || resubmit.busy} disabled={!!duplicate}>{entry ? "Send for approval" : "Submit for approval"}</Button></div>
-        </Panel>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Past brand collaborations</legend>
+                <div className="space-y-2">
+                  {f.collabs.map((c, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_1.5fr_auto] gap-2">
+                      <Input aria-label="Brand" placeholder="Brand" value={c.brand} onChange={(e) => set("collabs", f.collabs.map((x, j) => (j === i ? { ...x, brand: e.target.value } : x)))} />
+                      <Input aria-label="Post link" placeholder="Post link" value={c.link} onChange={(e) => set("collabs", f.collabs.map((x, j) => (j === i ? { ...x, link: e.target.value } : x)))} />
+                      <Button type="button" variant="ghost" size="icon" aria-label="Remove collaboration" onClick={() => set("collabs", f.collabs.filter((_, j) => j !== i))}><X /></Button>
+                    </div>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={() => set("collabs", [...f.collabs, { brand: "", link: "" }])}><Plus /> Add collaboration</Button>
+                </div>
+              </fieldset>
+            </div>
+          </Panel>
+
+          <Panel title="Contact" note={draft ? "Encrypted when saved. Hidden from you once you submit." : "Saved contacts are hidden. Type only to replace one."}>
+            <div className="grid gap-5 p-5 pt-1 sm:grid-cols-2">
+              {CONTACT_TYPES.map((t) => {
+                const [label, type, placeholder] = CONTACT_LABELS[t];
+                const dupKey = t === "email" ? "email" : t === "phone" || t === "whatsapp" ? "phone" : null;
+                return (
+                  <div key={t}>
+                    <Field id={t} label={label} error={dupKey && f.contacts[t].value ? dupes[dupKey] : undefined}>
+                      <div className="flex gap-2">
+                        <Input id={t} type={type} autoComplete="off" className="flex-1" placeholder={entry?.contacts[t] && !draft ? entry.contacts[t] : placeholder} value={f.contacts[t].value}
+                          onChange={(e) => set("contacts", { ...f.contacts, [t]: { ...f.contacts[t], value: e.target.value } })}
+                          onBlur={(e) => dupKey && void check(dupKey, e.target.value)} />
+                        {t !== "manager_name" && (
+                          <select aria-label={`${label} source`} className="focus-ring h-10 rounded-lg border bg-card px-2 text-sm" value={f.contacts[t].source} onChange={(e) => set("contacts", { ...f.contacts, [t]: { ...f.contacts[t], source: e.target.value as ContactSource } })}>
+                            {SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          </select>
+                        )}
+                      </div>
+                    </Field>
+                    {note(`contacts.${t}`)}
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
+
+          <Panel title="Consent" note="Did the creator agree to be listed and contacted by brands?">
+            <div className="grid gap-5 p-5 pt-1 sm:grid-cols-3">
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Creator agreed</legend>
+                <div className="flex gap-2">
+                  {(["yes", "no"] as const).map((v) => (
+                    <label key={v} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-sm font-medium has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/40">
+                      <input type="radio" name="consent" className="accent-primary" checked={f.consent.given === v} onChange={() => set("consent", { ...f.consent, given: v })} /> {v === "yes" ? "Yes" : "No"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Field id="consentDate" label="Date"><Input id="consentDate" type="date" value={f.consent.date} onChange={(e) => set("consent", { ...f.consent, date: e.target.value })} /></Field>
+              <Field id="consentMethod" label="How"><Input id="consentMethod" placeholder="Instagram DM, screenshot saved" value={f.consent.method} onChange={(e) => set("consent", { ...f.consent, method: e.target.value })} /></Field>
+            </div>
+            {note("consent")}
+          </Panel>
+
+          <Panel title="Notes for the reviewer">
+            <div className="p-5 pt-1"><Textarea aria-label="Notes" value={f.notes} maxLength={4000} placeholder="Replies after 6 pm, prefers two-reel packages" onChange={(e) => set("notes", e.target.value)} /></div>
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t px-5 py-4">
+              {blocked && <p className="mr-auto flex items-center gap-2 text-small text-destructive"><TriangleAlert className="size-4" /> Already in database — do not add.</p>}
+              <Button type="button" variant="outline" loading={save.busy && save.busyWith?.[0] === false} disabled={save.busy} onClick={() => run(false)}>Save draft</Button>
+              <Button type="submit" loading={save.busy && save.busyWith?.[0] === true} disabled={save.busy || blocked}>Submit for review</Button>
+            </div>
+          </Panel>
+        </div>
       </form>
     </>
+  );
+}
+
+function Checks({ legend, options, value, onToggle, className, after }: { legend: string; options: readonly (readonly [string, string])[]; value: string[]; onToggle: (v: string) => void; className?: string; after?: React.ReactNode }) {
+  return (
+    <fieldset className={className}>
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([v, label]) => (
+          <label key={v} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover has-checked:bg-secondary has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/40">
+            <input type="checkbox" className="accent-primary" checked={value.includes(v)} onChange={() => onToggle(v)} /> {label}
+          </label>
+        ))}
+      </div>
+      {after}
+    </fieldset>
+  );
+}
+
+function StatsCard({ stats }: { stats: Stats | "loading" | null }) {
+  if (!stats) return <p className="rounded-lg bg-subtle p-4 text-small text-body">Followers, engagement and recent posts load from Instagram when you leave the link box.</p>;
+  if (stats === "loading") return <p role="status" className="flex items-center gap-2 text-small font-medium text-primary"><Loader2 className="size-4 animate-spin" /> Loading public stats…</p>;
+  if (!stats.available)
+    return (
+      <p role="alert" className={cn("flex gap-2.5 rounded-lg p-3.5 text-small", stats.reason === "not_found" ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning")}>
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+        <span>{stats.message}{stats.reason === "not_business" && " You can still submit; the entry is marked stats unavailable."}</span>
+      </p>
+    );
+  return (
+    <div>
+      <p className="font-medium">{stats.name}</p><p className="text-small text-muted-foreground">@{stats.handle}</p>
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 border-t pt-4">
+        {[["Followers", num(stats.followers)], ["Engagement", pct(stats.engagementRate)], ["Avg views, last 12", num(stats.avgViews)], ["Last post", stats.lastPostAt ? day(stats.lastPostAt) : "None"]].map(([k, v]) => (
+          <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono font-medium">{v}</dd></div>
+        ))}
+      </dl>
+    </div>
   );
 }

@@ -19,8 +19,11 @@ the role you pick on the demo sign-in page becomes the dev user.
 ## Tests
 
 ```sh
-DATABASE_URL=postgresql+psycopg://x@localhost/x uv run pytest
+uv run pytest
 ```
+
+The tests start their own throwaway Postgres (`pgserver`), run every migration on it as a non-superuser, and never touch
+`.env`'s database. `tests/test_portal.py` holds one test per rule in the analyst portal's "Must be true" list.
 
 ## Schema changes
 
@@ -32,5 +35,8 @@ Edit `app/models.py`, then `uv run alembic revision --autogenerate -m "what chan
 - A brand invites teammates in Settings; an invitee who signs in with that **verified** email joins the brand.
 - An admin invites analysts; an invitee who signs in with that verified email becomes an analyst.
 - Admins are set by hand: `update profiles set role = 'admin', client_id = null where email = '...';`
+- Analyst invites expire after 48 hours; inviting again renews one. Analysts and admins must sign in with an authenticator app (2FA).
+
+Analyst portal design and security: `../docs/analyst-portal.md`, `../docs/security.md`.
 
 Credits only come from an admin (Admin → Clients → Add credits) until Razorpay is connected; top-up and plan change return 503.

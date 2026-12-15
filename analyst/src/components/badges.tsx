@@ -1,4 +1,4 @@
-import { Ban, CalendarCheck, Check, Clock, PencilLine, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarCheck, Check, Clock, Eye, FilePen, PencilLine, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { ago } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CreatorStatus, RequestStatus } from "@/types";
@@ -21,12 +21,14 @@ export function Chip({ tone = "grey", icon: Icon, className, children }: { tone?
 }
 
 const statuses: Record<CreatorStatus | RequestStatus, [label: string, tone: Tone, icon: LucideIcon]> = {
-  pending: ["Pending", "warn", Clock],
-  changes: ["Changes requested", "accent", PencilLine],
+  draft: ["Draft", "grey", FilePen],
+  pending: ["Submitted", "warn", Clock],
+  review: ["In review", "warn", Eye],
+  changes: ["Needs changes", "accent", PencilLine],
   approved: ["Approved", "good", Check],
   live: ["Live", "good", Check],
   rejected: ["Rejected", "bad", X],
-  inactive: ["Inactive", "grey", Ban],
+  inactive: ["Archived", "grey", Ban],
 };
 
 export function StatusChip({ status }: { status: CreatorStatus | RequestStatus }) {

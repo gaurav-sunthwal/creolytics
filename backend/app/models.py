@@ -38,6 +38,9 @@ class Profile(Base):
     client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
     read_at: Mapped[datetime | None] = mapped_column(Now)  # When notifications were last opened.
+    status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")  # active | suspended
+    last_seen_at: Mapped[datetime | None] = mapped_column(Now)  # For the idle timeout; written at most once a minute.
+    last_auth_at: Mapped[datetime | None] = mapped_column(Now)  # Firebase auth_time of the last sign-in we saw.
 
 
 class Member(Base):
@@ -62,52 +65,131 @@ class Analyst(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)  # Stored lower-case.
     avg_minutes: Mapped[int] = mapped_column(Integer, default=0)
     weekly_target: Mapped[int] = mapped_column(Integer, default=10)
-    status: Mapped[str] = mapped_column(String(10), default="invited")  # active | invited
+    target_daily: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
+    target_monthly: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
+    niches: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")  # Assigned by the admin; empty means any.
+    cities: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    status: Mapped[str] = mapped_column(String(10), default="invited")  # active | invited | suspended
+    invited_at: Mapped[datetime | None] = mapped_column(Now, server_default=func.now())  # Invites expire after 48 hours.
 
 
 class Creator(Base):
-    """Public numbers only. Contact details are in CreatorContact, so a query here can never leak them."""
+    """Public numbers only. Contact details are encrypted in ContactItem, so a query here can never leak them."""
 
     __tablename__ = "creators"
     # One record per handle, except rejected ones, which can be submitted again.
-    __table_args__ = (Index("uq_creators_handle", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected'")),)
+    # Empty handles are half-filled drafts.
+    __table_args__ = (Index("uq_creators_handle", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected' AND handle <> ''")),)
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
-    name: Mapped[str] = mapped_column(String(200))
-    handle: Mapped[str] = mapped_column(String(100), index=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    handle: Mapped[str] = mapped_column(String(100), index=True, default="")
     platform: Mapped[str] = mapped_column(String(20), default="instagram")
-    category: Mapped[str] = mapped_column(String(40), index=True)
-    city: Mapped[str] = mapped_column(String(60), index=True)
-    tier: Mapped[str] = mapped_column(String(10))
+    category: Mapped[str] = mapped_column(String(40), index=True, default="")
+    city: Mapped[str] = mapped_column(String(60), index=True, default="")
+    tier: Mapped[str] = mapped_column(String(10), default="")
     languages: Mapped[list[str]] = mapped_column(JSONB, default=list)
-    gender: Mapped[str] = mapped_column(String(12))
-    followers: Mapped[int] = mapped_column(BigInteger, index=True)
-    posts: Mapped[int] = mapped_column(Integer)
+    gender: Mapped[str] = mapped_column(String(12), default="")
+    followers: Mapped[int] = mapped_column(BigInteger, index=True, default=0)
+    posts: Mapped[int] = mapped_column(Integer, default=0)
     # Null means the source doesn't give this number. Never fill it with a guess.
     avg_reel_views: Mapped[int | None] = mapped_column(BigInteger)
     engagement_rate: Mapped[float | None] = mapped_column(Float)
     fake_follower_pct: Mapped[float | None] = mapped_column(Float)
     quality_score: Mapped[int | None] = mapped_column(Integer, index=True)
     follower_growth_30d: Mapped[float | None] = mapped_column(Float)
-    rate_per_reel: Mapped[int] = mapped_column(Integer)
+    rate_per_reel: Mapped[int] = mapped_column(Integer, default=0)
     rate_per_story: Mapped[int] = mapped_column(Integer, default=0)
     is_rising: Mapped[bool] = mapped_column(default=False)
     recent_posts: Mapped[list[Json]] = mapped_column(JSONB, default=list)
-    verified_by: Mapped[str] = mapped_column(String(200))
-    last_verified_at: Mapped[datetime] = mapped_column(Now)
+    verified_by: Mapped[str] = mapped_column(String(200))  # Display name, shown to clients.
+    last_verified_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
     added_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
-    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending | changes | live | rejected | inactive
+    # draft | pending (submitted) | review (in review) | changes (needs changes) | live | rejected | inactive (archived)
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)
     review_comment: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime | None] = mapped_column(Now)
+    # Who owns the entry: an analyst sees only rows where this is their uid. Row-level security enforces it too.
+    created_by: Mapped[str | None] = mapped_column(String(128), index=True)
+    approved_by: Mapped[str | None] = mapped_column(String(128))
+    approved_at: Mapped[datetime | None] = mapped_column(Now)
+    archived_at: Mapped[datetime | None] = mapped_column(Now)
+    instagram_url: Mapped[str | None] = mapped_column(String(300))
+    youtube_url: Mapped[str | None] = mapped_column(String(300))
+    niches: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    sub_niche: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    content_types: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    state: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    payment_types: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    rate_card: Mapped[Json] = mapped_column(JSONB, default=dict, server_default="{}")  # {reel|story|post|youtube: {min, max}} in INR
+    collabs: Mapped[list[Json]] = mapped_column(JSONB, default=list, server_default="[]")  # [{brand, link}]
+    consent: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # {given, date, method}
+    stats_unavailable: Mapped[str | None] = mapped_column(String(200))  # Why Business Discovery had no data; null when it did.
+    flags: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")  # Quality warnings for the reviewer.
+    field_comments: Mapped[Json] = mapped_column(JSONB, default=dict, server_default="{}")  # Send-back comment per field.
     report: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # {reason, at} from a client. SQL NULL when cleared.
 
 
 class CreatorContact(Base):
+    """Internal notes. The contact details themselves are encrypted in ContactItem."""
+
     __tablename__ = "creator_contacts"
     creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id", ondelete="CASCADE"), primary_key=True)
-    email: Mapped[str] = mapped_column(String(320), default="")
-    phone: Mapped[str] = mapped_column(String(30), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     dm_proof: Mapped[str] = mapped_column(Text, default="")
+
+
+class ContactItem(Base):
+    """One contact value, encrypted. Read it only through app.contacts."""
+
+    __tablename__ = "contact_items"
+    __table_args__ = (UniqueConstraint("creator_id", "type"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), index=True)
+    type: Mapped[str] = mapped_column(String(20))  # email | phone | whatsapp | manager_name | manager_email | manager_phone
+    value_encrypted: Mapped[str] = mapped_column(Text)
+    value_masked: Mapped[str] = mapped_column(String(100))
+    blind_index: Mapped[str | None] = mapped_column(String(64), index=True)  # HMAC of the normalised value; creator's own contacts only.
+    source: Mapped[str] = mapped_column(String(10), default="creator")  # creator | agency | bio | other
+    created_by: Mapped[str | None] = mapped_column(String(128))
+
+
+class EntryHistory(Base):
+    __tablename__ = "entry_history"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), index=True)
+    from_status: Mapped[str | None] = mapped_column(String(10))
+    to_status: Mapped[str] = mapped_column(String(10))
+    actor_id: Mapped[str] = mapped_column(String(128))
+    comment: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class CorrectionRequest(Base):
+    __tablename__ = "correction_requests"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), index=True)
+    field: Mapped[str] = mapped_column(String(40))
+    new_value: Mapped[Json] = mapped_column(JSONB)  # {"value": ...}; a contact's value is stored encrypted ({"encrypted": ...}).
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | approved | rejected
+    requested_by: Mapped[str] = mapped_column(String(128), index=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(128))
+    comment: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(Now)
+
+
+class Lead(Base):
+    """An analyst's claim on a handle they are contacting. Locks it from other analysts until claimed_until."""
+
+    __tablename__ = "leads"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    instagram_handle: Mapped[str] = mapped_column(String(100), index=True)
+    analyst_id: Mapped[str] = mapped_column(String(128), index=True)
+    stage: Mapped[str] = mapped_column(String(12), default="to_contact")  # to_contact | contacted | replied | agreed | submitted
+    note: Mapped[str] = mapped_column(Text, default="")
+    claimed_until: Mapped[datetime] = mapped_column(Now)
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
 
 class CreatorSnapshot(Base):
@@ -119,6 +201,8 @@ class CreatorSnapshot(Base):
     followers: Mapped[int] = mapped_column(BigInteger)
     avg_reel_views: Mapped[int | None] = mapped_column(BigInteger)
     engagement_rate: Mapped[float | None] = mapped_column(Float)
+    media_count: Mapped[int | None] = mapped_column(Integer)
+    posts: Mapped[list[Json] | None] = mapped_column(JSONB)  # Recent posts as Business Discovery returned them.
 
 
 class Unlock(Base):
@@ -196,6 +280,9 @@ class AuditEvent(Base):
     action: Mapped[str] = mapped_column(String(100))
     detail: Mapped[str] = mapped_column(Text)
     ip: Mapped[str] = mapped_column(String(45), default="")
+    actor_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    user_agent: Mapped[str] = mapped_column(String(400), default="", server_default="")
+    meta: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class SearchEvent(Base):

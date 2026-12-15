@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
-  AtSign, Building2, ClipboardCheck, Coins, History, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, RefreshCw, ScrollText, Search, Send,
+  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
   Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,11 +43,13 @@ const nav: Record<Role, NavItem[]> = {
     { href: "/app/settings", label: "Settings", icon: Settings },
   ],
   analyst: [
-    { href: "/analyst", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/analyst", label: "Home", icon: LayoutDashboard },
     { href: "/analyst/add", label: "Add creator", icon: UserPlus },
-    { href: "/analyst/lookup", label: "Look up", icon: AtSign },
     { href: "/analyst/entries", label: "My entries", icon: ScrollText },
-    { href: "/analyst/reverify", label: "Re-verify queue", icon: RefreshCw },
+    { href: "/analyst/changes", label: "Needs changes", icon: PencilLine },
+    { href: "/analyst/leads", label: "Leads", icon: ListChecks },
+    { href: "/analyst/templates", label: "Outreach templates", icon: Send },
+    { href: "/analyst/guidelines", label: "Guidelines", icon: BookOpen },
   ],
   admin: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -113,9 +115,33 @@ function TopSearch() {
   );
 }
 
+const IDLE_MS = 30 * 60_000;
+
+/** Staff are signed out after 30 minutes without input. The API enforces the same limit, so this only makes it visible. */
+function useIdleSignOut(active: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        await (firebaseEnabled ? firebaseAuthService.signOut() : setRole(null));
+        toast.info("Signed out after 30 minutes without activity.");
+        router.push("/login");
+      }, IDLE_MS);
+    };
+    const events = ["pointerdown", "keydown", "scroll", "pointermove"] as const;
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    reset();
+    return () => { clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, reset)); };
+  }, [active, router]);
+}
+
 /** Sidebar, top bar and role check around every app screen. */
 export function AppShell({ role, children }: { role: Role; children: React.ReactNode }) {
   const session = useSession();
+  useIdleSignOut(role !== "client" && session?.role === role);
   const [menu, setMenu] = useState(false);
   const me = useQuery({ queryKey: ["me"], queryFn: getMe, enabled: apiEnabled && role === "client" && session?.role === role });
   const client = apiEnabled ? me.data?.client : session?.data.clients.find((c) => c.id === DEMO_CLIENT_ID);

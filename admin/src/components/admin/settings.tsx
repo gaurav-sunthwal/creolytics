@@ -7,6 +7,7 @@ import { Loaded, PageHeader, Panel } from "@/components/page";
 import { Switch } from "@/components/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { demoUsers } from "@/config/site";
 import { useAction } from "@/hooks/use-action";
@@ -27,12 +28,27 @@ export function AdminSettings() {
   );
 }
 
-function SettingsForm({ saved }: { saved: Settings }) {
+type Template = { channel: "dm" | "email" | "whatsapp"; title: string; body: string };
+/** Analyst-portal settings, stored in the same row. Defaults match the server's. */
+type Portal = {
+  niches?: string[]; templates?: Template[]; guidelines?: string;
+  quality?: { minFollowers: number; minEngagement: number; maxEngagement: number };
+  limits?: { duplicateChecksPerDay: number; submissionsPerDay: number; statsLookupsPerDay: number };
+};
+const QUALITY = { minFollowers: 5000, minEngagement: 0.5, maxEngagement: 15 };
+const LIMITS = { duplicateChecksPerDay: 100, submissionsPerDay: 60, statsLookupsPerDay: 200 };
+
+function SettingsForm({ saved }: { saved: Settings & Portal }) {
   const [s, setS] = useState(saved);
-  const save = useAction(adminService.updateSettings, () => ({ title: "Settings saved", description: "Prices update on the public site in this browser." }));
+  const quality = { ...QUALITY, ...s.quality };
+  const limits = { ...LIMITS, ...s.limits };
+  const templates = s.templates ?? [];
+  const setTemplate = (i: number, patch: Partial<Template>) => setS({ ...s, templates: templates.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
+  const save = useAction((v: Settings & Portal) => adminService.updateSettings(v), () => ({ title: "Settings saved", description: "Prices update on the public site in this browser." }));
   const dirty = JSON.stringify(s) !== JSON.stringify(saved);
   const badPlans = s.plans.some((p) => !Number.isInteger(p.credits) || p.credits < 1 || (p.price !== null && !(p.price > 0)));
-  const badLimits = [s.flagPerHour, s.blockPerHour, s.reverifyDays].some((n) => !Number.isInteger(n) || n < 1) || s.blockPerHour < s.flagPerHour;
+  const badLimits = [s.flagPerHour, s.blockPerHour, s.reverifyDays, ...Object.values(limits)].some((n) => !Number.isInteger(n) || n < 1) || s.blockPerHour < s.flagPerHour
+    || Object.values(quality).some((n) => Number.isNaN(n) || n < 0) || templates.some((t) => !t.title.trim() || !t.body.trim());
   const plan = (i: number, patch: Partial<Settings["plans"][number]>) => setS({ ...s, plans: s.plans.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const limit = (key: "flagPerHour" | "blockPerHour" | "reverifyDays", label: string, hint: string) => (
     <Field id={key} label={label} hint={hint}><Input id={key} type="number" min={1} value={Number.isNaN(s[key]) ? "" : s[key]} onChange={(e) => setS({ ...s, [key]: e.target.valueAsNumber })} /></Field>
@@ -58,6 +74,37 @@ function SettingsForm({ saved }: { saved: Settings }) {
           {limit("reverifyDays", "Re-verify after", "Days since the last check")}
         </div>
         {badLimits && <p role="alert" className="px-5 pb-5 text-small text-destructive">Use whole numbers above 0, and keep the block limit at or above the flag limit.</p>}
+      </Panel>
+      <Panel title="Analyst portal" note="Niches for the add form, reviewer warnings and daily limits per analyst.">
+        <div className="grid gap-5 p-5 pt-1 md:grid-cols-3">
+          <Field id="niches" label="Niche list" hint="One per line" className="md:row-span-2">
+            <Textarea id="niches" rows={8} value={(s.niches ?? []).join("\n")} onChange={(e) => setS({ ...s, niches: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })} />
+          </Field>
+          {([["minFollowers", "Warn below followers", 1], ["minEngagement", "Warn below engagement %", 0.1], ["maxEngagement", "Warn above engagement %", 0.1]] as const).map(([k, label, step]) => (
+            <Field key={k} id={k} label={label}><Input id={k} type="number" min={0} step={step} value={quality[k]} onChange={(e) => setS({ ...s, quality: { ...quality, [k]: e.target.valueAsNumber } })} /></Field>
+          ))}
+          {([["duplicateChecksPerDay", "Duplicate checks a day"], ["submissionsPerDay", "Submissions a day"], ["statsLookupsPerDay", "Stats look-ups a day"]] as const).map(([k, label]) => (
+            <Field key={k} id={k} label={label}><Input id={k} type="number" min={1} value={limits[k]} onChange={(e) => setS({ ...s, limits: { ...limits, [k]: e.target.valueAsNumber } })} /></Field>
+          ))}
+        </div>
+      </Panel>
+      <Panel title="Outreach templates" note="Analysts can read and copy these, not change them.">
+        <div className="space-y-4 p-5 pt-1">
+          {templates.map((t, i) => (
+            <div key={i} className="grid gap-3 rounded-lg border p-4 md:grid-cols-[160px_1fr_auto]">
+              <select aria-label="Channel" className="focus-ring h-10 rounded-lg border bg-card px-3 text-sm" value={t.channel} onChange={(e) => setTemplate(i, { channel: e.target.value as Template["channel"] })}>
+                <option value="dm">Instagram DM</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option>
+              </select>
+              <Input aria-label="Title" placeholder="First message" value={t.title} onChange={(e) => setTemplate(i, { title: e.target.value })} />
+              <Button type="button" variant="ghost" onClick={() => setS({ ...s, templates: templates.filter((_, j) => j !== i) })}>Remove</Button>
+              <Textarea aria-label="Message" className="md:col-span-3" rows={4} value={t.body} onChange={(e) => setTemplate(i, { body: e.target.value })} />
+            </div>
+          ))}
+          <Button type="button" variant="outline" onClick={() => setS({ ...s, templates: [...templates, { channel: "dm", title: "", body: "" }] })}>Add template</Button>
+        </div>
+      </Panel>
+      <Panel title="Guidelines" note="How to approach creators, what counts as consent, quality rules.">
+        <div className="p-5 pt-1"><Textarea aria-label="Guidelines" rows={10} value={s.guidelines ?? ""} onChange={(e) => setS({ ...s, guidelines: e.target.value })} /></div>
       </Panel>
       <Panel title="Roles" note="Greyed switches are fixed. The server will enforce them.">
         <div className="border-t">

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import current_client, load_settings, require
 from app.db import get_db
 from app.models import AuditEvent, Client, Creator, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
+from app.contacts import decrypt_contacts
 from app.rules import benchmark, for_client, unlock_blocker
 from app.schemas import CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
 
@@ -84,8 +85,12 @@ def _shown(db: Session, client_id: str, creators: list[Creator]):
     """Masks a batch of creators for this client, loading contacts only for the ones it has unlocked."""
     ids = [x.id for x in creators]
     unlocked = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client_id, Unlock.creator_id.in_(ids))))
-    contacts = {x.creator_id: x for x in db.scalars(select(CreatorContact).where(CreatorContact.creator_id.in_(unlocked)))} if unlocked else {}
-    return [for_client(x, contacts.get(x.id), x.id in unlocked) for x in creators]
+    notes = dict(db.execute(select(CreatorContact.creator_id, CreatorContact.notes).where(CreatorContact.creator_id.in_(unlocked))).all()) if unlocked else {}
+    # Decrypts only what this client paid for, through the one logged function.
+    contacts = decrypt_contacts(db, unlocked, actor=client_id, role="client", reason="unlocked by client") if unlocked else {}
+    if unlocked:
+        db.commit()
+    return [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id)) for x in creators]
 
 
 @router.get("", response_model=CreatorPage)

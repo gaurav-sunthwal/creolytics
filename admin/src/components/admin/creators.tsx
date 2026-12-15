@@ -109,24 +109,24 @@ const schema = z.object({
   ratePerStory: z.number("Enter 0 if there is no story rate.").min(0, "Enter 0 or more."),
   email: z.union([z.literal(""), z.email("Check this email address.")]),
   phone: z.string(),
-}).refine((v) => v.email || v.phone.trim(), { path: ["email"], message: "Keep an email or a phone number." });
+});
 
 function EditDialog({ creator: c, onClose }: { creator: Creator; onClose: () => void }) {
-  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema), defaultValues: { name: c.name, category: c.category, city: c.city, ratePerReel: c.ratePerReel, ratePerStory: c.ratePerStory, email: c.email, phone: c.phone } });
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema), defaultValues: { name: c.name, category: c.category, city: c.city, ratePerReel: c.ratePerReel, ratePerStory: c.ratePerStory, email: "", phone: "" } });
   const save = useAction(adminService.editCreator, () => `${c.name} updated`);
   const choose = "focus-ring h-11 w-full rounded-lg border border-input bg-card px-3";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Edit {c.name}</DialogTitle><DialogDescription>@{c.handle}. Clients see the change right away.</DialogDescription></DialogHeader>
-        <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={handleSubmit((v) => save.run([c.id, { ...v, phone: v.phone.trim(), tier: CITY_INFO[v.city].tier }], onClose))}>
+        <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={handleSubmit(({ email, phone, ...v }) => save.run([c.id, { ...v, tier: CITY_INFO[v.city].tier, ...(email && { email }), ...(phone.trim() && { phone: phone.trim() }) }], onClose))}>
           <Field id="ed-name" label="Name" error={errors.name?.message} className="sm:col-span-2"><Input id="ed-name" aria-invalid={!!errors.name} {...register("name")} /></Field>
           <Field id="ed-cat" label="Category"><select id="ed-cat" className={choose} {...register("category")}>{CATEGORIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
           <Field id="ed-city" label="City"><select id="ed-city" className={choose} {...register("city")}>{CITIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
           <Field id="ed-reel" label="Rate per reel (₹)" error={errors.ratePerReel?.message}><Input id="ed-reel" type="number" aria-invalid={!!errors.ratePerReel} {...register("ratePerReel", { valueAsNumber: true })} /></Field>
           <Field id="ed-story" label="Rate per story (₹)" error={errors.ratePerStory?.message}><Input id="ed-story" type="number" aria-invalid={!!errors.ratePerStory} {...register("ratePerStory", { valueAsNumber: true })} /></Field>
-          <Field id="ed-email" label="Email" error={errors.email?.message}><Input id="ed-email" type="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
-          <Field id="ed-phone" label="Phone"><Input id="ed-phone" type="tel" {...register("phone")} /></Field>
+          <Field id="ed-email" label="Email" hint="Hidden. Type only to replace it." error={errors.email?.message}><Input id="ed-email" type="email" placeholder={c.email || "Not set"} aria-invalid={!!errors.email} {...register("email")} /></Field>
+          <Field id="ed-phone" label="Phone"><Input id="ed-phone" type="tel" placeholder={c.phone || "Not set"} {...register("phone")} /></Field>
           <div className="flex justify-end sm:col-span-2"><Button type="submit" loading={save.busy}>Save changes</Button></div>
         </form>
       </DialogContent>

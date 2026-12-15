@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db import SessionLocal
-from app.models import Analyst, Client, Creator, CreatorContact, Member, Profile, Settings
+from app import contacts as vault
+from app.models import Analyst, Client, ContactItem, Creator, CreatorContact, Member, Profile, Settings
 
 DEMO_CLIENT = "CL-1042"
 
@@ -37,17 +38,27 @@ def main() -> None:
             last_verified_at=ms(c["lastVerifiedAt"]), added_at=ms(c["addedAt"]), status=c["status"],
             review_comment=c.get("reviewComment"), decided_at=ms(c.get("decidedAt")),
         ) for c in data["creators"]]
-        contacts = [dict(creator_id=c["id"], email=c["email"], phone=c["phone"], notes=c["notes"], dm_proof=c["dmProof"]) for c in data["creators"]]
+        users = data["demoUsers"]
+        for row in creators:  # The demo analyst owns the entries shown under their name.
+            row["created_by"] = "dev-analyst" if row["verified_by"] == users["analyst"]["name"] else None
+        notes = [dict(creator_id=c["id"], notes=c["notes"], dm_proof=c["dmProof"]) for c in data["creators"]]
+        items = [
+            dict(creator_id=c["id"], type=k, value_encrypted=vault.encrypt(c["id"], k, c[k]), value_masked=vault.mask(k, c[k]),
+                 blind_index=vault.blind_index(k, c[k]), source="creator")
+            for c in data["creators"] for k in ("email", "phone") if c.get(k)
+        ]
         # One statement per table: row-by-row merges take thousands of round trips to Neon.
         upsert(db, Creator, creators, "id")
-        upsert(db, CreatorContact, contacts, "creator_id")
+        upsert(db, CreatorContact, notes, "creator_id")
+        if items:
+            stmt = insert(ContactItem).values(items)
+            db.execute(stmt.on_conflict_do_update(index_elements=["creator_id", "type"], set_={k: stmt.excluded[k] for k in ("value_encrypted", "value_masked", "blind_index")}))
         if not db.get(Settings, 1):
             db.add(Settings(id=1, data=data["settings"]))
         plan_credits = {p["name"]: p["credits"] for p in data["settings"]["plans"]}
         upsert(db, Client, [dict(id=c["id"], company=c["company"], type=c["type"], plan=c["plan"], seats=c["seats"], credits=plan_credits[c["plan"]]) for c in data["clients"]], "id", update=False)
         upsert(db, Analyst, [dict(id=a["id"], name=a["name"], email=a["email"].lower(), avg_minutes=a["avgMinutes"], weekly_target=a["weeklyTarget"], status=a["status"]) for a in data["analysts"]], "id", update=False)
         # One sign-in per role for local work with DEV_AUTH=1: "Bearer dev:dev-client", "dev:dev-analyst", "dev:dev-admin".
-        users = data["demoUsers"]
         upsert(db, Profile, [
             dict(uid="dev-client", email=users["client"]["email"], name=users["client"]["name"], role="client", client_id=DEMO_CLIENT),
             dict(uid="dev-analyst", email=users["analyst"]["email"], name=users["analyst"]["name"], role="analyst", client_id=None),

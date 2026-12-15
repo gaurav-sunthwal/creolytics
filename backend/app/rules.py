@@ -21,17 +21,21 @@ def mask_handle(handle: str) -> str:
     return f"@{handle[:2]}••••••"
 
 
-def for_client(c: models.Creator, contact: models.CreatorContact | None, unlocked: bool) -> ClientCreator:
-    """The only way a creator leaves the API for a client. Contact fields are filled only after an unlock."""
+def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool, notes: str | None = None) -> ClientCreator:
+    """The only way a creator leaves the API for a client. Contact fields are filled only after an unlock.
+
+    contact is the decrypted {type: value} from app.contacts.decrypt_contacts, passed only for unlocked creators.
+    """
     base = {f: getattr(c, f) for f in ClientCreator.model_fields if hasattr(c, f)}
     if not unlocked:
         return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle)}, unlocked=False)
+    contact = contact or {}
     return ClientCreator(
         **{**base, "handle": f"@{c.handle}"},
         unlocked=True,
-        email=contact.email if contact else None,
-        phone=contact.phone if contact else None,
-        notes=contact.notes if contact else None,
+        email=contact.get("email") or contact.get("manager_email"),
+        phone=contact.get("phone") or contact.get("whatsapp") or contact.get("manager_phone"),
+        notes=notes,
     )
 
 
