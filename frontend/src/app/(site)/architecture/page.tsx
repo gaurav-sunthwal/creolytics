@@ -19,7 +19,7 @@ const security = [
   ["Role-based access", "Analysts, clients and admins each get only the screens and actions they need."],
   ["Row-level security", "The database itself refuses rows a user doesn't own, even if the API has a bug."],
   ["Encrypted contact data", "Emails and phone numbers are stored encrypted and decrypted only after an unlock."],
-  ["Maker-checker approvals", "One person adds or requests, a different person approves."],
+  ["Admin approvals", "An admin decides on every list request and every unclear creator record."],
   ["No bulk export", "There is no endpoint that returns the full database, for any role."],
   ["Rate limits", "Caps on searches and unlocks per account slow down anyone copying records."],
   ["Audit logs", "Every unlock, approval and edit is stored with who did it and when."],

@@ -6,7 +6,7 @@ import { site } from "@/config/site";
 
 export const landingFaqs: [string, string][] = [
   ["Where does the data come from?", "Our own analysts. They look up public Instagram profiles, then message creators directly to ask for rates and contact details. Nothing is bought from a list."],
-  ["How accurate is it?", "A second person checks every record before you can see it, and each one shows the date it was last verified. Records older than 60 days go back to an analyst. If something is wrong, use Report incorrect data on the profile."],
+  ["How accurate is it?", "If a creator's category is unclear, or the account may belong to a brand, an admin checks it before you can see it. Each record shows the date it was last verified. Records older than 60 days go back to an analyst. If something is wrong, use Report incorrect data on the profile."],
   ["How do you spot fake followers?", "We look at how followers, reel views and engagement fit together. The result is a fake-follower percentage and a quality score out of 100 on every creator. It is an estimate, so use it to compare creators."],
   ["Can I download the database?", "No. No plan has a bulk download. You can view unlocked creators and approved lists inside the app at any time. This protects creators' contact details."],
   ["How long does a list approval take?", "Our team reviews list requests during working hours, usually within one working day. A clear campaign name and purpose speeds it up."],

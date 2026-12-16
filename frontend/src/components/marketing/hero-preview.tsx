@@ -10,7 +10,6 @@ import { Logo } from "@/components/brand";
 import { daysSinceCheck, sample } from "@/components/marketing/samples";
 import { ease } from "@/components/motion";
 import { Button } from "@/components/ui/button";
-import { demoUsers } from "@/config/site";
 import { inr, inrShort, maskHandle, maskName, num, pct } from "@/lib/format";
 import { noFilters, parseQuery, searchCreators } from "@/lib/search";
 import { cn } from "@/lib/utils";
@@ -130,14 +129,12 @@ export function HeroPreview({ compact }: { compact?: boolean }) {
 
 const initials = (name: string) => name.split(" ").map((w) => w[0]).join("").slice(0, 2);
 
-/** The two-person check: whoever collected the record, and the admin who approved it. */
-export function CheckedBy({ analyst, approver = demoUsers.admin.name }: { analyst: string; approver?: string }) {
+/** Who collected the record. */
+function CheckedBy({ analyst }: { analyst: string }) {
   return (
-    <span className="flex" title={`Checked by ${analyst}, approved by ${approver}`}>
-      <span className="sr-only">Checked by {analyst}, approved by {approver}.</span>
-      {[analyst, approver].map((n, i) => (
-        <span key={n} aria-hidden className={cn("flex size-5.5 items-center justify-center rounded-full border-2 border-card text-[9px] leading-none font-semibold", i ? "-ml-1.5 bg-primary text-white" : "bg-raised text-foreground")}>{initials(n)}</span>
-      ))}
+    <span title={`Checked by ${analyst}`}>
+      <span className="sr-only">Checked by {analyst}.</span>
+      <span aria-hidden className="flex size-5.5 items-center justify-center rounded-full bg-raised text-[9px] leading-none font-semibold text-foreground">{initials(analyst)}</span>
     </span>
   );
 }

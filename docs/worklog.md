@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-16: Live, and the sample creators removed
+
+Everything below is now live. The main site uses the live API and Firebase. All three Vercel projects build from `main`; Render builds from `monorepo-landing-refresh`.
+The 500 sample creators were deleted from the live database. The site no longer says two people check every record: only unclear creators and list requests go to an admin.
+Still to do: Instagram and YouTube keys on Render, and a scheduler for `app.jobs`.
+
 ## 2026-12-16: Discover shows what Look up shows
 
 An unlocked creator's profile now has their photo, bio, and recent posts with pictures, and the report is drawn as charts. Data comes from the official APIs
@@ -60,7 +66,6 @@ Built `details/analyst-portal-prompt-v2.md`. Decisions from the owner: only uncl
 - Tests: `test_intake.py` has the brief's "Must be true" list; `test_portal.py` keeps the access rules.
 
 Not live yet. Before it is: the keys, a scheduler for the jobs, and migration `0003` (runs by itself when Render deploys).
-The client site still says a second person approves every record, which is no longer true for creators the AI is sure about.
 
 ## 2026-12-15: Analyst portal
 
