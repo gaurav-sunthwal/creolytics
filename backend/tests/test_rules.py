@@ -10,7 +10,7 @@ SETTINGS = {"blockPerHour": 50, "permissions": {"Unlock creators": {"client": Tr
 def creator(**kw) -> Creator:
     base = dict(
         id="cr_1", name="Riddhi Malvankar", handle="riddhi.drapes", platform="instagram", category="Fashion", city="Pune",
-        tier="Metro", languages=["Hindi"], gender="Female", followers=40_000, posts=300, avg_reel_views=12_000,
+        tier="Metro", languages=["Hindi"], gender="Female", estimated=[], content_types=[], summary="", followers=40_000, posts=300, avg_reel_views=12_000,
         engagement_rate=4.1, fake_follower_pct=6.0, quality_score=80, follower_growth_30d=3.0, rate_per_reel=6000,
         rate_per_story=2000, is_rising=False, recent_posts=[], verified_by="An analyst", last_verified_at=NOW,
         added_at=NOW, status="live", decided_at=None,
@@ -31,7 +31,7 @@ def test_unlocked_creator_shows_contact():
 
 
 def test_masks_match_frontend():
-    assert mask_name("Zoya") == "Zoya" and mask_name("Kabir Dev Anand") == "Kabir A." and mask_handle("ab") == "@ab••••••"
+    assert mask_name("Zoya") == "Zoy•••" and mask_name("Kabir Dev Anand") == "Kabir A." and mask_handle("ab") == "@ab••••••"
     assert js_round(2.5) == 3 and js_round(-0.5) == 0
 
 
@@ -57,3 +57,11 @@ def test_benchmark_uses_band_then_falls_back_to_per_view():
 def test_json_keys_match_frontend_types():
     keys = for_client(creator(), None, unlocked=False).model_dump(by_alias=True).keys()
     assert {"followerGrowth30d", "avgReelViews", "engagementRate", "fakeFollowerPct", "ratePerReel", "isRising", "lastVerifiedAt"} <= keys
+
+
+def test_locked_creator_is_not_given_away_by_text_or_links():
+    c = creator(name="Riddhi Malvankar", summary="Riddhi Malvankar posts sarees. Riddhi also runs @riddhi.drapes.", recent_posts=[{"label": "1 Dec", "views": 1, "likes": 1, "comments": 1, "url": "https://x/1"}],
+                collabs=[{"brand": "Nivea", "link": "https://x/ad"}], metrics={"medianViews": 900, "adViews": 800, "normalViews": 1000})
+    locked = for_client(c, None, unlocked=False).model_dump_json().lower()
+    assert "malvankar" not in locked and "drapes" not in locked and "https://x" not in locked and "nivea" in locked
+    assert for_client(c, {}, unlocked=True).recent_posts[0]["url"] == "https://x/1"

@@ -1,9 +1,11 @@
 """Business rules with no database access, ported from frontend/src/lib (format.ts, rates.ts, store.ts)."""
 
 import math
+import re
 from typing import Sequence
 
 from app import models
+from app.estimate import main_rate
 from app.schemas import Benchmark, ClientCreator
 
 
@@ -14,7 +16,13 @@ def js_round(x: float) -> int:
 
 def mask_name(name: str) -> str:
     first, *rest = name.split(" ")
-    return f"{first} {rest[-1][0]}." if rest else first
+    return f"{first} {rest[-1][0]}." if rest else f"{first[:3]}•••"  # A one-word name is often the handle itself.
+
+
+def hide_name(text: str, c: models.Creator) -> str:
+    """Takes the creator's name and handle out of text a client may read before unlocking."""
+    words = sorted({c.name, c.handle, *(w for w in c.name.split() if len(w) > 2)} - {""}, key=len, reverse=True)
+    return re.sub(rf"(?<!\w)(?:{'|'.join(map(re.escape, words))})(?:\s+(?:{'|'.join(map(re.escape, words))}))*(?!\w)", "This creator", text, flags=re.I) if words else text
 
 
 def mask_handle(handle: str) -> str:
@@ -27,15 +35,30 @@ def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool
     contact is the decrypted {type: value} from app.contacts.decrypt_contacts, passed only for unlocked creators.
     """
     base = {f: getattr(c, f) for f in ClientCreator.model_fields if hasattr(c, f)}
+    m = c.metrics or {}
+    base |= {"median_views": m.get("medianViews"), "ad_views": m.get("adViews"), "normal_views": m.get("normalViews"), "brands": [x["brand"] for x in c.collabs or []],
+             "score_parts": m.get("parts") or [], "audience": m.get("audience"), "best_for": (c.ai or {}).get("bestFor") or []}
+    if (r := m.get("report") or {}).get("usualViews"):
+        base["usual"] = {"views": r["usualViews"], "engagement": r["usualEngagement"]}
+    shared = c.shared or {}
+    asked = shared.get("rates", {}).get(main_rate(c))
+    # Someone may have typed another price since. Then it is no longer the creator's own.
+    base |= {"price_confirmed": bool(asked) and asked == c.rate_per_reel, "audience_shared": bool(shared.get("audience")), "shared": None}
     if not unlocked:
-        return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle)}, unlocked=False)
+        return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle), "summary": hide_name(c.summary or "", c),
+                                "recent_posts": [{k: v for k, v in x.items() if k != "url"} for x in c.recent_posts]}, unlocked=False)  # A post link would give the creator away.
     contact = contact or {}
+    through_manager = not any(contact.get(k) for k in ("email", "phone", "whatsapp")) and any(contact.get(k) for k in ("manager_email", "manager_phone"))
     return ClientCreator(
-        **{**base, "handle": f"@{c.handle}"},
+        **{**{k: v for k, v in base.items() if k != "shared"}, "handle": f"@{c.handle}"},
+        shared={"at": shared["at"], "audience": shared["audience"]} if shared.get("audience") else None,
+        analysis={**m["report"], "facts": m.get("facts") or {}, "postsPerWeek": m.get("postsPerWeek"), "watchers": (c.ai or {}).get("audience") or "", "cautions": (c.ai or {}).get("cautions") or []} if m.get("report") else None,
         unlocked=True,
+        avatar=(c.page or {}).get("avatar"),
         email=contact.get("email") or contact.get("manager_email"),
         phone=contact.get("phone") or contact.get("whatsapp") or contact.get("manager_phone"),
         notes=notes,
+        manager=(contact.get("manager_name") or "Their manager") if through_manager else None,
     )
 
 
@@ -46,9 +69,16 @@ def _tidy(n: float) -> int:
     return max(500, js_round(n / 500) * 500)
 
 
+def _real_rate(c: models.Creator) -> bool:
+    return bool(c.rate_per_reel) and f"rate.{main_rate(c)}" not in (c.estimated or [])
+
+
 def benchmark(same_category_live: Sequence[models.Creator], c: models.Creator) -> Benchmark | None:
     """How a creator's reel rate compares with live creators in the same category and follower band."""
     label, lo, hi = next(b for b in BANDS if c.followers < b[2])
+    if not _real_rate(c):  # Comparing an estimate with an average would say nothing.
+        return None
+    same_category_live = [x for x in same_category_live if _real_rate(x) and x.platform == c.platform]
     band = [x for x in same_category_live if lo <= x.followers < hi]
     if len(band) >= 3:
         avg = sum(x.rate_per_reel for x in band) / len(band)

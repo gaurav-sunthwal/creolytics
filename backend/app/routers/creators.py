@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import current_client, load_settings, require
 from app.db import get_db
 from app.models import AuditEvent, Client, Creator, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
-from app.contacts import decrypt_contacts
+from app.contacts import decrypt_contacts, sellable
 from app.rules import benchmark, for_client, unlock_blocker
 from app.schemas import CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
 
@@ -40,6 +40,7 @@ class Filters(BaseModel):
     max_price: int | None = None
     rising: bool = False
     recent: bool = False
+    clear: bool = False
     sort: Literal["relevance", "followers", "engagement", "quality", "price", "newest"] = "relevance"
     page: int = Field(1, ge=1)
     page_size: int = Field(24, ge=1, le=100)
@@ -58,12 +59,14 @@ def _where(f: Filters):
         (f.min_followers, lambda v: c.followers >= v), (f.max_followers, lambda v: c.followers <= v),
         (f.min_views, lambda v: c.avg_reel_views >= v), (f.min_engagement, lambda v: c.engagement_rate >= v),
         (f.max_fake, lambda v: c.fake_follower_pct <= v), (f.min_quality, lambda v: c.quality_score >= v),
-        (f.min_price, lambda v: c.rate_per_reel >= v), (f.max_price, lambda v: c.rate_per_reel <= v),
+        (f.min_price, lambda v: c.rate_per_reel >= v), (f.max_price, lambda v: and_(c.rate_per_reel <= v, c.rate_per_reel > 0)),  # 0 means no rate yet.
     ]:
         if value is not None:
             conds.append(cond(value))
     if f.rising:
         conds.append(c.is_rising)
+    if f.clear:
+        conds.append(c.metrics["audience"].astext == "clear")
     if f.recent:
         conds.append(c.last_verified_at >= datetime.now(timezone.utc) - timedelta(days=30))
     return and_(*conds)
@@ -76,7 +79,7 @@ SORTS = {
     "followers": c.followers.desc(),
     "engagement": c.engagement_rate.desc().nulls_last(),
     "quality": c.quality_score.desc().nulls_last(),
-    "price": c.rate_per_reel.asc(),
+    "price": func.nullif(c.rate_per_reel, 0).asc().nulls_last(),
     "newest": c.added_at.desc(),
 }
 
@@ -105,6 +108,12 @@ def search(f: Annotated[Filters, Query()], me: Me, db: Db):
         db.add(SearchEvent(client_id=client.id, filters=used, results=total))
         db.commit()
     return CreatorPage(total=total, items=_shown(db, client.id, rows))
+
+
+@router.get("/categories", response_model=list[str])
+def categories(_: Me, db: Db):
+    """The categories that have live creators, for the filter."""
+    return db.scalars(select(Creator.category).where(Creator.status == "live", Creator.category != "").distinct().order_by(Creator.category)).all()
 
 
 @router.get("/unlocked", response_model=list[UnlockedCreator])
@@ -156,7 +165,8 @@ def get(creator_id: str, me: Me, db: Db):
     peers = list(db.scalars(select(Creator).where(Creator.status == "live", Creator.category == creator.category)))
     similar = sorted((x for x in peers if x.id != creator.id), key=lambda x: abs(_log(x.followers) - _log(creator.followers)))[:3]
     me_and_similar = _shown(db, client.id, [creator, *similar])
-    return CreatorDetail(creator=me_and_similar[0], reported=bool(creator.report), benchmark=benchmark(peers, creator), similar=me_and_similar[1:])
+    page = {k: creator.page[k] for k in ("bio", "posts")} if me_and_similar[0].unlocked and creator.page else None
+    return CreatorDetail(creator=me_and_similar[0], page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator), similar=me_and_similar[1:])
 
 
 def _log(n: int) -> float:
@@ -165,12 +175,15 @@ def _log(n: int) -> float:
 
 @router.post("/{creator_id}/unlock", response_model=UnlockResult)
 def unlock(creator_id: str, me: Me, db: Db, request: Request):
-    profile, client = me
-    if not profile.phone:
-        raise HTTPException(403, "Verify your mobile number before unlocking creators.")
+    _profile, client = me
+    # Off for now: the client app has no screen to add a number yet. Turn back on with that screen.
+    # if not _profile.phone:
+    #     raise HTTPException(403, "Verify your mobile number before unlocking creators.")
     creator = db.get(Creator, creator_id)
     if not creator or creator.status != "live" or db.get(Unlock, (client.id, creator_id)):
         raise HTTPException(409, "This creator is already unlocked or no longer listed.")
+    if not sellable(db, [creator_id]):
+        raise HTTPException(409, "We don't have this creator's contact details yet, so there is nothing to unlock. You weren't charged.")
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
     # shortcut: two unlocks in the same instant can both pass the hourly count, so the limit can be overshot by one. Fine as an abuse brake; lock the client row if it must be exact.
     last_hour = db.scalar(select(func.count()).select_from(Unlock).where(Unlock.client_id == client.id, Unlock.via == "single", Unlock.at >= hour_ago))

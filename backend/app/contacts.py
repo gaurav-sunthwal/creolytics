@@ -133,18 +133,14 @@ def put(db: Session, creator_id: str, kind: str, value: str, source: str, actor_
     db.add(item)
 
 
-def duplicate(db: Session, kind: str, value: str, *, exclude: str | None = None) -> bool:
-    """True if another (not rejected) creator has this contact. Says nothing else about it."""
-    q = (select(ContactItem.creator_id).join(Creator, Creator.id == ContactItem.creator_id)
-         .where(ContactItem.blind_index == blind_index(kind, value), Creator.status != "rejected"))
-    if exclude:
-        q = q.where(ContactItem.creator_id != exclude)
-    return db.scalar(q.limit(1)) is not None
-
-
 def shares_contact(db: Session, creator_id: str) -> bool:
     """True if another (not rejected) creator has one of this creator's own contacts. Compares stored indexes only."""
     mine = select(ContactItem.blind_index).where(ContactItem.creator_id == creator_id, ContactItem.blind_index.is_not(None))
     q = (select(ContactItem.id).join(Creator, Creator.id == ContactItem.creator_id)
          .where(ContactItem.blind_index.in_(mine), ContactItem.creator_id != creator_id, Creator.status != "rejected"))
     return db.scalar(q.limit(1)) is not None
+
+
+def sellable(db: Session, creator_ids: Iterable[str]) -> set[str]:
+    """The creators with a contact we may give a client. Public ones count too (owner's decision, 15 Dec 2026). A manager's name alone doesn't: nobody can be reached with it."""
+    return set(db.scalars(select(ContactItem.creator_id).where(ContactItem.creator_id.in_(list(creator_ids)), ContactItem.type != "manager_name").distinct()))

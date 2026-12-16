@@ -15,7 +15,7 @@ import { useAction } from "@/hooks/use-action";
 import { ago, count, day, when } from "@/lib/format";
 import { adminService } from "@/lib/services/admin";
 import { portalService } from "@/lib/services/portal";
-import { CorrectionQueue, EntryReviewQueue } from "@/components/admin/entry-review";
+import { EntryReviewQueue, SpotCheck } from "@/components/admin/entry-review";
 
 type Request = Awaited<ReturnType<typeof adminService.requestQueue>>["pending"][number];
 const row = { layout: true, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0, x: 24 }, transition: { duration: 0.25, ease } } as const;
@@ -23,22 +23,23 @@ const row = { layout: true, initial: { opacity: 0 }, animate: { opacity: 1 }, ex
 export function Approvals() {
   const router = useRouter();
   const param = useSearchParams().get("tab");
-  const tab = param === "lists" || param === "corrections" ? param : "entries";
+  const tab = param === "lists" || param === "spot-check" ? param : "entries";
   const entries = useQuery({ queryKey: ["entry-queue"], queryFn: portalService.queue });
-  const corrections = useQuery({ queryKey: ["corrections"], queryFn: portalService.corrections });
+  // The sample is random, so it is kept until the page is loaded again.
+  const sample = useQuery({ queryKey: ["spot-check"], queryFn: portalService.spotCheck, enabled: tab === "spot-check", staleTime: Infinity });
   const requests = useQuery({ queryKey: ["request-queue"], queryFn: adminService.requestQueue });
   return (
     <>
-      <PageHeader title="Approvals">One person adds or requests, a different person approves. Every decision is logged.</PageHeader>
+      <PageHeader title="Approvals">Creators the AI wasn&apos;t sure about, a sample of the rest, and list requests from clients. Every decision is logged.</PageHeader>
       <Segmented
         label="Queue" value={tab} className="mb-5" onChange={(t) => router.replace(t === "entries" ? "/admin/approvals" : `/admin/approvals?tab=${t}`, { scroll: false })}
         options={[
-          { value: "entries", label: `Creator entries (${entries.data?.length ?? 0})` }, { value: "corrections", label: `Corrections (${corrections.data?.length ?? 0})` },
+          { value: "entries", label: `Creators to check (${entries.data?.length ?? 0})` }, { value: "spot-check", label: "Spot check" },
           { value: "lists", label: `List requests (${requests.data?.pending.length ?? 0})` },
         ]}
       />
       {tab === "entries" ? <Loaded query={entries}>{(rows) => <EntryReviewQueue rows={rows} />}</Loaded>
-        : tab === "corrections" ? <Loaded query={corrections}>{(rows) => <CorrectionQueue rows={rows} />}</Loaded>
+        : tab === "spot-check" ? <Loaded query={sample}>{(rows) => <SpotCheck rows={rows} />}</Loaded>
         : <Loaded query={requests}>{(d) => <RequestQueue {...d} />}</Loaded>}
     </>
   );

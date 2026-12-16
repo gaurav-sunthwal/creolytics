@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
-  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
+  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, Layers, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
   Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import { UserMenu } from "@/components/user-menu";
 import { demoUsers, site } from "@/config/site";
 import { setRole } from "@/lib/db";
 import { firebaseEnabled } from "@/lib/firebase";
+import { adminService } from "@/lib/services/admin";
 import { firebaseAuthService } from "@/lib/services/public";
 import { DEMO_CLIENT_ID } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ const nav: Record<Role, NavItem[]> = {
   analyst: [
     { href: "/analyst", label: "Home", icon: LayoutDashboard },
     { href: "/analyst/add", label: "Add creator", icon: UserPlus },
-    { href: "/analyst/entries", label: "My entries", icon: ScrollText },
+    { href: "/analyst/entries", label: "My creators", icon: ScrollText },
     { href: "/analyst/changes", label: "Needs changes", icon: PencilLine },
     { href: "/analyst/leads", label: "Leads", icon: ListChecks },
     { href: "/analyst/templates", label: "Outreach templates", icon: Send },
@@ -54,6 +55,7 @@ const nav: Record<Role, NavItem[]> = {
   admin: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
     { href: "/admin/approvals", label: "Approvals", icon: ClipboardCheck, count: (s) => [...s.requests, ...s.creators].filter((x) => x.status === "pending").length },
+    { href: "/admin/collection", label: "Collection", icon: Layers },
     { href: "/admin/creators", label: "Creators", icon: UserRoundCheck },
     { href: "/admin/lookup", label: "Look up", icon: AtSign },
     { href: "/admin/clients", label: "Clients", icon: Building2 },
@@ -66,15 +68,20 @@ const nav: Record<Role, NavItem[]> = {
 function SideNav({ role, id, onNavigate }: { role: Role; id: string; onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
+  // With the API, the number waiting comes from the same queues Approvals shows, not from the demo data.
+  const waiting = { enabled: apiEnabled && role === "admin" && session?.role === role };
+  const entries = useQuery({ queryKey: ["entry-queue"], queryFn: adminService.entryQueue, ...waiting });
+  const requests = useQuery({ queryKey: ["request-queue"], queryFn: adminService.requestQueue, ...waiting });
+  const real = (entries.data?.length ?? 0) + (requests.data?.pending.length ?? 0);
   return (
     <div className="flex h-full flex-col p-3">
       <Link href="/" aria-label={`${site.name} home`} className="focus-ring flex h-11 items-center rounded-lg px-2.5"><Logo /></Link>
       <p className="text-eyebrow mt-4 mb-2 px-2.5 text-muted-foreground">{demoUsers[role].title} workspace</p>
       <nav aria-label={`${demoUsers[role].title} pages`} className="space-y-0.5">
         {nav[role].map(({ href, label, icon: Icon, count }) => {
-          // Only look-ups have pages below them.
-          const active = pathname === href || (href.endsWith("/lookup") && pathname.startsWith(`${href}/`));
-          const n = session?.role === role && count?.(session.data);
+          // Look-ups and an analyst's creators have pages below them.
+          const active = pathname === href || ((href.endsWith("/lookup") || href.endsWith("/entries")) && pathname.startsWith(`${href}/`));
+          const n = session?.role === role && count && (apiEnabled ? real : count(session.data));
           return (
             <Link
               key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}

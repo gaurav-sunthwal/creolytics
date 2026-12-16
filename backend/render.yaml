@@ -19,6 +19,8 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      - key: SITE_URL  # The client site's address, used in links sent to creators. https://www.creolytics.in if unset.
+        sync: false
       - key: CONTACT_KEY
         sync: false
       - key: BLIND_INDEX_KEY
@@ -26,4 +28,8 @@ services:
       - key: META_IG_USER_ID
         sync: false
       - key: META_ACCESS_TOKEN
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
         sync: false

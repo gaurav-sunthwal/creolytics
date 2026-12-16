@@ -5,4 +5,5 @@ import { analystRows, clientRows } from "../../frontend/src/data/mock/team.ts";
 import { demoUsers } from "../../frontend/src/config/site.ts";
 
 const count = Number(process.argv[2] ?? 500);
-console.log(JSON.stringify({ creators: mockCreators(Date.now(), count), settings: defaultSettings, analysts: analystRows, clients: clientRows, demoUsers }));
+// 0 means no invented people at all, only the settings every database needs (plans, categories, templates).
+console.log(JSON.stringify(count ? { creators: mockCreators(Date.now(), count), settings: defaultSettings, analysts: analystRows, clients: clientRows, demoUsers } : { settings: defaultSettings }));

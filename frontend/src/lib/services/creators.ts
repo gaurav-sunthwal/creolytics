@@ -2,7 +2,7 @@ import { DAY, isUnlocked, unlockBlocker } from "@/lib/store";
 import { benchmark } from "@/lib/rates";
 import { parseQuery, searchCreators } from "@/lib/search";
 import { api, apiEnabled } from "@/lib/api";
-import type { Filters, SavedSearch, Sort } from "@/types";
+import type { CreatorPublicPage, Filters, SavedSearch, Sort } from "@/types";
 import { CLIENT, creatorsByIds, forClient, isLive, read, write } from "./core";
 
 /** What a signed-in client can do with creators, on the in-browser demo data. */
@@ -24,6 +24,7 @@ const mockCreatorService = {
         .slice(0, 3);
       return {
         creator: forClient(s, creator),
+        page: null as CreatorPublicPage | null,
         reported: !!creator.report,
         benchmark: benchmark(s.creators, creator),
         similar: similar.map((c) => forClient(s, c)),

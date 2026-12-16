@@ -1,5 +1,7 @@
 """Loads the dummy creators. Usage: node --no-warnings scripts/seed-data.ts 500 | uv run python -m app.seed
 
+Use 0 instead of 500 for the settings only, with no sample data.
+
 Safe to run again: creators are updated in place, and settings are only written if missing, so admin edits survive.
 """
 
@@ -29,6 +31,11 @@ def upsert(db, model, rows: list[dict], key: str, update: bool = True) -> None:
 def main() -> None:
     data = json.load(sys.stdin)
     with SessionLocal() as db:
+        if not db.get(Settings, 1):
+            db.add(Settings(id=1, data=data["settings"]))
+        if "creators" not in data:
+            db.commit()
+            return print("Added the settings. No sample data.")
         creators = [dict(
             id=c["id"], name=c["name"], handle=c["handle"], category=c["category"], city=c["city"], tier=c["tier"],
             languages=c["languages"], gender=c["gender"], followers=c["followers"], posts=c["posts"],
@@ -53,8 +60,6 @@ def main() -> None:
         if items:
             stmt = insert(ContactItem).values(items)
             db.execute(stmt.on_conflict_do_update(index_elements=["creator_id", "type"], set_={k: stmt.excluded[k] for k in ("value_encrypted", "value_masked", "blind_index")}))
-        if not db.get(Settings, 1):
-            db.add(Settings(id=1, data=data["settings"]))
         plan_credits = {p["name"]: p["credits"] for p in data["settings"]["plans"]}
         upsert(db, Client, [dict(id=c["id"], company=c["company"], type=c["type"], plan=c["plan"], seats=c["seats"], credits=plan_credits[c["plan"]]) for c in data["clients"]], "id", update=False)
         upsert(db, Analyst, [dict(id=a["id"], name=a["name"], email=a["email"].lower(), avg_minutes=a["avgMinutes"], weekly_target=a["weeklyTarget"], status=a["status"]) for a in data["analysts"]], "id", update=False)

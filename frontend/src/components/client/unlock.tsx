@@ -16,12 +16,13 @@ export function UnlockButton({ onClick, busy, className, size = "sm" }: { onClic
 }
 
 /** The blurred lines are filler text. Real contact details are not in the page until the creator is unlocked. */
-export function Contact({ creator, className }: { creator: Pick<ClientCreator, "unlocked" | "email" | "phone">; className?: string }) {
+export function Contact({ creator, className }: { creator: Pick<ClientCreator, "unlocked" | "email" | "phone" | "manager">; className?: string }) {
   return (
     <div className={cn("relative text-small", className)}>
       <AnimatePresence mode="wait" initial={false}>
         {creator.unlocked ? (
           <motion.div key="open" initial={{ opacity: 0, filter: "blur(6px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ duration: 0.45, ease }} className="space-y-1">
+            {creator.manager && <p className="font-medium">Manager: {creator.manager}</p>}
             <p className="flex items-center gap-2 truncate"><Mail className="size-3.5 shrink-0 text-muted-foreground" /> {creator.email || "No email on file"}</p>
             <p className="flex items-center gap-2 font-mono"><Phone className="size-3.5 shrink-0 text-muted-foreground" /> {creator.phone || "No phone on file"}</p>
           </motion.div>

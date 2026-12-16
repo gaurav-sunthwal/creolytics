@@ -43,12 +43,12 @@ export function Leads() {
                         </select>
                       </TableCell>
                       <TableCell className="text-small text-muted-foreground">{day(l.claimedUntil)}</TableCell>
-                      <TableCell className="text-right">{l.stage === "agreed" && <Button asChild size="sm" variant="outline"><Link href={`/analyst/add`}>Add creator</Link></Button>}</TableCell>
+                      <TableCell className="text-right">{l.stage !== "submitted" && <Button asChild size="sm" variant="outline"><Link href={`/analyst/add`}>Add creator</Link></Button>}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            ) : <Empty icon={Inbox} title="No leads yet">Claim a handle before you message the creator.</Empty>}
+            ) : <Empty icon={Inbox} title="No leads yet">Claim a handle to keep it for yourself while you work on it.</Empty>}
           </Panel>
         )}
       </Loaded>

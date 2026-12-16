@@ -1,7 +1,7 @@
-import { Ban, CalendarCheck, Check, Clock, PencilLine, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarCheck, Check, Clock, PencilLine, ShieldCheck, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { ago } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CreatorStatus, RequestStatus } from "@/types";
+import type { Audience, CreatorStatus, RequestStatus } from "@/types";
 
 const tones = {
   good: "bg-success-soft text-success",
@@ -42,10 +42,23 @@ export function QualityBadge({ score }: { score: number | null }) {
   return <span aria-label={`Quality ${score} out of 100, ${qualityWord(score).toLowerCase()}`} className={cn("inline-block rounded-full px-2.5 py-1 font-mono text-xs leading-none whitespace-nowrap", tones[qualityTone(score)])}>{score} / 100</span>;
 }
 
-export function LastVerified({ at, className }: { at: number; className?: string }) {
+const audiences: Record<Audience, [string, Tone, LucideIcon]> = {
+  clear: ["No warning signs", "good", ShieldCheck],
+  check: ["1 thing to check", "warn", TriangleAlert],
+  careful: ["Warning signs", "bad", TriangleAlert],
+};
+/** The result of looking for bought followers, likes and views. Shows nothing when it couldn't be checked. */
+export function AudienceChip({ audience, short }: { audience?: Audience | null; /** For tables, under an Audience heading. */ short?: boolean }) {
+  if (!audience) return null;
+  const [label, tone, icon] = audiences[audience];
+  return <Chip tone={tone} icon={icon}>{short ? { clear: "Clear", check: "Check", careful: "Careful" }[audience] : label}</Chip>;
+}
+
+/** `fetched` means the numbers came from the platform and no person checked them, so it doesn't say verified. */
+export function LastVerified({ at, fetched, className }: { at: number; fetched?: boolean; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-small whitespace-nowrap text-muted-foreground", className)}>
-      <CalendarCheck className="size-4" strokeWidth={1.75} /> Verified {ago(at).toLowerCase()}
+      <CalendarCheck className="size-4" strokeWidth={1.75} /> {fetched ? "Updated" : "Verified"} {ago(at).toLowerCase()}
     </span>
   );
 }

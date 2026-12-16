@@ -1,4 +1,5 @@
-import { getSnapshot } from "@/lib/db";
+import { signOut } from "firebase/auth";
+import { getSnapshot, setRole } from "@/lib/db";
 import { firebaseAuth, firebaseEnabled } from "@/lib/firebase";
 import type { Client, Settings } from "@/types";
 
@@ -18,6 +19,14 @@ async function getToken(): Promise<string | undefined> {
   }
   const role = DEV_AUTH ? getSnapshot().role : null;
   return role ? `dev:dev-${role}` : undefined;
+}
+
+/** The sign-in behind a refused request is over, so the app must ask for a new one instead of failing on every page. */
+async function endSession(token: string | undefined) {
+  // Someone may have signed in while the request was on its way. Their sign-in stays.
+  if ((await getToken().catch(() => undefined)) !== token) return;
+  setRole(null);
+  await signOut(firebaseAuth());
 }
 
 type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; json?: unknown; query?: Record<string, string | number | boolean | null | undefined> };
@@ -40,6 +49,7 @@ export async function api<T>(path: string, { method = "GET", json, query }: Opti
   } catch {
     throw new Error("Can't reach the server. Check your connection and try again.");
   }
+  if (res.status === 401 && firebaseEnabled) await endSession(token);
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   // FastAPI puts our messages in `detail` as text; validation errors are a list, which isn't fit to show.

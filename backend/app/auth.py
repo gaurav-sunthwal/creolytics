@@ -1,4 +1,5 @@
 import json
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from app.models import Analyst, AuditEvent, Client, Member, Profile, Settings
 from app.views import alert, audit
 
 _firebase: firebase_admin.App | None = None
+_firebase_lock = threading.Lock()
 Db = Annotated[Session, Depends(get_db)]
 
 
@@ -31,7 +33,8 @@ def _verify(token: str) -> dict:
     # The JSON itself (as on Render) or a path to the key file (local: secrets/firebase-admin.json).
     raw = FIREBASE_CREDENTIALS.strip()
     cert = json.loads(raw) if raw.startswith("{") else str(Path(__file__).resolve().parent.parent / raw)
-    _firebase = _firebase or firebase_admin.initialize_app(credentials.Certificate(cert))
+    with _firebase_lock:  # The first requests after a start arrive together, and a second initialize_app raises.
+        _firebase = _firebase or firebase_admin.initialize_app(credentials.Certificate(cert))
     try:
         return fb_auth.verify_id_token(token, app=_firebase)
     except (ValueError, fb_exceptions.FirebaseError):

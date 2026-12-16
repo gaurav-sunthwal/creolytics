@@ -20,9 +20,11 @@ import { portalService, type AnalystRow } from "@/lib/services/portal";
 
 const schema = z.object({ name: z.string().trim().min(2, "Enter a name."), email: z.email("Enter a valid email address.") });
 
+const REFUSED = [["duplicate", "Duplicate"], ["quota_full", "Category full"], ["below_minimum", "Too few followers"], ["idle", "Not active"], ["not_found", "Private or not found"], ["error", "Service error"]] as const;
+
 export function Analysts() {
   const query = useQuery({ queryKey: ["analysts"], queryFn: adminService.analysts });
-  const perf = useQuery({ queryKey: ["analyst-performance"], queryFn: portalService.performance });
+  const links = useQuery({ queryKey: ["collection"], queryFn: portalService.collection });
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<Row>();
   const suspend = useAction(portalService.suspend, (_, __, on) => (on ? { title: "Analyst suspended", description: "Their open sessions stopped working just now." } : "Analyst restored"));
@@ -55,26 +57,40 @@ export function Analysts() {
           </Panel>
         )}
       </Loaded>
-      <Panel title="Performance" note="All time. Review time is from submit to your decision." className="mt-5">
-        <Loaded query={perf}>
-          {(rows) => (
-            <Table>
-              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Analyst</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Approved</TableHead><TableHead className="text-right">Sent back</TableHead><TableHead className="text-right">Rejected</TableHead><TableHead className="text-right">Approval rate</TableHead><TableHead className="text-right">Avg review</TableHead><TableHead>Top rejection reasons</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {rows.map((p) => (
-                  <TableRow key={p.analystId}>
-                    <TableCell className="font-medium">{p.name}</TableCell>
-                    {[p.submitted, p.approved, p.sentBack, p.rejected].map((n, i) => <TableCell key={i} className="text-right font-mono text-small">{n}</TableCell>)}
-                    <TableCell className="text-right font-mono text-small">{p.approvalRate === null ? "—" : `${p.approvalRate}%`}</TableCell>
-                    <TableCell className="text-right font-mono text-small">{p.avgReviewMinutes === null ? "—" : p.avgReviewMinutes < 120 ? `${p.avgReviewMinutes} min` : `${Math.round(p.avgReviewMinutes / 60)} h`}</TableCell>
-                    <TableCell className="text-small">{p.topReasons.map(([r, n]) => `${r} (${n})`).join(", ") || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Loaded>
-      </Panel>
+      <Loaded query={links}>
+        {({ analysts }) => (
+          <div className="mt-5 space-y-5">
+            <Panel title="Added per day" note="Creators saved in the last 7 days.">
+              <Table>
+                <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Analyst</TableHead>{analysts[0]?.perDay.map((d) => <TableHead key={d.day} className="text-right">{d.day}</TableHead>)}</TableRow></TableHeader>
+                <TableBody>{analysts.map((a) => <TableRow key={a.name}><TableCell className="font-medium">{a.name}</TableCell>{a.perDay.map((d) => <TableCell key={d.day} className="text-right font-mono text-small">{d.count}</TableCell>)}</TableRow>)}</TableBody>
+              </Table>
+              {!analysts.length && <p className="px-5 py-8 text-center text-body">No links submitted yet.</p>}
+            </Panel>
+            {analysts.length > 0 && (
+              <Panel title="What their links led to" note="All time. Needed a check is the share of saved creators the AI wasn't sure about.">
+                <Table>
+                  <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Analyst</TableHead><TableHead className="text-right">Saved</TableHead><TableHead className="text-right">Needed a check</TableHead>{REFUSED.map(([k, label]) => <TableHead key={k} className="text-right">{label}</TableHead>)}</TableRow></TableHeader>
+                  <TableBody>
+                    {analysts.map((a) => {
+                      const n = (k: string) => a.results[k] ?? 0;
+                      const saved = n("saved") + n("review");
+                      return (
+                        <TableRow key={a.name}>
+                          <TableCell className="font-medium">{a.name}</TableCell>
+                          <TableCell className="text-right font-mono text-small">{saved}</TableCell>
+                          <TableCell className="text-right font-mono text-small">{saved ? `${Math.round((n("review") / saved) * 100)}%` : "No data"}</TableCell>
+                          {REFUSED.map(([k]) => <TableCell key={k} className="text-right font-mono text-small">{n(k)}</TableCell>)}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </Panel>
+            )}
+          </div>
+        )}
+      </Loaded>
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
       {editing && <TargetsDialog analyst={editing} onClose={() => setEditing(undefined)} />}
     </>
@@ -112,7 +128,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Invite analyst</DialogTitle><DialogDescription>They can add creators and see only their own entries.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Invite analyst</DialogTitle><DialogDescription>They can add creators from profile links. They never see numbers or contacts.</DialogDescription></DialogHeader>
         <form noValidate className="space-y-5" onSubmit={handleSubmit((v) => invite.run([v.name, v.email], onClose))}>
           <Field id="an-name" label="Name" error={errors.name?.message}><Input id="an-name" autoFocus aria-invalid={!!errors.name} {...register("name")} /></Field>
           <Field id="an-email" label="Email" error={errors.email?.message}><Input id="an-email" type="email" aria-invalid={!!errors.email} {...register("email")} /></Field>

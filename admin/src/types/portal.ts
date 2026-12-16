@@ -1,70 +1,63 @@
-import type { Creator, CreatorStatus } from "@/types";
+import type { Creator } from "@/types";
 
 export const CONTACT_TYPES = ["email", "phone", "whatsapp", "manager_name", "manager_email", "manager_phone"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
 export type ContactSource = "creator" | "agency" | "bio" | "other";
-export const CONTENT_TYPES = [["reels", "Reels"], ["static", "Static posts"], ["carousels", "Carousels"], ["long_video", "Long video"], ["stories", "Stories"]] as const;
-export const PAYMENT_TYPES = [["barter", "Barter"], ["performance", "Performance (commission)"], ["paid", "Paid"]] as const;
-export const RATE_KEYS = [["reel", "Reel"], ["story", "Story"], ["post", "Post"], ["youtube", "YouTube video"]] as const;
-export const SOURCES: [ContactSource, string][] = [["creator", "Creator directly"], ["agency", "Agency"], ["bio", "Bio or website"], ["other", "Other"]];
 
 export type Range = { min?: number | null; max?: number | null };
 export type Consent = { given: boolean; date?: string | null; method?: string };
 
-/** What the analyst's form sends. Every field is optional so a draft can be saved half-filled. */
-export type EntryInput = {
-  instagramUrl?: string;
-  name?: string;
-  youtubeUrl?: string;
-  niches?: string[];
-  subNiche?: string;
-  contentTypes?: string[];
-  languages?: string[];
-  city?: string;
-  state?: string;
-  gender?: string;
-  paymentTypes?: string[];
-  rateCard?: Partial<Record<string, Range>>;
-  collabs?: { brand: string; link: string }[];
-  contacts?: Partial<Record<ContactType, { value: string; source: ContactSource }>>;
-  consent?: Consent;
-  notes?: string;
+/** Worked out by the server from recent posts. Null means there weren't enough posts, or the platform doesn't give the number. */
+export type Metrics = {
+  postsUsed: number; enough: boolean; medianViews: number | null; averageViews: number | null; engagementRate: number | null;
+  outliers: { url: string; views: number; at: string }[]; lastPostedAt: string | null; postsPerWeek: number;
+  /** Missing on numbers read before 15 Dec 2026. See docs/logic/creator-score.md. */
+  report?: { checks?: { label: string; ok: boolean | null; text: string }[] };
 };
 
-/** An entry as the API returns it. contacts are masked after submit, and full only while it is a draft. */
+/** A creator as the admin API returns it. Contacts are always masked; reveal shows them. */
 export type Entry = Creator & {
-  youtubeUrl: string | null;
-  niches: string[];
-  subNiche: string;
-  contentTypes: string[];
+  /** What the creator told us themselves, on their own link. */
+  shared?: { at: string; rates: Record<string, number>; audience: object } | null;
+  platform: string;
   state: string;
-  paymentTypes: string[];
+  subNiche: string;
+  youtubeUrl: string | null;
   rateCard: Record<string, Range>;
-  collabs: { brand: string; link: string }[];
   consent: Consent | null;
   statsUnavailable: string | null;
   flags: string[];
-  fieldComments: Record<string, string>;
   contacts: Partial<Record<ContactType, string>>;
+  // Set on creators added from a link.
+  externalId: string | null;
+  profileUrl: string | null;
+  secondaryCategory: string;
+  summary: string;
+  metrics: Metrics | null;
+  ai: { category: string; confidence: number; isBrand: boolean; model: string; at: string } | null;
+  statsAt: number | null;
 };
 
-export type EntryDetail = Entry & {
-  contactSources: Partial<Record<ContactType, ContactSource>>;
-  history: { from: CreatorStatus | null; to: CreatorStatus; comment: string | null; at: number }[];
-  corrections: Correction[];
+/** How adding creators works. Stored with the other settings; the server fills in defaults. */
+export type CollectionSettings = {
+  categories: string[];
+  defaultQuota: number;
+  /** Only where a category's limit differs from defaultQuota. */
+  quotas: Record<string, Record<string, number>>;
+  minFollowers: Record<string, number>;
+  maxIdleDays: number;
+  linksPerDay: number;
+  llm: { monthlyCapInr: number; inputInrPerMillion: number; outputInrPerMillion: number };
+  youtubeEngagement: boolean;
+  /** Outreach messages and guidelines, which analysts can read. */
+  templates?: { channel: "dm" | "email" | "whatsapp"; title: string; body: string }[];
+  guidelines?: string;
 };
 
-export type Correction = { id: string; creatorId: string; field: string; value: unknown; reason: string; status: "pending" | "approved" | "rejected"; comment: string | null; at: number; decidedAt: number | null };
-
-type Counts = { drafts: number; submitted: number; approved: number; sentBack: number; rejected: number };
-export type Dashboard = { today: Counts; month: Counts; approvalRate: number | null; target: { daily: number; monthly: number }; perDay: { day: string; count: number }[]; needsChanges: number };
-
-export type Stats =
-  | { available: true; handle: string; name: string; picture: string | null; followers: number; mediaCount: number; engagementRate: number | null; avgViews: number | null; lastPostAt: string | null }
-  | { available: false; reason: "not_found" | "not_business" | "error"; message: string };
-
-export type LeadStage = "to_contact" | "contacted" | "replied" | "agreed" | "submitted";
-export const STAGES: [LeadStage, string][] = [["to_contact", "To contact"], ["contacted", "Contacted"], ["replied", "Replied"], ["agreed", "Agreed"], ["submitted", "Submitted"]];
-export type Lead = { id: string; handle: string; stage: LeadStage; note: string; claimedUntil: number };
-
-export type Guide = { niches: string[]; templates: { channel: "dm" | "email" | "whatsapp"; title: string; body: string }[]; guidelines: string };
+export type Collection = {
+  boards: { platform: string; label: string; categories: { name: string; added: number; limit: number }[] }[];
+  analysts: { name: string; results: Partial<Record<string, number>>; addedToday: number; perDay: { day: string; count: number }[] }[];
+  usage: { service: string; calls: number; errors: number; units: number }[];
+  llm: { spentInr: number; capInr: number };
+  jobs: { id: number; job: string; startedAt: number; finishedAt: number | null; done: number; failed: number; note: string }[];
+};

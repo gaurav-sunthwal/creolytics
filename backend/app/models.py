@@ -77,9 +77,11 @@ class Creator(Base):
     """Public numbers only. Contact details are encrypted in ContactItem, so a query here can never leak them."""
 
     __tablename__ = "creators"
-    # One record per handle, except rejected ones, which can be submitted again.
-    # Empty handles are half-filled drafts.
-    __table_args__ = (Index("uq_creators_handle", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected' AND handle <> ''")),)
+    # One record per handle and per platform account on each platform. A handle can change; external_id can't.
+    __table_args__ = (
+        Index("uq_creators_handle", "platform", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected' AND handle <> ''")),
+        Index("uq_creators_external_id", "platform", "external_id", unique=True),
+    )
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     handle: Mapped[str] = mapped_column(String(100), index=True, default="")
@@ -127,6 +129,33 @@ class Creator(Base):
     flags: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")  # Quality warnings for the reviewer.
     field_comments: Mapped[Json] = mapped_column(JSONB, default=dict, server_default="{}")  # Send-back comment per field.
     report: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # {reason, at} from a client. SQL NULL when cleared.
+    # Link-only creators (analyst portal v2). external_id is set only on these: their numbers came from the platform's API.
+    external_id: Mapped[str | None] = mapped_column(String(64))
+    profile_url: Mapped[str | None] = mapped_column(String(300))
+    website: Mapped[str] = mapped_column(String(300), default="", server_default="")  # The link in their public profile.
+    secondary_category: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    metrics: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # app.metrics.compute
+    ai: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # {category, confidence, isBrand, model, at}: what the model said, kept when an admin changes it.
+    # Fields filled with an estimate that nobody has corrected yet: city, state, gender, paymentTypes, collabs, rate.reel ...
+    estimated: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    stats_at: Mapped[datetime | None] = mapped_column(Now, index=True)  # When the platform last answered.
+    # What the creator told us on their own link: {at, rates: {reel: 25000}, audience: {women, men, ages: {"18-24": 40}, cities: [{name, pct}]}}.
+    shared: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
+    # Their public page as of stats_at: {avatar, bio, posts: [...]}. It names the creator, so clients get it only after an unlock.
+    page: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class CreatorLink(Base):
+    """A one-time link for a creator to share their details. We keep only the token's hash, so a copy of this table opens nothing."""
+
+    __tablename__ = "creator_links"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), index=True)
+    created_by: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(Now)
+    used_at: Mapped[datetime | None] = mapped_column(Now)
 
 
 class CreatorContact(Base):
@@ -203,6 +232,45 @@ class CreatorSnapshot(Base):
     engagement_rate: Mapped[float | None] = mapped_column(Float)
     media_count: Mapped[int | None] = mapped_column(Integer)
     posts: Mapped[list[Json] | None] = mapped_column(JSONB)  # Recent posts as Business Discovery returned them.
+
+
+class Submission(Base):
+    """One pasted link and what happened to it. The analyst's own list and the admin's counts read this."""
+
+    __tablename__ = "submissions"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    analyst_id: Mapped[str] = mapped_column(String(128), index=True)
+    platform: Mapped[str] = mapped_column(String(20))
+    handle: Mapped[str] = mapped_column(String(100))
+    # saved | review (saved, waiting for an admin) | duplicate | quota_full | below_minimum | idle | not_found | error
+    result: Mapped[str] = mapped_column(String(20))
+    creator_id: Mapped[str | None] = mapped_column(ForeignKey("creators.id"))
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now(), index=True)
+
+
+class ApiUsage(Base):
+    """Calls to each outside service per day (Indian time), for quotas and the AI budget."""
+
+    __tablename__ = "api_usage"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    service: Mapped[str] = mapped_column(String(20), primary_key=True)  # instagram | youtube | llm
+    calls: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[int] = mapped_column(Integer, default=0)
+    units: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_inr: Mapped[float] = mapped_column(Float, default=0)
+
+
+class JobRun(Base):
+    __tablename__ = "job_runs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    job: Mapped[str] = mapped_column(String(20))  # refresh | classify
+    started_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(Now)  # Null while running, or if it crashed.
+    done: Mapped[int] = mapped_column(Integer, default=0)
+    failed: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(Text, default="")
 
 
 class Unlock(Base):

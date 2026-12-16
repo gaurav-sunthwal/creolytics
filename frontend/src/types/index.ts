@@ -1,3 +1,5 @@
+import type { SharedAudience } from "../lib/share.ts";
+
 export type Role = "client" | "analyst" | "admin";
 export type PlanName = "Starter" | "Growth" | "Agency";
 export type Tier = "Metro" | "Tier 2";
@@ -6,12 +8,14 @@ export type CreatorStatus = "pending" | "changes" | "live" | "rejected" | "inact
 export type RequestStatus = "pending" | "approved" | "rejected";
 export type Decision = "approve" | "reject" | "changes";
 
-export type PostStat = { label: string; views: number; likes: number; comments: number };
+export type PostStat = { label: string; views: number; likes: number; comments: number; /** Only after an unlock. */ url?: string };
 
 export type Creator = {
   id: string;
   name: string;
   handle: string;
+  /** Missing on the demo data, which is all Instagram. */
+  platform?: string;
   category: string;
   city: string;
   tier: Tier;
@@ -29,6 +33,8 @@ export type Creator = {
   ratePerReel: number;
   /** 0 means the creator did not quote a story rate. */
   ratePerStory: number;
+  /** Fields we filled with an estimate and nobody has confirmed, such as "rate.reel" or "city". */
+  estimated?: string[];
   email: string;
   phone: string;
   /** Contact, rates and proof collected by this analyst. */
@@ -126,6 +132,8 @@ export type Filters = {
   maxPrice: number | null;
   rising: boolean;
   recent: boolean;
+  /** No warning signs in the audience check. */
+  clear: boolean;
 };
 
 export type Sort = "relevance" | "followers" | "engagement" | "quality" | "price" | "newest";
@@ -136,7 +144,66 @@ export type ClientCreator = Omit<Creator, "email" | "phone" | "notes" | "dmProof
   email?: string;
   phone?: string;
   notes?: string;
+  /** Set after an unlock when the email and phone are the manager's, not the creator's. */
+  manager?: string | null;
+  /** The rest is missing on the demo data. */
+  summary?: string;
+  contentTypes?: string[];
+  /** Brands named in their sponsored posts. */
+  brands?: string[];
+  medianViews?: number | null;
+  /** Median views of their sponsored videos and of the others. Null when there are too few to compare. */
+  adViews?: number | null;
+  normalViews?: number | null;
+  /** When the platform last gave us the numbers. Missing for creators an analyst typed in. */
+  statsAt?: number | null;
+  /** What the score is made of. Points are null when there wasn't enough to judge. */
+  scoreParts?: { key: "engagement" | "reach" | "audience" | "steady" | "active"; points: number | null }[];
+  audience?: Audience | null;
+  /** Kinds of product that fit their posts. The AI's view. */
+  bestFor?: string[];
+  /** Their picture. Only after an unlock: a face names them. */
+  avatar?: string | null;
+  /** What creators this size usually get. */
+  usual?: { views: number; engagement: number } | null;
+  /** The creator gave this main price themselves, on their own link. */
+  priceConfirmed?: boolean;
+  audienceShared?: boolean;
+  /** Their audience in their own words. Only after an unlock. */
+  shared?: { at: string; audience: SharedAudience } | null;
+  /** The full report. Only after an unlock. */
+  analysis?: Analysis | null;
 };
+
+/** clear: no warning signs. check: one. careful: two or more. */
+export type Audience = "clear" | "check" | "careful";
+
+/** Worked out by the server: docs/logic/creator-score.md. YouTube creators get only the first group until YouTube approves scores. */
+export type Analysis = {
+  top: { at: string; views: number; likes: number | null; comments: number | null; url: string; times: number | null }[];
+  hashtags: string[];
+  ads: number;
+  posts: number;
+  history: { day: string; followers: number }[];
+  facts: { follows?: number | null; totalViews?: number | null; since?: string | null };
+  postsPerWeek: number | null;
+  watchers: string;
+  cautions: string[];
+
+  checks?: { label: string; ok: boolean | null; text: string }[];
+  expected?: { low: number; high: number } | null;
+  reactions?: number | null;
+  fairPrice?: { min: number; max: number } | null;
+  trendPct?: number | null;
+  usualEngagement?: number;
+  usualViews?: number;
+  formats?: { kind: string; posts: number; reactions: number }[];
+  bestTime?: string | null;
+  times?: { part: string; posts: number; reactions: number }[];
+};
+
+/** Their public page, read from the platform's own API. Only after an unlock. */
+export type CreatorPublicPage = { bio: string; posts: { at: string; kind: string; url: string; text: string; thumb: string | null; views: number | null; likes: number | null; comments: number | null }[] };
 
 export type Benchmark = { label: string; average: number; diffPct: number; sample: number };
 export type Notification = { id: string; at: number; title: string; text: string; href: string };

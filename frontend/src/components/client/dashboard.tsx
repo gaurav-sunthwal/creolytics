@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Search, TrendingUp } from "lucide-react";
+import { Search, Sparkles, TrendingUp } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Chip, QualityBadge } from "@/components/badges";
 import { CreatorCard } from "@/components/client/creator-card";
@@ -10,7 +10,7 @@ import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { ProfileSearch } from "@/components/marketing/profile-search";
 import { Empty, Loaded, Meter, PageHeader, Panel, Stat, Stats } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { inr, num, pct } from "@/lib/format";
+import { num, pct, rate } from "@/lib/format";
 import { creatorService } from "@/lib/services/creators";
 
 export function ClientDashboard() {
@@ -21,8 +21,8 @@ export function ClientDashboard() {
       <Loaded query={query}>
         {(d) => (
           <>
-            <PageHeader title={`Welcome back, ${d.client.company}`} actions={<Button asChild><Link href="/app/discover"><Search /> Find creators</Link></Button>}>
-              {d.categories.length ? `You unlock mostly ${new Intl.ListFormat("en-IN").format(d.categories.slice(0, 3)).toLowerCase()} creators.` : "Unlock your first creator to get started."}
+            <PageHeader title={`Welcome back, ${d.client.company}`} actions={<><Button asChild variant="outline"><Link href="/app/discover"><Search /> Find creators</Link></Button><Button asChild><Link href="/app/plan"><Sparkles /> Plan a campaign</Link></Button></>}>
+              {d.categories.length ? `You unlock mostly ${new Intl.ListFormat("en-IN").format(d.categories.slice(0, 3)).toLowerCase()} creators.` : "Start with your budget, and we suggest who to work with."}
             </PageHeader>
             <Stats>
               <Stat label="Credits left" value={d.client.credits}><Meter label="Credits left" value={d.client.credits} max={Math.max(d.planCredits, d.client.credits)} /></Stat>
@@ -48,12 +48,12 @@ export function ClientDashboard() {
                   {d.rising.map((c) => (
                     <li key={c.id}>
                       <button onClick={() => openProfile(c.id)} className="focus-ring flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-subtle">
-                        <Avatar name={c.name} />
+                        <Avatar name={c.name} src={c.avatar} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{c.name}</span>
                           <span className="block truncate text-small text-muted-foreground">{c.category}, {num(c.followers)} followers</span>
                         </span>
-                        <span className="text-right"><Chip tone="good">+{pct(c.followerGrowth30d)}</Chip><span className="mt-1 block font-mono text-xs text-muted-foreground">{inr(c.ratePerReel)}</span></span>
+                        <span className="text-right"><Chip tone="good">+{pct(c.followerGrowth30d)}</Chip><span className="mt-1 block font-mono text-xs text-muted-foreground">{rate(c)}</span></span>
                         <span className="max-sm:hidden"><QualityBadge score={c.qualityScore} /></span>
                       </button>
                     </li>

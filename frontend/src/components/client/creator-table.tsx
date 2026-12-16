@@ -1,12 +1,12 @@
 "use client";
 
 import { Avatar } from "@/components/avatar";
-import { QualityBadge, Rising } from "@/components/badges";
+import { AudienceChip, QualityBadge, Rising } from "@/components/badges";
 import { CreatorCard } from "@/components/client/creator-card";
 import { UnlockButton } from "@/components/client/unlock";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ago, inr, num, pct } from "@/lib/format";
+import { ago, num, pct, rate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientCreator } from "@/types";
 
@@ -42,12 +42,12 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
           <TableHead>Creator</TableHead>
           <TableHead className={extra}>Category</TableHead>
           <TableHead className="text-right @max-3xl:hidden">Followers</TableHead>
-          <TableHead className={cn("text-right", extra)}>Reel views</TableHead>
+          <TableHead className={cn("text-right", extra)}>Views</TableHead>
           <TableHead className={cn("text-right", extra)}>Eng.</TableHead>
-          <TableHead className="text-right">Quality</TableHead>
-          <TableHead className={cn("text-right", extra)}>Fake</TableHead>
-          <TableHead className="text-right">Per reel</TableHead>
-          <TableHead className={extra}>Verified</TableHead>
+          <TableHead className="text-right">Score</TableHead>
+          <TableHead className={extra}>Audience</TableHead>
+          <TableHead className="text-right">Per video</TableHead>
+          <TableHead className={extra}>Updated</TableHead>
           <TableHead className="sticky right-0 bg-card"><span className="sr-only">Actions</span></TableHead>
         </TableRow>
       </TableHeader>
@@ -59,7 +59,7 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
             )}
             <TableCell>
               <button onClick={() => onOpen(c.id)} className="focus-ring group flex min-h-11 items-center gap-3 rounded-lg text-left">
-                <Avatar name={c.name} />
+                <Avatar name={c.name} src={c.avatar} />
                 <span>
                   <span className="flex items-center gap-2 font-medium group-hover:text-primary">{c.name} {c.isRising && <span title="Rising: growing fast"><Rising compact /></span>}</span>
                   <span className="block text-small text-muted-foreground"><span className="hidden @max-4xl:inline">{c.category}, </span>{c.unlocked ? c.handle : c.city}</span>
@@ -71,8 +71,8 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
             <TableCell className={cn(figure, extra)}>{num(c.avgReelViews)}</TableCell>
             <TableCell className={cn(figure, extra)}>{pct(c.engagementRate)}</TableCell>
             <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
-            <TableCell className={cn(figure, extra, (c.fakeFollowerPct ?? 0) > 20 && "text-destructive")}>{pct(c.fakeFollowerPct)}</TableCell>
-            <TableCell className={figure}>{inr(c.ratePerReel)}</TableCell>
+            <TableCell className={extra}>{c.audience ? <AudienceChip short audience={c.audience} /> : <span className="text-small text-muted-foreground">{c.fakeFollowerPct === null ? "Not checked" : `${pct(c.fakeFollowerPct)} fake`}</span>}</TableCell>
+            <TableCell className={figure}>{rate(c)}</TableCell>
             <TableCell className={cn("text-small text-muted-foreground", extra)}>{ago(c.lastVerifiedAt)}</TableCell>
             <TableCell className="sticky right-0 bg-inherit pl-4 before:absolute before:inset-y-0 before:-left-5 before:w-5 before:bg-inherit before:[mask-image:linear-gradient(to_right,transparent,black)]">
               <span className="flex items-center justify-end gap-1">

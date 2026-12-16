@@ -67,12 +67,12 @@ export function Bars(props: Props) {
   return (
     <Chart {...props}>
       <ResponsiveContainer width="100%" height={rows.length * 30}>
-        <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 40, top: 0, bottom: 0 }} accessibilityLayer={false}>
+        <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 52, top: 0, bottom: 0 }} accessibilityLayer={false}>
           <XAxis type="number" hide />
-          <YAxis type="category" dataKey="label" width={88} axisLine={false} tickLine={false} tick={{ ...tick, fill: "var(--foreground)", fontSize: 13 }} interval={0} />
+          <YAxis type="category" dataKey="label" width={100} axisLine={false} tickLine={false} tick={{ ...tick, fill: "var(--foreground)", fontSize: 13 }} interval={0} />
           <Tooltip {...tooltip} cursor={{ fill: "var(--subtle)" }} formatter={(v) => [format(Number(v)), name]} />
           <Bar dataKey="value" fill={ACCENT} barSize={12} radius={[0, 6, 6, 0]} animationDuration={600}>
-            <LabelList dataKey="value" position="right" style={{ fontSize: 12, fill: "var(--foreground)", fontFamily: "var(--font-mono)" }} />
+            <LabelList dataKey="value" position="right" formatter={(v) => format(Number(v))} style={{ fontSize: 12, fill: "var(--foreground)", fontFamily: "var(--font-mono)" }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

@@ -27,14 +27,15 @@ def firebase_user(email: str, password: str, name: str) -> str:
     return user.uid
 
 
-def main() -> None:
+def main(reset: bool = True) -> None:
+    """`reset=False` only looks the accounts up in Firebase and adds their profiles."""
     raw = FIREBASE_CREDENTIALS.strip()
     cert = json.loads(raw) if raw.startswith("{") else str(Path(__file__).resolve().parent.parent / raw)
     firebase_admin.initialize_app(credentials.Certificate(cert))
     with SessionLocal() as db:
         for role, name in (("analyst", "Test Analyst"), ("admin", "Test Admin")):
             email, password = os.environ[f"TEST_{role.upper()}_EMAIL"].lower(), os.environ[f"TEST_{role.upper()}_PASSWORD"]
-            uid = firebase_user(email, password, name)
+            uid = firebase_user(email, password, name) if reset else auth.get_user_by_email(email).uid
             db.merge(Profile(uid=uid, email=email, name=name, role=role, client_id=None, status="active"))
             if role == "analyst" and not db.scalar(select(Analyst).where(Analyst.email == email)):
                 db.add(Analyst(id=f"AN-{uuid.uuid4().hex[:8]}", name=name, email=email, status="active"))

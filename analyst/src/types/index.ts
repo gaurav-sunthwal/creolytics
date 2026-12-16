@@ -30,6 +30,8 @@ export type Creator = {
   ratePerReel: number;
   /** 0 means the creator did not quote a story rate. */
   ratePerStory: number;
+  /** Fields we filled with an estimate and nobody has confirmed, such as "rate.reel" or "city". */
+  estimated?: string[];
   email: string;
   phone: string;
   /** Contact, rates and proof collected by this analyst. */

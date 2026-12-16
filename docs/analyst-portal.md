@@ -1,90 +1,55 @@
 # Analyst portal
 
-`employee.creolytics.in` (the `analyst/` app). 2–3 hired analysts add creators; nothing goes live until an admin approves it.
-Review screens are in `admin.creolytics.in` (the `admin/` app). The API is `backend/`.
+`employee.creolytics.in` (the `analyst/` app). An analyst picks a platform and pastes a profile link; the server saves the creator with everything it can fetch.
+The full form then opens already filled in, and the analyst changes only what they want.
+Review screens are in `admin.creolytics.in` (the `admin/` app). The API is `backend/`. The brief is `details/analyst-portal-prompt-v2.md`.
+
+How a link is handled: `logic/intake.md`. How numbers are worked out: `logic/creator-metrics.md`.
 
 ## Roles
 
 | Role | Can |
 | --- | --- |
-| `analyst` | Create drafts, submit, edit own drafts and entries sent back, propose corrections, claim leads, see own stats |
-| `admin` | Review, approve, send back, reject, edit, archive, merge, reveal contacts (logged), manage analysts, settings, audit log |
+| `analyst` | Submit links; see and edit the creators they added; fix ones sent back; claim leads; read templates and guidelines. Contacts are always masked, platform numbers can't be edited, other analysts' creators are hidden |
+| `admin` | Check, approve, send back, reject, edit, archive, merge, reveal contacts (logged), manage analysts, settings, audit log |
 
-No self sign-up: an admin invites an analyst by email (Admin → Analysts). The invite is valid for 48 hours from when it is
-sent; the analyst signs in with that verified email and must set up an authenticator app on first sign-in.
-
-## Workflow
-
-Statuses in the database (`creators.status`), and the label the screens show:
-
-| Stored | Label | Analyst can edit |
-| --- | --- | --- |
-| `draft` | Draft | Yes |
-| `pending` | Submitted | No (correction request) |
-| `review` | In review (set when an admin opens it) | No (correction request) |
-| `changes` | Needs changes | Yes |
-| `live` | Live, visible to brands | No (correction request) |
-| `rejected` | Rejected (reason required) | No |
-| `inactive` | Archived, hidden from brands | No |
-
-The stored names `pending`, `changes` and `inactive` were kept from before the portal, so the brand site and older admin
-screens didn't need to change. Every status change goes through `views.move()` and writes `entry_history` (who, when, why).
-Nothing is hard-deleted: merging duplicates archives the dropped record.
-
-## Data model (migration `0002`)
-
-- `profiles`: + `status` (active/suspended), `last_seen_at`, `last_auth_at`.
-- `analysts`: + `target_daily`, `target_monthly`, `niches`, `cities`, `invited_at`.
-- `creators`: + `created_by` (analyst uid, the ownership key), `approved_by/at`, `archived_at`, `instagram_url`, `youtube_url`,
-  `niches`, `sub_niche`, `content_types`, `state`, `payment_types`, `rate_card`, `collabs`, `consent` (`{given, date, method}`),
-  `stats_unavailable`, `flags`, `field_comments`. `category` is set to the first niche, because brands filter on it.
-- `contact_items`: one row per contact (`email, phone, whatsapp, manager_name, manager_email, manager_phone`):
-  `value_encrypted`, `value_masked`, `blind_index`, `source`, `created_by`. Plaintext contact columns were dropped.
-- `entry_history`, `correction_requests`, `leads`: new.
-- `audit_events`: + `actor_id`, `user_agent`, `meta`. `creator_snapshots`: + `media_count`, `posts`.
-
-Consent is a column on `creators` rather than its own table: there is exactly one answer per creator.
+No self sign-up: an admin invites an analyst by email (Admin → Analysts). The invite is valid for 48 hours.
 
 ## API
 
-Analyst (`/analyst`, all limited to `created_by = me`):
-`GET dashboard`, `GET entries?status=`, `GET entries/{id}`, `POST entries` (create draft), `PUT entries/{id}` (draft or
-needs changes only), `POST entries/{id}/submit`, `POST check` (duplicate yes/no), `GET stats?url=` (preview card),
-`POST entries/{id}/corrections`, `GET corrections`, `GET/POST leads`, `PATCH leads/{id}`, `GET guide`.
+Analyst: `GET /analyst/dashboard`, `GET /analyst/board?platform=`, `POST /analyst/links {platform, url}`, `GET /analyst/entries`,
+`GET` and `PUT /analyst/entries/{id}`, `POST /analyst/entries/{id}/submit` (send a fixed creator back), `GET` and `POST /analyst/leads`,
+`PATCH /analyst/leads/{id}`, `GET /analyst/guide`.
 
-Admin additions (`/admin`): `GET entries` (queue, oldest first, with flags and duplicate warning), `POST entries/{id}/open`,
-`POST entries/{id}/review` (approve, changes with per-field comments, reject with reason), `POST creators/{id}/contacts/reveal`,
-`GET creators/{id}/history`, `GET corrections`, `POST corrections/{id}/review`, `PATCH analysts/{id}` (targets, niches, cities),
-`POST analysts/{id}/suspend`, `GET analysts/performance`, `GET audit?q=&action=`. Settings gain `niches`, `templates`,
-`guidelines`, `quality` and `limits`.
+No platform shares rates, payment types, gender or past collaborations, so those are estimated and marked (`logic/estimates.md`). Consent is never filled.
+An edit to a live creator shows to clients straight away.
 
-Removed: the analyst re-verify routes (they let an analyst change a live entry directly) and the context.dev look-up route
-in the analyst app (scraping).
+Admin additions: `GET /admin/collection` (limits, results per analyst, services, jobs), `GET /admin/spot-check`,
+`POST /admin/entries/{id}/review` (approve with a category, send back with comments, or reject with a reason). Settings gain `categories`, `defaultQuota`,
+`quotas`, `minFollowers`, `maxIdleDays`, `linksPerDay`, `llm`, `youtubeEngagement`, `templates` and `guidelines`.
 
-## Stats
+## Data (migration `0003`)
 
-Pasting a link and leaving the box calls `GET /analyst/stats`, which asks the Instagram Graph API's Business Discovery
-endpoint for followers, media count and the last 12 posts. Engagement is average (likes + comments) of those posts over
-followers. Personal, private and missing accounts return a clear message; a missing account blocks submit, the others mark
-the entry `stats_unavailable` for the admin. At submit the server fetches the stats again itself and saves a dated
-snapshot, so numbers are never typed or sent by the analyst. No scraping.
+`creators` gains `external_id`, `profile_url`, `secondary_category`, `summary`, `metrics`, `ai`, `stats_at` and `estimated`. New tables:
+`submissions` (every link and its result), `api_usage` (calls, errors and cost per service per day), `job_runs`. Only creators with
+an `external_id` count towards a quota, so sample and hand-typed records don't. `leads` from v1 is in use; `correction_requests` is
+kept but unused. Statuses: `pending` and `review` wait for an admin, `changes` waits for the analyst, then `live`, `rejected` or `inactive` (archived). Nothing is
+hard-deleted.
 
-Needs `META_IG_USER_ID` and `META_ACCESS_TOKEN` (see `backend/.env.example`). Until they're set every entry is
-`stats_unavailable`.
+## Keys
 
-## Checks before submit
+Set these in `backend/.env` locally and in Render's environment when live. Never in the repo.
 
-Blocked: invalid Instagram link, account not found, duplicate handle/email/phone, invalid email, phone not a 10-digit
-Indian mobile, missing link / niche / city / contact / consent answer. Warnings for the reviewer: see
-`logic/quality-flags.md`.
+| Key | Where it comes from |
+| --- | --- |
+| `YOUTUBE_API_KEY` | Google Cloud console: enable "YouTube Data API v3", then create an API key |
+| `GEMINI_API_KEY` | Google AI Studio. `GEMINI_MODEL` changes the model |
+| `META_IG_USER_ID`, `META_ACCESS_TOKEN` | A Meta developer app linked to our Instagram Business account |
 
-## Screens
+## Scheduled jobs
 
-Analyst: Login (password + authenticator code), Home, Add creator (Ctrl+S saves the draft, Ctrl+Enter submits), My entries,
-entry page (history, admin comments, correction request), Needs changes, Leads, Outreach templates, Guidelines.
-
-Admin: Approvals → Creator entries / Corrections / List requests; Analysts (invite, targets, suspend, performance);
-Audit log; Settings (niches, templates, guidelines, thresholds, limits).
+Run from `backend/`: `uv run python -m app.jobs refresh` daily, and `uv run python -m app.jobs classify` daily (each creator is asked about once a month). **No scheduler is set
+up yet.** YouTube's 30-day rule depends on the daily job, so set it up before adding YouTube creators on the live site.
 
 ## Not done yet
 
@@ -93,4 +58,5 @@ Audit log; Settings (niches, templates, guidelines, thresholds, limits).
   failed login. Alerting on them needs Identity Platform blocking functions.
 - 2FA reset is done in the Firebase console, not in the admin app.
 - Approved IP addresses or devices: not built (optional in the brief).
-- Bulk upload per analyst: not built (off by default in the brief).
+- LinkedIn: no official API for other people's profiles, so not started.
+- Limits by city and follower size: not built (later, per the brief).

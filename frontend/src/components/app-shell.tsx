@@ -8,7 +8,7 @@ import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
   AtSign, Building2, ClipboardCheck, Coins, History, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, RefreshCw, ScrollText, Search, Send,
-  Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
+  Settings, Sparkles, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +34,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; count?: (s: Stat
 const nav: Record<Role, NavItem[]> = {
   client: [
     { href: "/app", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/app/plan", label: "Plan a campaign", icon: Sparkles },
     { href: "/app/discover", label: "Discover", icon: Search },
     { href: "/app/lookup", label: "Look up", icon: AtSign },
     { href: "/app/shortlists", label: "Shortlists", icon: ListChecks },
@@ -85,10 +86,12 @@ function SideNav({ role, id, onNavigate }: { role: Role; id: string; onNavigate?
           );
         })}
       </nav>
-      <div className="mt-auto flex items-end gap-3 overflow-hidden rounded-2xl border bg-card p-3.5 pb-0">
-        <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
-        <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
-      </div>
+      {!apiEnabled && (
+        <div className="mt-auto flex items-end gap-3 overflow-hidden rounded-2xl border bg-card p-3.5 pb-0">
+          <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
+          <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
+        </div>
+      )}
     </div>
   );
 }
