@@ -80,7 +80,7 @@ Both ways read public numbers through `META_IG_USER_ID` and `META_ACCESS_TOKEN`,
 ## Putting it live
 
 1. A fourth Vercel project with `creator/` as its root, the variables in `creator/README.md`, and the domain `creators.creolytics.in`.
-2. Add that address to `CORS_ORIGINS` on Render, and to Firebase's authorised domains.
+2. Add that address to Firebase's authorised domains. The API already accepts it (`CREATOR_URL`).
 3. Deploy the API: migration `0008` runs with it.
 4. Set `NEXT_PUBLIC_CREATORS_URL=https://creators.creolytics.in` on the brand site's project. "For creators" then shows in its menu and footer.
 
