@@ -136,7 +136,7 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
     snap = db.get(CreatorSnapshot, (c.id, today)) or CreatorSnapshot(creator_id=c.id, day=today)
     snap.followers, snap.avg_reel_views, snap.engagement_rate, snap.media_count = c.followers, c.avg_reel_views, c.engagement_rate, c.posts
     # Enough to work the numbers out again if a formula changes. No captions.
-    newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:25]
+    newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:50]
     snap.posts = [{"at": x.at.isoformat(), "views": x.views, "likes": x.likes, "comments": x.comments, "url": x.url, "video": x.is_video, "kind": x.kind, "ad": estimate.is_ad(x.caption)} for x in newest]
     db.add(snap)
     db.flush()  # The history below includes today.
@@ -147,14 +147,20 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
 def public_page(p: PublicProfile) -> dict:
     """What a visitor to their profile sees, for clients who unlocked them. Only web links, because strangers typed them."""
     link = lambda u: u if u.startswith(("https://", "http://")) else None  # noqa: E731
-    newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:25]
+    newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:50]
     return {"avatar": link(p.avatar), "bio": p.bio[:2000], "posts": [
-        {"at": x.at.isoformat(), "kind": x.kind, "url": x.url, "text": x.caption[:1000], "thumb": link(x.thumb), "views": x.views, "likes": x.likes, "comments": x.comments} for x in newest]}
+        {"at": x.at.isoformat(), "kind": x.kind, "url": x.url, "text": x.caption[:1000], "thumb": link(x.thumb), "views": x.views, "likes": x.likes, "comments": x.comments, "ad": estimate.is_ad(x.caption)} for x in newest]}
+
+
+def saved_profile(c: Creator) -> PublicProfile:
+    """The public page we stored at the last refresh, for work that needs their words but not new numbers."""
+    posts = [Post(at=datetime.fromisoformat(x["at"]), is_video=x["views"] is not None, url=x["url"], caption=x["text"], kind=x["kind"]) for x in c.page["posts"]]
+    return PublicProfile(external_id=c.external_id, handle=c.handle, name=c.name, bio=c.page["bio"], url=c.profile_url or "", followers=c.followers, post_count=c.posts, posts=posts)
 
 
 def rate_creator(db: Session, c: Creator, posts: list[Post], m: dict, cfg: dict, is_ad, now: datetime) -> None:
     """The score, audience check, growth and report, saved with the metrics."""
-    history = [(d, n) for d, n in db.execute(select(CreatorSnapshot.day, CreatorSnapshot.followers).where(CreatorSnapshot.creator_id == c.id, CreatorSnapshot.day > now.date() - timedelta(days=90)).order_by(CreatorSnapshot.day))]
+    history = [(d, n) for d, n in db.execute(select(CreatorSnapshot.day, CreatorSnapshot.followers).where(CreatorSnapshot.creator_id == c.id, CreatorSnapshot.day > now.date() - timedelta(days=365)).order_by(CreatorSnapshot.day))]
     scored = c.platform != "youtube" or cfg["youtubeEngagement"]  # YouTube bans custom scores until it approves them.
     got = score.build(posts, c.followers, platform=c.platform, scored=scored, is_ad=is_ad, now=now, follows=m["facts"]["follows"], history=history, posts_per_week=m["postsPerWeek"])
     c.quality_score = got.pop("score")
@@ -183,7 +189,7 @@ def recalculate(db: Session, c: Creator, cfg: dict) -> None:
 
 def apply_ai(c: Creator, a: classify.Classification) -> None:
     edited = c.ai and c.summary != c.ai.get("summary")  # Someone rewrote it, so keep theirs.
-    c.ai = {"summary": a.summary, "category": a.category, "confidence": round(a.confidence, 2), "isBrand": a.is_brand_account, "bestFor": a.best_for[:5], "audience": a.audience, "cautions": a.cautions[:5], "model": a.model, "at": datetime.now(timezone.utc).isoformat()}
+    c.ai = {"summary": a.summary, "category": a.category, "confidence": round(a.confidence, 2), "isBrand": a.is_brand_account, "bestFor": a.best_for[:5], "audience": a.audience, "cautions": a.cautions[:5], "insights": a.insights.model_dump(), "model": a.model, "at": datetime.now(timezone.utc).isoformat()}
     c.summary = c.summary if edited else a.summary
     c.sub_niche, c.secondary_category = c.sub_niche or a.sub_category, a.secondary_category
 
@@ -229,6 +235,20 @@ def claimed_by_other(db: Session, uid: str, handle: str) -> bool:
     return db.scalar(select(Lead.id).where(*live).limit(1)) is not None
 
 
+def refusal(p: PublicProfile, cfg: dict, platform: str) -> Outcome | None:
+    """Why this profile can't be listed: too small, or not posting. The same for analysts and for creators who sign up."""
+    minimum = cfg["minFollowers"][platform]
+    word = "subscribers" if platform == "youtube" else "followers"
+    if p.followers is None:
+        return Outcome("below_minimum", f"This creator hides their {word}, so we can't check the minimum.", p.handle)
+    if p.followers < minimum:
+        return Outcome("below_minimum", f"Below the minimum of {minimum:,} {word}.", p.handle)
+    idle = timedelta(days=cfg["maxIdleDays"])
+    if not any(datetime.now(timezone.utc) - x.at <= idle for x in p.posts):
+        return Outcome("idle", f"No post in the last {cfg['maxIdleDays']} days.", p.handle)
+    return None
+
+
 def add(db: Session, me: Profile, platform: str, handle: str) -> Outcome:
     cfg = config(db)
     with elevated(db):
@@ -243,16 +263,11 @@ def add(db: Session, me: Profile, platform: str, handle: str) -> Outcome:
     with elevated(db):  # The same account under a new handle.
         if known(db, platform, p.handle, p.external_id):
             return Outcome("duplicate", DUPLICATE, p.handle)
-    minimum = cfg["minFollowers"][platform]
-    word = "subscribers" if platform == "youtube" else "followers"
-    if p.followers is None:
-        return Outcome("below_minimum", f"This creator hides their {word}, so we can't check the minimum.", p.handle)
-    if p.followers < minimum:
-        return Outcome("below_minimum", f"Below the minimum of {minimum:,} {word}.", p.handle)
-    idle = timedelta(days=cfg["maxIdleDays"])
-    if not any(datetime.now(timezone.utc) - x.at <= idle for x in p.posts):
-        return Outcome("idle", f"No post in the last {cfg['maxIdleDays']} days.", p.handle)
+    return refusal(p, cfg, platform) or save(db, me, platform, p, cfg)
 
+
+def save(db: Session, me: Profile, platform: str, p: PublicProfile, cfg: dict, *, themselves: bool = False) -> Outcome:
+    """themselves: a creator signing up. They start as a draft they publish, and pick their own category, so no quota stops them."""
     answer, problem = sort_into_category(db, cfg, p)
     found, other = public_contacts.find(p, platform, lambda where, h: fetch(db, where, h, bio_only=where == "instagram"))
     flags = [f"{problem}: pick a category"] if problem else []
@@ -262,14 +277,15 @@ def add(db: Session, me: Profile, platform: str, handle: str) -> Outcome:
         flags.append(f"Category unclear ({answer.confidence:.0%} sure)")
     with elevated(db):  # Counting a quota needs every analyst's creators.
         # A creator waiting for an admin has no category yet, so it takes no place in a quota until it is approved.
-        if not flags and (full := quota_full(db, cfg, platform, answer.category)):
+        if not flags and not themselves and (full := quota_full(db, cfg, platform, answer.category)):
             db.rollback()
             return Outcome("quota_full", full, p.handle)
         now = datetime.now(timezone.utc)
         c = Creator(
             id=f"cr_{uuid.uuid4().hex[:12]}", platform=platform, external_id=p.external_id, handle=p.handle, name=p.name[:200],
-            verified_by=me.name or "Analyst", created_by=me.uid, status="pending" if flags else "live", flags=flags,
-            category="" if flags else answer.category, approved_at=None if flags else now,
+            verified_by="the creator" if themselves else me.name or "Analyst", created_by=me.uid, flags=flags,
+            status="draft" if themselves else "pending" if flags else "live",
+            category="" if flags else answer.category, approved_at=None if flags or themselves else now,
         )
         c.content_types = [k for k in ("reels", "static", "carousels") if any(x.kind == k for x in p.posts)]
         c.payment_types = estimate.payment_types(p)
@@ -295,7 +311,7 @@ def add(db: Session, me: Profile, platform: str, handle: str) -> Outcome:
                     vault.put(db, c.id, kind, value, "bio", me.uid)
             if platform == "instagram":
                 db.execute(update(Lead).where(Lead.analyst_id == me.uid, Lead.instagram_handle == p.handle).values(stage="submitted"))
-            db.add(EntryHistory(creator_id=c.id, from_status=None, to_status=c.status, actor_id=me.uid, comment="Added from a link"))
+            db.add(EntryHistory(creator_id=c.id, from_status=None, to_status=c.status, actor_id=me.uid, comment="Signed up themselves" if themselves else "Added from a link"))
             db.commit()
         except IntegrityError:  # Someone added the same creator a moment ago.
             db.rollback()

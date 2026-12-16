@@ -1,5 +1,6 @@
 """The link-only portal's "Must be true" list (details/analyst-portal-prompt-v2.md), through the API with the outside services faked."""
 
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -424,6 +425,9 @@ def test_submissions_cannot_be_deleted():
 
 @pytest.mark.parametrize("link,want", [
     ("https://www.instagram.com/Some.One/?hl=en", "some.one"), ("@some_one", "some_one"), ("instagram.com/p/abc", None), ("https://youtube.com/@x", None),
+    ("https://www.instagram.com/shruutiii.____", "shruutiii.____"), ("https://www.instagram.com/some.one/reels/", "some.one"), ("instagram.com/some.one/tagged?hl=en", "some.one"),
+    ("https://www.instagram.com/some.one/reel/DAbc_1/?igsh=x", "some.one"), ("https://www.instagram.com/stories/some.one/123/", "some.one"),
+    ("https://www.instagram.com/reel/DAbc_1/", None), ("https://www.instagram.com/stories/highlights/123/", None), ("instagram.com/share/reel/abc", None), ("instagram.com/explore/tags/food/", None),
 ])
 def test_instagram_links(link, want):
     assert instagram.parse(link) == want
@@ -631,3 +635,91 @@ def test_public_page_is_for_unlocked_clients_only(outside):
     after = get().json()
     assert after["creator"]["avatar"] == "https://cdn.example/me.jpg" and after["page"]["bio"] == "Sarees in Pune"
     assert [x["thumb"] for x in after["page"]["posts"]][:2] == [None, "https://cdn.example/p.jpg"]  # Newest first, web links only.
+
+
+# Instagram pages, refusals and insights ------------------------------------------------------------------------------
+
+
+def graph(monkeypatch, *answers):
+    """The real Instagram adapter, with these answers from Meta in order."""
+    import httpx
+    monkeypatch.undo()
+    monkeypatch.setenv("META_IG_USER_ID", "1")
+    monkeypatch.setenv("META_ACCESS_TOKEN", "t")
+    asked, left = [], list(answers)
+
+    def get(url, params, timeout):
+        asked.append(params["fields"])
+        status, body = left.pop(0)
+        return httpx.Response(status, json=body, request=httpx.Request("GET", url))
+    monkeypatch.setattr(httpx, "get", get)
+    return asked
+
+
+def media(first_day, every, n=25, after="NEXT"):
+    data = [{"timestamp": f"{NOW - timedelta(days=first_day + i * every):%Y-%m-%dT%H:%M:%S}+0000", "media_type": "IMAGE", "like_count": 1, "comments_count": 1, "permalink": f"p{first_day + i * every}"} for i in range(n)]
+    return {"data": data, "paging": {"cursors": {"after": after}}}
+
+
+def test_instagram_reads_a_second_page_only_for_busy_accounts(monkeypatch):
+    who = {"id": "7", "username": "busy", "followers_count": 50_000}
+    asked = graph(monkeypatch, (200, {"business_discovery": {**who, "media": media(0, 1)}}), (200, {"business_discovery": {"id": "7", "media": media(25, 1, n=10)}}))
+    p = instagram.fetch("busy")
+    assert (len(p.posts), p.posts_complete, p.units, p.followers) == (35, True, 2, 50_000) and "after(NEXT)" in asked[1]
+    asked = graph(monkeypatch, (200, {"business_discovery": {**who, "media": media(0, 5)}}))
+    assert len(instagram.fetch("slow").posts) == 25 and len(asked) == 1
+    graph(monkeypatch, (200, {"business_discovery": {**who, "media": media(0, 1)}}), (400, {"error": {"code": 4}}))
+    p = instagram.fetch("limited")  # The limit came between the pages.
+    assert len(p.posts) == 25 and not p.posts_complete
+
+
+def test_meta_refusing_us_stops_the_run_and_tells_the_admin(outside, monkeypatch):
+    a, b = new(), new()
+    submit(a), submit(b)
+    with SessionLocal() as db:
+        db.execute(text("update creators set stats_at = now() - interval '2 days' where handle in (:a, :b)"), {"a": a, "b": b})
+        db.commit()
+    tried = []
+    monkeypatch.setattr(instagram, "fetch", lambda h: tried.append(h) or (_ for _ in ()).throw(Unavailable("blocked", "Refused.")))
+    jobs.run_job("refresh")
+    assert len(tried) == 1 and row(a).stats_unavailable is None and row(a).followers == 20_000  # Old numbers stay.
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.action == "Alert: Instagram is refusing our connection")) >= 1
+    graph(monkeypatch, (400, {"error": {"code": 200, "message": "API access blocked."}}))
+    with pytest.raises(Unavailable) as e:
+        instagram.fetch("x")
+    assert e.value.kind == "blocked"
+
+
+def test_insights_are_sold_with_the_unlock_and_filled_without_platform_calls(outside, monkeypatch):
+    h = new()
+    outside.profiles[h] = profile(h, bio="mail me: bio@mail.example", posts=[post(d, caption="Love it #ad" if d == 9 else "Saree") for d in range(8, 20)])
+    cid = submit(h)["creatorId"]
+    with SessionLocal() as db:  # Added before we asked for insights.
+        c = db.get(Creator, cid)
+        c.ai = {k: v for k, v in c.ai.items() if k != "insights"}
+        db.commit()
+    outside.answer = lambda p: answer(insights={"archetype": "Saree storyteller", "ages": ["25-34"]})
+    monkeypatch.setattr(instagram, "fetch", lambda h: pytest.fail("The classify job must not ask the platform"))
+    jobs.run_job("classify")
+    see = lambda: http.get(f"/creators/{cid}", headers=as_("cl"))  # noqa: E731
+    assert "Saree storyteller" not in see().text
+    assert http.post(f"/creators/{cid}/unlock", headers=as_("cl")).status_code == 200
+    got = see().json()
+    assert got["creator"]["analysis"]["insights"]["archetype"] == "Saree storyteller"
+    assert [x["ad"] for x in got["page"]["posts"]].count(True) == 1
+
+
+def test_bad_insights_do_not_lose_the_category(monkeypatch):
+    import httpx
+    monkeypatch.undo()
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+
+    def reply(insights):
+        out = {"category": "Fashion", "confidence": 0.9, "insights": insights}
+        body = {"candidates": [{"content": {"parts": [{"text": json.dumps(out)}]}}]}
+        monkeypatch.setattr(httpx, "post", lambda url, **k: httpx.Response(200, json=body))
+        return classify.classify(profile("x"), ["Fashion"]).result
+    assert reply({"why": "x" * 900}).category == "Fashion"
+    i = reply({"ages": ["25-34", "Gen Z"], "goals": ["Sales", "World peace"], "gender": "Women 80%"}).insights
+    assert (i.ages, i.goals, i.gender) == (["25-34"], ["Sales"], "")

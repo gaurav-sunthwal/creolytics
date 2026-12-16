@@ -26,6 +26,8 @@ export type SocialPost = {
   shares: number | null;
   tags: string[];
   mentions: string[];
+  /** Marked or worded as paid. Known only for creators in our database. */
+  ad?: boolean;
 };
 
 /** Everything here was read from the public page. Null means the page did not show it. */
@@ -147,7 +149,7 @@ export function fromRecord(c: ClientCreator, page: CreatorPublicPage): SocialPro
     recent: page.posts.map((p) => ({
       url: p.url, text: p.text, kind: platform === "youtube" ? "Video" : KINDS[p.kind] ?? "Video", thumb: p.thumb, at: p.at, pinned: false, counted: true,
       when: new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }),
-      views: p.views, likes: p.likes, comments: p.comments, shares: null, tags: tagsIn(p.text), mentions: mentionsIn(p.text),
+      views: p.views, likes: p.likes, comments: p.comments, shares: null, tags: tagsIn(p.text), mentions: mentionsIn(p.text), ad: p.ad,
     })),
   };
 }

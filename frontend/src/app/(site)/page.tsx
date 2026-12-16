@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Crown, Languages, MapPin, Megaphone, Sprout, TrendingUp, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/avatar";
@@ -15,7 +16,7 @@ import type { PhotoName } from "@/components/marketing/photos";
 import { samples } from "@/components/marketing/samples";
 import { ApproveVisual, DiscoverVisual, ShortlistVisual, VerifyVisual } from "@/components/marketing/visuals";
 import { Button } from "@/components/ui/button";
-import { FREE_UNLOCKS, plans, rupees } from "@/config/site";
+import { FREE_UNLOCKS, plans, rupees, site } from "@/config/site";
 import { CITIES } from "@/data/mock/options";
 import { full, maskName, num } from "@/lib/format";
 import { BANDS } from "@/lib/rates";
@@ -25,7 +26,7 @@ import { watermark } from "@/lib/watermark";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const workflow: Step[] = [
-  { title: "Find creators by city, language and budget", text: "Type what you need the way you'd brief a colleague. Every filter is on every plan, including tier 2 cities and regional languages.", link: ["Start searching", "/signup"], visual: <DiscoverVisual /> },
+  { title: "Find creators by city, language and budget", text: "Type what you need the way you'd brief a colleague. Filters cover tier 2 cities and regional languages too.", link: ["Start searching", "/signup"], visual: <DiscoverVisual /> },
   { title: "Check the record before you pay", text: "An analyst asks each creator for rates and contacts in DMs. If anything is unclear, an admin checks the record before brands can see it.", link: ["How we check creators", "/about"], visual: <VerifyVisual /> },
   { title: "Plan the campaign in a shortlist", text: "One list per campaign, with notes for your team. The total cost updates as you add or drop creators.", link: ["See it in a demo", "/book-demo"], visual: <ShortlistVisual /> },
   { title: "Get the list approved, then call", text: "Request the full list once your team agrees. Every contact opens at once, watermarked with your company name.", link: ["How we keep contacts safe", "/#security"], visual: <ApproveVisual /> },
@@ -58,11 +59,9 @@ const security = [
   ["Odd behaviour gets flagged", "Too many unlocks within an hour puts an account under review."],
 ];
 
-const pricingPoints = [`Start with ${FREE_UNLOCKS} free unlocks, no card needed`, "One credit unlocks one creator's phone and email", "Every filter on every plan", "Pay yearly and get two months free"];
+const pricingPoints = [`Start with ${FREE_UNLOCKS} free unlocks, no card needed`, "One credit unlocks one creator's phone and email"];
 
 const ribbon = [...samples].sort((a, b) => b.followers - a.followers).slice(0, 14);
-
-const HEADLINE = "Find the right creators. Verified by people, not bots.";
 
 const h2 = "poster text-[clamp(2.75rem,1.75rem+4.4vw,5.5rem)]";
 
@@ -73,21 +72,24 @@ export default function Home() {
         {/* Faint grid that fades out, plus a soft sage glow behind the headline. */}
         <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:56px_56px] mask-[radial-gradient(70%_60%_at_50%_0%,#000_30%,transparent_100%)]" />
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[820px] bg-[radial-gradient(50%_50%_at_50%_0%,var(--secondary),transparent_80%),radial-gradient(30%_40%_at_85%_30%,color-mix(in_srgb,var(--sage)_18%,transparent),transparent_70%),radial-gradient(30%_40%_at_12%_45%,color-mix(in_srgb,var(--linen)_90%,transparent),transparent_70%)]" />
-        <div className="wrap pt-14 text-center lg:pt-24">
+        <div className="wrap pt-12 text-center lg:pt-16">
           <div className="rise">
             <Link href="/#features" className="focus-ring mx-auto inline-flex items-center gap-2 rounded-full border bg-card/80 px-3.5 py-1.5 text-small font-medium text-body shadow-float backdrop-blur transition-colors hover:border-border-strong">
               <span className="size-2 rounded-full bg-primary" />
               Human-verified creator data for India <ArrowRight className="size-3.5" />
             </Link>
           </div>
-          <h1 aria-label={HEADLINE} className="mx-auto mt-7 max-w-5xl text-[clamp(2.75rem,1.5rem+5.4vw,5.75rem)] leading-[0.98]">
-            {HEADLINE.split(" ").map((w, i) => (
-              <span key={i} aria-hidden className="mr-[0.22em] inline-block overflow-hidden pb-[0.08em] align-top last:mr-0">
-                <span className={cn("inline-block animate-[word-up_0.9s_var(--ease-out)_both]", i >= 4 && i <= 6 && "text-primary")} style={{ animationDelay: `${i * 60}ms` }}>{w}</span>
+          <h1 aria-label={site.tagline} className="mx-auto mt-7 max-w-5xl text-[clamp(2.75rem,1.5rem+4.4vw,5.25rem)] leading-[0.98]">
+            {site.tagline.split(" ").map((w, i) => (
+              <Fragment key={i}>
+              <span aria-hidden className="mr-[0.22em] inline-block overflow-hidden pb-[0.08em] align-top last:mr-0">
+                <span className={cn("inline-block animate-[word-up_0.9s_var(--ease-out)_both]", i >= 4 && "text-primary")} style={{ animationDelay: `${i * 60}ms` }}>{w}</span>
               </span>
+              {w === "guessing." && <br />}
+              </Fragment>
             ))}
           </h1>
-          <p className="rise mx-auto mt-7 max-w-xl text-lead text-pretty text-body [--d:450ms]">Search {samples.length} Instagram creators across {CITIES.length} Indian cities by niche, language and budget, with rates and contacts our team has checked by hand.</p>
+          <p className="rise mx-auto mt-7 max-w-xl text-lead text-pretty text-body [--d:450ms]">Find vetted creators, check their audience, and run your whole campaign in one place.</p>
           <div className="rise mt-9 flex flex-wrap justify-center gap-3 [--d:530ms]">
             <Button asChild size="lg"><Link href="/signup">Get started free</Link></Button>
             <Button asChild size="lg" variant="outline" className="bg-card/70 backdrop-blur"><Link href="/book-demo">Book a demo</Link></Button>
@@ -95,11 +97,11 @@ export default function Home() {
           <p className="rise mt-4 text-small text-muted-foreground [--d:600ms]">No card required. {FREE_UNLOCKS} free unlocks.</p>
         </div>
 
-        <div className="relative mx-auto mt-14 w-full max-w-[1280px] px-4 pb-16 sm:px-8 lg:mt-20 lg:pb-24">
+        <div className="relative mx-auto mt-12 w-full max-w-[1280px] px-4 pb-16 sm:px-8 lg:mt-14 lg:pb-24">
           <ScrollStage>
             <div className="rise rounded-[32px] border border-white/60 bg-linear-to-b from-secondary to-card/40 p-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ring-1 ring-primary/5 [--d:700ms] sm:p-5 lg:p-8"><HeroPreview /></div>
           </ScrollStage>
-          <p className="mt-6 text-center text-small text-muted-foreground">A working slice of the app. Click into the search and try a city, a niche or a budget.</p>
+          <p className="mt-6 text-center text-small text-muted-foreground">A preview of the app. Log in to run your own search.</p>
         </div>
       </section>
 
@@ -236,14 +238,14 @@ export default function Home() {
           <div className="rounded-[24px] bg-raised p-3 sm:p-4">
             <table className="w-full overflow-hidden rounded-2xl bg-card">
               <caption className="sr-only">Plans</caption>
-              <thead><tr className="border-b text-left text-small text-muted-foreground *:px-5 *:py-3.5 *:font-normal"><th>Plan</th><th className="text-right">Credits a month</th><th className="text-right max-sm:hidden">Seats</th><th className="text-right">Price</th></tr></thead>
+              <thead><tr className="border-b text-left text-small text-muted-foreground *:px-5 *:py-3.5 *:font-normal"><th>Plan</th><th className="text-right">Credits</th><th className="text-right max-sm:hidden">Seats</th><th className="text-right">Price</th></tr></thead>
               <tbody>
                 {plans.map((p) => (
                   <tr key={p.name} className="border-b last:border-0 *:px-5 *:py-5">
                     <td><p className="font-medium">{p.name}</p><p className="mt-0.5 max-w-[16rem] text-small text-muted-foreground">{p.blurb}</p></td>
                     <td className="text-right tabular-nums">{full(p.credits)}</td>
                     <td className="text-right tabular-nums max-sm:hidden">{p.seats}</td>
-                    <td className="text-right whitespace-nowrap">{p.name === "Agency" && p.price === null ? "Custom" : rupees(p.price)}</td>
+                    <td className="text-right whitespace-nowrap">{rupees(p.price)}</td>
                   </tr>
                 ))}
               </tbody>

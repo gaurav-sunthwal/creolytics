@@ -94,7 +94,7 @@ export function seed(now: number): State {
 
   const invoices: Invoice[] = [0, 1, 2, 3].map((i) => ({
     id: `INV-${2048 - i * 37}`, clientId: DEMO_CLIENT_ID, at: now - (9 + i * 30) * DAY,
-    item: i === 2 ? "25 credit top-up" : "Growth plan", amount: null,
+    item: i === 2 ? "25 credit top-up" : "Plus plan", amount: null,
   }));
 
   return {

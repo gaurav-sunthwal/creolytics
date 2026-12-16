@@ -14,3 +14,5 @@ REQUIRE_2FA = os.environ.get("REQUIRE_2FA", "1") == "1"
 STAFF_IDLE_MINUTES = int(os.environ.get("STAFF_IDLE_MINUTES", "30"))
 # The client site, for links we send to creators.
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:3000" if DEV_AUTH else "https://www.creolytics.in").rstrip("/")
+# The creator portal. Its /connect page is the redirect URL for Instagram Login, and Meta must have exactly the same address.
+CREATOR_URL = os.environ.get("CREATOR_URL", "http://localhost:3003" if DEV_AUTH else "https://creators.creolytics.in").rstrip("/")

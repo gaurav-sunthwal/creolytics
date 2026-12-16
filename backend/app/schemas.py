@@ -55,9 +55,10 @@ class ClientCreator(Out):
     best_for: list[str] = []  # Kinds of product that fit, from the AI.
     avatar: str | None = None  # Their picture. Only after an unlock: a face names them.
     usual: dict[str, Any] | None = None  # {views, engagement} that is usual for creators this size.
+    joined: bool = False  # They run their own profile here, so they can get an offer.
     price_confirmed: bool = False  # The creator gave us this price themselves.
     audience_shared: bool = False
-    shared: dict[str, Any] | None = None  # {at, audience} from the creator. Only after an unlock.
+    shared: dict[str, Any] | None = None  # {at, audience, source} from the creator; source is "instagram" when Instagram gave it to us with their permission. Only after an unlock.
     analysis: dict[str, Any] | None = None  # The full report (app.score.build). Only after an unlock.
     unlocked: bool
     email: str | None = None

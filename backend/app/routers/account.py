@@ -4,13 +4,14 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, select
 
 from app.auth import ClientMe, CurrentProfile, Db, load_settings
-from app.models import AuditEvent, Client, Creator, ListRequest, Member, Order, Profile, Unlock
-from app.rules import peak_per_hour
+from app.deals import mismatch
+from app.models import AuditEvent, Campaign, Client, Creator, CreatorAccount, CreatorRequest, Deal, DealMessage, ListRequest, Member, Order, Profile, Unlock
+from app.rules import mask_name, peak_per_hour
 from app.schemas import ClientOut, MemberOut, Notification
-from app.views import log, per_day
+from app.views import IST, log, per_day
 
 router = APIRouter(tags=["account"])
 
@@ -111,9 +112,30 @@ def notifications(profile: CurrentProfile, db: Db):
     if profile.role == "client" and profile.client_id:
         for r in db.scalars(select(ListRequest).where(ListRequest.client_id == profile.client_id, ListRequest.decided_at.is_not(None)).order_by(ListRequest.decided_at.desc()).limit(8)):
             items.append(Notification(id=r.id, at=r.decided_at, title=f"{r.list_name} was {r.status}", text=r.comment or "Open it to see every contact.", href="/app/requests"))
+        asked = select(CreatorRequest).where(CreatorRequest.client_id == profile.client_id)
+        for r in db.scalars(asked.where(CreatorRequest.closed_at.is_not(None)).order_by(CreatorRequest.closed_at.desc()).limit(8)):
+            items.append(Notification(id=f"ask-{r.platform}-{r.handle}", at=r.closed_at, title=f"We couldn't add @{r.handle}", text=r.reason or "", href=f"/app/lookup/{r.platform}/{r.handle}"))
+        added = func.greatest(func.coalesce(Creator.approved_at, Creator.added_at), CreatorRequest.at)
+        for r, cid, at in db.execute(
+            select(CreatorRequest, Creator.id, added).join(Creator, and_(Creator.platform == CreatorRequest.platform, func.lower(Creator.handle) == CreatorRequest.handle, Creator.status == "live"))
+            .where(CreatorRequest.client_id == profile.client_id).order_by(added.desc()).limit(8)
+        ):
+            items.append(Notification(id=f"ask-{cid}", at=at, title=f"@{r.handle} is now in Discover", text="You asked for them. Unlock to get their contact.", href=f"/app/creator/{cid}"))
         fresh_count, fresh_at = db.execute(select(func.count(), func.max(Creator.added_at)).where(Creator.status == "live", Creator.added_at >= now - timedelta(days=7))).one()
         if fresh_count:
             items.append(Notification(id="fresh", at=fresh_at, title=f"{fresh_count} new creators this week", text="All checked and ready to unlock.", href="/app/discover?sort=newest"))
+        items += _deal_news(db, "brand", profile.client_id)
+    elif profile.role == "creator":
+        account = db.get(CreatorAccount, profile.uid)
+        if c := account and account.creator_id and db.get(Creator, account.creator_id):
+            items += _deal_news(db, "creator", c.id)
+            if c.decided_at and c.status in ("live", "changes", "rejected"):
+                title = {"live": "Your profile is live", "changes": "Your profile needs a change"}.get(c.status, "We can't list your profile")
+                items.append(Notification(id=f"{c.id}-decided", at=c.decided_at, title=title, text=c.review_comment or "Brands can find you in Discover.", href="/home"))
+            asked = exists().where(Deal.campaign_id == Campaign.id, Deal.creator_id == c.id)
+            for x in db.scalars(select(Campaign).where(Campaign.status == "open", Campaign.apply_by >= now.astimezone(IST).date(), ~asked).order_by(Campaign.created_at.desc()).limit(50)):
+                if c.status == "live" and not mismatch(x, c):
+                    items.append(Notification(id=x.id, at=x.created_at, title="A campaign fits you", text=x.title, href="/campaigns"))
     elif profile.role == "analyst":
         mine = select(Creator).where(Creator.created_by == profile.uid)
         for c in db.scalars(mine.where(Creator.report.is_not(None))):
@@ -132,6 +154,25 @@ def notifications(profile: CurrentProfile, db: Db):
     items = sorted(items, key=lambda n: n.at, reverse=True)[:8]
     read_at = profile.read_at or datetime.fromtimestamp(0, timezone.utc)
     return {"items": items, "unread": sum(n.at > read_at for n in items)}
+
+
+def _deal_news(db: Db, side: str, owner_id: str) -> list[Notification]:
+    """The other side's newest move in each deal."""
+    last = (
+        select(DealMessage.deal_id, func.max(DealMessage.id).label("id")).join(Deal, Deal.id == DealMessage.deal_id)
+        .where((Deal.client_id if side == "brand" else Deal.creator_id) == owner_id, DealMessage.by != side).group_by(DealMessage.deal_id).subquery()
+    )
+    rows = db.execute(
+        select(DealMessage, Campaign.title, Client.company, Creator, Unlock.at).join(last, last.c.id == DealMessage.id).join(Deal, Deal.id == DealMessage.deal_id)
+        .join(Campaign, Campaign.id == Deal.campaign_id).join(Client, Client.id == Deal.client_id).join(Creator, Creator.id == Deal.creator_id)
+        .outerjoin(Unlock, and_(Unlock.client_id == Deal.client_id, Unlock.creator_id == Deal.creator_id)).order_by(DealMessage.at.desc()).limit(8)
+    )
+    out = []
+    for m, title, company, c, opened in rows:
+        who = company if side == "creator" else c.name if opened else mask_name(c.name)  # Free to apply, so an application mustn't give the name away.
+        href = f"/deals/{m.deal_id}" if side == "creator" else f"/app/campaigns?deal={m.deal_id}"
+        out.append(Notification(id=f"deal-{m.id}", at=m.at, title=f"{who}: {m.event.lower() if m.event else 'new message'}", text=title, href=href))
+    return out
 
 
 @router.post("/notifications/read", status_code=204)

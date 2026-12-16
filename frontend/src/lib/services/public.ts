@@ -1,5 +1,5 @@
 import {
-  createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, getAdditionalUserInfo, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
   signInWithPopup, signOut, updateProfile,
 } from "firebase/auth";
 import { appRole } from "@/config/site";
@@ -81,7 +81,15 @@ async function enterPortal() {
 
 /** Real sign-in through Firebase. Used when the Firebase settings are present. */
 export const firebaseAuthService = {
-  google: () => friendly(signInWithPopup(firebaseAuth(), new GoogleAuthProvider()).then(enterPortal)),
+  /** `newCompany`: a first sign-in that opened its own company, named after the person for now. Someone joining by invite must not rename their team's. */
+  google: () =>
+    friendly((async () => {
+      const signedIn = await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
+      const me = await enterPortal();
+      const own = [me.name, me.email, "New brand"].includes(me.client?.company ?? null);
+      return { newCompany: !!getAdditionalUserInfo(signedIn)?.isNewUser && own };
+    })()),
+  setCompany: (f: { type: "Brand" | "Agency"; company: string }) => api<void>("/account", { method: "PATCH", json: f }),
   email: (email: string, password: string) => friendly(signInWithEmailAndPassword(firebaseAuth(), email, password).then(enterPortal)),
   signUp: (f: { type: "Brand" | "Agency"; company: string; name: string; email: string; password: string }) =>
     friendly((async () => {
@@ -90,7 +98,7 @@ export const firebaseAuthService = {
       await user.getIdToken(true); // A fresh token carries the name to the API.
       void sendEmailVerification(user).catch(() => undefined); // Signing up works without it; invites need it.
       const me = await enterPortal();
-      await api<void>("/account", { method: "PATCH", json: { company: f.company, type: f.type } });
+      await firebaseAuthService.setCompany({ company: f.company, type: f.type });
       return me;
     })()),
   // Always "sent": saying an address has no account would tell strangers who our customers are.

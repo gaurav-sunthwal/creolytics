@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ExternalLink, Flag, UserCheck } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { CreatorReport, Pair, ScoreCard, SharedAudience } from "@/components/client/report";
-import { Chip, LastVerified, QualityBadge, Rising } from "@/components/badges";
+import { Chip, Joined, LastVerified, QualityBadge, Rising } from "@/components/badges";
 import { Columns, Trend } from "@/components/charts";
 import { useSession } from "@/components/app-provider";
+import { OfferButton } from "@/components/client/offer";
 import { WriteToCreator } from "@/components/client/outreach";
 import { Contact, UnlockButton } from "@/components/client/unlock";
 import { Field } from "@/components/field";
@@ -54,7 +55,7 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
                 <header className="flex flex-wrap items-start gap-x-5 gap-y-4 pr-12">
                   <ProfilePicture src={creator.avatar} name={creator.name} />
                   <div className="min-w-0 flex-1 basis-52">
-                    <h2 className="flex flex-wrap items-center gap-2 text-xl">{creator.name} {creator.isRising && <Rising />}</h2>
+                    <h2 className="flex flex-wrap items-center gap-2 text-xl">{creator.name} {creator.isRising && <Rising />}{creator.joined && <Joined />}</h2>
                     <p className="text-body">{creator.unlocked ? <LiveHandle creator={creator} base="/app/lookup" /> : creator.handle}</p>
                     <p className="text-small text-muted-foreground">{[creator.platform === "youtube" && "YouTube", creator.category, creator.city && `${creator.city}${creator.tier ? ` (${creator.tier})` : ""}`].filter(Boolean).join(", ")}. {creator.languages.join(", ")}</p>
                     {page?.bio && <p className="mt-3 max-w-2xl whitespace-pre-line break-words">{page.bio}</p>}
@@ -64,7 +65,8 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
 
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
                   <Contact creator={creator} />
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <OfferButton creator={creator} />
                     {creator.unlocked ? <WriteToCreator creator={creator} company={company} /> : <UnlockButton size="default" busy={busy} onClick={() => onUnlock(creator.id)} />}
                     {listMenu(creator)}
                   </div>
@@ -105,7 +107,7 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
 
                 <SharedAudience creator={creator} />
 
-                <CreatorReport creator={creator} page={page} />
+                <CreatorReport creator={creator} />
 
                 {!creator.statsAt && <section className="rounded-xl border">
                   <h3 className="p-5 pb-3 text-base">Followers, last 30 days</h3>

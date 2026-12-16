@@ -36,7 +36,7 @@ export function Discover() {
   const params = useSearchParams();
   const q = params.get("q") ?? "";
   const sort = params.get("sort");
-  return <DiscoverView key={params.toString()} initial={q ? { ...noFilters, ...parseQuery(q) } : noFilters} initialSort={isSort(sort) ? sort : "relevance"} />;
+  return <DiscoverView key={params.toString()} initial={{ ...noFilters, ...(q && parseQuery(q)), joined: params.has("joined") }} initialSort={isSort(sort) ? sort : "relevance"} />;
 }
 
 function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort: Sort }) {

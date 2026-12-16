@@ -44,13 +44,16 @@ def _recent(posts: list[Post], now: datetime) -> list[Post]:
     return sorted((p for p in posts if now - timedelta(days=WINDOW_DAYS) <= p.at <= now), key=lambda p: p.at, reverse=True)
 
 
-def growth(history: list[tuple[date, int]], today: date) -> float | None:
-    """Percent change over about 30 days. None until there is a reading 25 to 35 days old."""
+def _month_ago(history: list[tuple[date, int]], today: date) -> int | None:
+    """The reading nearest to 30 days old. None until there is one 25 to 35 days old."""
     old = [(d, n) for d, n in history if 25 <= (today - d).days <= 35 and n]
-    if not old:
-        return None
-    then = min(old, key=lambda x: abs((today - x[0]).days - 30))[1]
-    return round((history[-1][1] / then - 1) * 100, 1)
+    return min(old, key=lambda x: abs((today - x[0]).days - 30))[1] if old else None
+
+
+def growth(history: list[tuple[date, int]], today: date) -> float | None:
+    """Percent change over about 30 days."""
+    then = _month_ago(history, today)
+    return round((history[-1][1] / then - 1) * 100, 1) if then else None
 
 
 def audience_checks(posts: list[Post], followers: int, follows: int | None, history: list[tuple[date, int]]) -> list[dict]:
@@ -88,6 +91,24 @@ def verdict(checks: list[dict]) -> str | None:
     """clear | check | careful. None when fewer than 3 checks could be made."""
     known = [c["ok"] for c in checks if c["ok"] is not None]
     return None if len(known) < 3 else ("clear", "check")[known.count(False)] if known.count(False) < 2 else "careful"
+
+
+def _breakdown(posts: list[Post], followers: int, is_ad: Callable[[Post], bool]) -> list[dict]:
+    """Averages per format, for every post and for paid ones alone. A number the platform didn't give is None."""
+    avg = lambda xs: round(mean(xs)) if xs else None  # noqa: E731
+    out = []
+    for ads in (False, True):
+        for kind in ("reels", "static", "carousels"):
+            some = [p for p in posts if p.kind == kind and (not ads or is_ad(p))]
+            if not some:
+                continue
+            rates = [(p.likes + p.comments) / followers * 100 for p in some if p.likes is not None and p.comments is not None]
+            out.append({
+                "kind": kind, "ads": ads, "posts": len(some), "views": avg([p.views for p in some if p.views is not None]),
+                "likes": avg([p.likes for p in some if p.likes is not None]), "comments": avg([p.comments for p in some if p.comments is not None]),
+                "rate": round(mean(rates), 2) if rates else None,
+            })
+    return out
 
 
 def _formats(posts: list[Post]) -> list[dict]:
@@ -129,14 +150,15 @@ def build(posts: list[Post], followers: int, *, platform: str, scored: bool, is_
         "top": [{"at": p.at.isoformat(), "views": p.views, "likes": p.likes, "comments": p.comments, "url": p.url, "times": round(p.views / mid, 1) if scored and mid else None} for p in top],
         "hashtags": [t for t, n in tags.most_common(8) if n >= 2],
         "ads": sum(map(is_ad, recent)), "posts": len(recent),
-        "history": [{"day": d.isoformat(), "followers": n} for d, n in history],
+        # Daily for 90 days, then one a week, so a year stays small.
+        "history": [{"day": d.isoformat(), "followers": n} for d, n in history if (now.date() - d).days <= WINDOW_DAYS or d.weekday() == 0],
     }
     if not scored or not followers:
         return {"score": None, "parts": [], "audience": None, "report": report}
 
     reacted = [p.likes + p.comments for p in videos if p.likes is not None and p.comments is not None]
     reactions = [(p.likes + p.comments) / followers * 100 for p in grown if p.likes is not None and p.comments is not None]
-    checks = audience_checks(grown, followers, follows, history)
+    checks = audience_checks(grown, followers, follows, [(d, n) for d, n in history if (now.date() - d).days <= WINDOW_DAYS])
     known = [c["ok"] for c in checks if c["ok"] is not None]
     reach = mid / followers / usual(REACH, followers) if mid else None
     low, _, high = quantiles([p.views for p in videos], n=4, method="inclusive") if mid else (0, 0, 0)
@@ -152,6 +174,8 @@ def build(posts: list[Post], followers: int, *, platform: str, scored: bool, is_
     # Without reactions and views there is nothing worth scoring.
     ready = points["engagement"] is not None and points["reach"] is not None
     score = round(sum(WEIGHTS[k] * v for k, v in have.items()) / sum(WEIGHTS[k] for k in have)) if ready else None
+    talk = [p.comments / p.likes * 100 for p in grown if p.likes and p.comments is not None]
+    then = _month_ago(history, history[-1][0]) if history else None
     newer, older = videos[: len(videos) // 2], videos[len(videos) // 2:]
     typical = typical_rates(platform, followers)["youtube" if platform == "youtube" else "reel"]
     worth = min(1.5, max(0.5, reach)) if reach else None  # Follower price, moved by the views they really get.
@@ -162,6 +186,8 @@ def build(posts: list[Post], followers: int, *, platform: str, scored: bool, is_
         "fairPrice": {k: tidy(v * worth) for k, v in typical.items()} if worth else None,
         "trendPct": round((median(p.views for p in newer) / median(p.views for p in older) - 1) * 100) if len(videos) >= 8 else None,
         "usualEngagement": round(usual(ENGAGEMENT, followers), 1), "usualViews": tidy(usual(REACH, followers) * followers),
+        "breakdown": _breakdown(grown, followers, is_ad), "commentsPer100Likes": round(median(talk), 1) if len(talk) >= MIN_VIDEOS else None,
+        "gained30d": history[-1][1] - then if then else None,
         "formats": _formats(grown), "times": (times := _times(grown)), "bestTime": _best_time(times),
     }
     return {"score": score, "parts": [{"key": k, "points": v} for k, v in points.items()] if score is not None else [], "audience": verdict(checks), "report": report}

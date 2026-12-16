@@ -48,8 +48,9 @@ Set these in `backend/.env` locally and in Render's environment when live. Never
 
 ## Scheduled jobs
 
-Run from `backend/`: `uv run python -m app.jobs refresh` daily, and `uv run python -m app.jobs classify` daily (each creator is asked about once a month). **No scheduler is set
-up yet.** YouTube's 30-day rule depends on the daily job, so set it up before adding YouTube creators on the live site.
+Run from `backend/`: `uv run python -m app.jobs refresh` daily, and `uv run python -m app.jobs classify` daily (each creator is asked about once a month). On the live site
+`.github/workflows/refresh.yml` runs both every 4 hours, once it is on `main` and the repo has these secrets: `DATABASE_URL`, `META_IG_USER_ID`, `META_ACCESS_TOKEN`,
+`YOUTUBE_API_KEY`, `GEMINI_API_KEY`. YouTube's 30-day rule depends on it, so set it up before adding YouTube creators on the live site.
 
 ## Not done yet
 

@@ -1,5 +1,5 @@
 export type Role = "client" | "analyst" | "admin";
-export type PlanName = "Starter" | "Growth" | "Agency";
+export type PlanName = "Free" | "Plus" | "Max";
 export type Tier = "Metro" | "Tier 2";
 export type Gender = "Female" | "Male" | "Non-binary";
 /** draft → pending (submitted) → review → live | changes (needs changes) | rejected. inactive is archived. */
@@ -84,7 +84,7 @@ export type ListRequest = {
 export type AuditEvent = { id: string; at: number; actor: string; role: Role; action: string; detail: string; ip: string };
 export type SavedSearch = { id: string; clientId: string; name: string; filters: Filters };
 export type Invoice = { id: string; clientId: string; at: number; item: string; amount: number | null };
-export type Plan = { name: PlanName; price: number | null; credits: number; seats: number; blurb: string; features: string[] };
+export type Plan = { name: PlanName; price: number | null; credits: number; seats: number; blurb: string };
 
 export type Settings = {
   plans: { name: PlanName; price: number | null; credits: number }[];

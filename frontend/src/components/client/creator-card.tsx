@@ -1,7 +1,7 @@
 "use client";
 
 import { Avatar } from "@/components/avatar";
-import { AudienceChip, LastVerified, QualityBadge, Rising } from "@/components/badges";
+import { AudienceChip, Joined, LastVerified, QualityBadge, Rising } from "@/components/badges";
 import { UnlockButton } from "@/components/client/unlock";
 import { Button } from "@/components/ui/button";
 import { num, pct, rate } from "@/lib/format";
@@ -27,7 +27,7 @@ export function CreatorCard({ creator: c, onOpen, onUnlock, busy, children }: {
           <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono text-sm">{v}</dd></div>
         ))}
       </dl>
-      <div className="flex flex-wrap items-center gap-2"><QualityBadge score={c.qualityScore} /><AudienceChip audience={c.audience} />{c.isRising && <Rising />}<LastVerified at={c.lastVerifiedAt} fetched={!!c.statsAt} /></div>
+      <div className="flex flex-wrap items-center gap-2"><QualityBadge score={c.qualityScore} /><AudienceChip audience={c.audience} />{c.isRising && <Rising />}{c.joined && <Joined />}<LastVerified at={c.lastVerifiedAt} fetched={!!c.statsAt} /></div>
       <div className="mt-auto flex items-center justify-between gap-3 pt-5">
         <p><span className="font-mono font-medium">{rate(c)}</span> <span className="text-small text-muted-foreground">{c.platform === "youtube" ? "a video" : c.ratePerReel ? "a reel" : "reel rate"}</span></p>
         {c.unlocked ? <Button size="sm" variant="outline" onClick={() => onOpen(c.id)}>View contact</Button> : <UnlockButton busy={busy} onClick={() => onUnlock(c.id)} />}

@@ -15,7 +15,7 @@ from app.main import app
 from app.models import Analyst, AuditEvent, Client, ContactItem, Creator, Profile, Settings
 
 SETTINGS = {
-    "plans": [{"name": "Starter", "price": 1, "credits": 10}], "flagPerHour": 30, "blockPerHour": 50, "reverifyDays": 90,
+    "plans": [{"name": "Free", "price": 0, "credits": 10}], "flagPerHour": 30, "blockPerHour": 50, "reverifyDays": 90,
     "permissions": {"Add creators": {"analyst": True}, "Approve entries and lists": {"admin": True}, "Unlock creators": {"client": True}, "Search creators": {"client": True}},
 }
 
@@ -83,6 +83,7 @@ def test_no_delete_anywhere():
     assert len(routes) > 40
     # Taking a creator off a brand's own shortlist deletes the list item, not the creator.
     deletes = [p for m, p in routes if m == "DELETE" and p != "/lists/{list_id}/creators/{creator_id}"]
+    deletes.remove("/creator/account")  # A creator leaving: their login goes, their record is archived (test_creator_portal.py).
     assert not [p for p in deletes if "creator" in p or "entries" in p or "/admin" in p or "/analyst" in p], deletes
     cid, *_ = entry()
     with SessionLocal() as db:

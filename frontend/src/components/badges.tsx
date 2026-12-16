@@ -1,4 +1,4 @@
-import { Ban, CalendarCheck, Check, Clock, PencilLine, ShieldCheck, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarCheck, Check, Clock, Handshake, PencilLine, ShieldCheck, TrendingUp, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { ago } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Audience, CreatorStatus, RequestStatus } from "@/types";
@@ -65,4 +65,6 @@ export function LastVerified({ at, fetched, className }: { at: number; fetched?:
 
 export const Rising = ({ compact }: { compact?: boolean }) =>
   compact ? <TrendingUp className="size-4 shrink-0 text-primary" role="img" aria-label="Rising" /> : <Chip tone="accent" icon={TrendingUp}>Rising</Chip>;
+/** They run their own profile here, so they can get an offer. */
+export const Joined = () => <Chip tone="accent" icon={Handshake}>Takes offers here</Chip>;
 export const Flag = ({ unlocks }: { unlocks: number }) => <Chip tone="bad" icon={TriangleAlert}>Suspicious: {unlocks} unlocks in 1 hour</Chip>;

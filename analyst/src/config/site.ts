@@ -19,24 +19,12 @@ export const demoUsers: Record<Role, { name: string; title: string; email: strin
   admin: { name: "Kavita Rao", title: "Admin", email: "kavita@team.example", path: "/admin", about: "Approve entries, lists and accounts" },
 };
 
-// TODO set real monthly prices in rupees (for example 9999). While a price is null the site shows "₹[PRICE]".
-// An admin can also change price and credits in Settings, which overrides these values in that browser.
+// From the client's "Pricing and features" sheet. Seats aren't in it, so they are ours.
+// An admin can change price and credits in Settings, which overrides these values.
 export const plans: Plan[] = [
-  {
-    name: "Starter", price: null, credits: 50, seats: 2,
-    blurb: "For brands running their first creator campaigns.",
-    features: ["Every search filter", "Shortlists by campaign", "Approved list requests"],
-  },
-  {
-    name: "Growth", price: null, credits: 200, seats: 5,
-    blurb: "For teams that work with creators every month.",
-    features: ["Everything in Starter", "Saved searches for the team", "Priority on list requests"],
-  },
-  {
-    name: "Agency", price: null, credits: 1000, seats: 15,
-    blurb: "For agencies running campaigns for many brands.",
-    features: ["Everything in Growth", "A workspace for each brand", "Custom research by our analysts"],
-  },
+  { name: "Free", price: 0, credits: 10, seats: 2, blurb: "For a first look at creators and their numbers." },
+  { name: "Plus", price: 10_000, credits: 1000, seats: 5, blurb: "For brands that contact creators and run campaigns." },
+  { name: "Max", price: 50_000, credits: 10_000, seats: 15, blurb: "For agencies and teams with many campaigns at once." },
 ];
 
 // TODO set real top-up prices.
@@ -48,8 +36,6 @@ export const topUps: { credits: number; price: number | null; note: string }[] =
 
 export const FREE_UNLOCKS = 10;
 
-/** Yearly billing gives two months free. */
-export const yearlyPerMonth = (price: number | null) => (price === null ? null : Math.round((price * 10) / 12));
 export const rupees = (price: number | null) => (price === null ? "₹[PRICE]" : `₹${price.toLocaleString("en-IN")}`);
 
 /** The one role this app signs in. Each portal (brands, analysts, admin) is a separate app on its own address. */

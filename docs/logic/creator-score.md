@@ -1,6 +1,6 @@
 # Creator score, audience check and report
 
-Code: `backend/app/score.py`. Free: no AI and no extra platform calls. Uses posts from the last 90 days that the daily refresh already reads.
+Code: `backend/app/score.py`; shown at `/app/creator/<id>` (`frontend/src/components/client/creator-page.tsx`). Free: no AI and no extra platform calls. Uses posts from the last 90 days that the daily refresh already reads.
 Posts under 7 days old are left out of the score, the audience check, formats and times: they are still collecting views and likes (`metrics.settled`).
 They stay in when fewer than 4 older ones exist.
 
@@ -56,8 +56,12 @@ The limits are our own; [no source proves exact ones](https://www.getphyllo.com/
 - **Views lately:** median of the newer half against the older half, with 8 or more reels. Said to be rising or falling from 25%.
 - **Format and time of day:** by median likes and comments; at least 3 posts per format, 4 per part of the day.
 - **Could suit, who watches, topics to be careful about:** from the AI call already made when a creator is added. Labelled as AI.
-- **Posts, hashtags, accounts named:** their last 25 posts, from `creators.page`.
-- **Growth:** today against a reading 25 to 35 days old. "Rising" from 8%. The follower graph starts at 7 readings, so one day's change doesn't look like a trend.
+- **Posts, hashtags, accounts named:** their last 50 posts, from `creators.page`.
+- **Averages by format, and on paid posts:** plain averages of views, likes, comments and `(likes + comments) ÷ followers` for reels, photos and carousels.
+  Paid means the caption says so (`estimate.is_ad`), so unmarked ads are missed. Instagram gives views only for reels.
+- **What they are like, who likely watches:** the AI's reading (`ai.insights`), in words only. It never gives percentages, because no official API says who follows someone else.
+  Real numbers come only from the creator: see [creator-link.md](creator-link.md).
+- **Growth:** today against a reading 25 to 35 days old. Our own daily readings for a year, one a week after 90 days. "Rising" from 8%. The follower graph starts at 7 readings, so one day's change doesn't look like a trend.
 
 Free before an unlock: score, its parts, the audience result, "Could suit", and views and engagement next to what is usual for the size.
 

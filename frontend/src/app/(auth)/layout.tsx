@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BadgeCheck } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { AuthAside } from "@/components/marketing/auth-aside";
 import { site } from "@/config/site";
@@ -14,7 +13,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </div>
       <aside className="flex flex-col items-center justify-center border-l bg-subtle p-12 max-lg:hidden">
         <AuthAside />
-        <p className="mt-10 flex items-center gap-2 text-lead font-medium"><BadgeCheck className="size-5 text-primary" /> Anything unclear is checked by a person first.</p>
       </aside>
     </div>
   );

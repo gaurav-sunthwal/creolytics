@@ -81,6 +81,24 @@ def test_report():
     assert weak["max"] < strong["min"]
 
 
+def test_breakdown_by_format_and_paid():
+    ps = [*posts(4, views=1000, likes=90, comments=10, vary=0), Post(at=NOW - timedelta(days=9), is_video=True, kind="reels", views=500, likes=40, comments=10, caption="#ad", url="a"),
+          Post(at=NOW - timedelta(days=9), is_video=False, kind="static", likes=None, comments=3, url="s")]
+    rows = {(b["kind"], b["ads"]): b for b in build(ps, followers=10_000)["report"]["breakdown"]}
+    assert set(rows) == {("reels", False), ("reels", True), ("static", False)}
+    assert rows["reels", False] == {"kind": "reels", "ads": False, "posts": 5, "views": 900, "likes": 80, "comments": 10, "rate": 0.9}
+    assert rows["reels", True]["views"] == 500
+    assert (rows["static", False]["likes"], rows["static", False]["rate"], rows["static", False]["comments"]) == (None, None, 3)  # Hidden likes are not zero.
+
+
+def test_history_is_thinned_and_old_jumps_are_forgotten():
+    day = NOW.date()
+    history = [(day - timedelta(days=d), 20_000 if d > 200 else 30_000 + 10 * (200 - d)) for d in range(364, -1, -1)]
+    r = build(posts(), history=history)
+    assert 90 < len(r["report"]["history"]) < 135 and r["report"]["gained30d"] == 300
+    assert "No sudden follower jumps" not in warnings(r)  # The jump was 200 days ago.
+
+
 def test_growth():
     day = date(2026, 12, 15)
     assert score.growth([(day - timedelta(days=30), 1000), (day, 1100)], day) == 10.0

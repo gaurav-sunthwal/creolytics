@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { Columns, Trend } from "@/components/charts";
 import { RemoteImage } from "@/components/remote-image";
 import { Segmented } from "@/components/segmented";
+import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
 import type { Platform, SocialPost } from "@/lib/social";
@@ -17,8 +18,19 @@ export function ProfilePicture({ src, name }: { src?: string | null; name: strin
 
 export const SavePdf = () => <Button variant="outline" onClick={() => print()}><FileDown /> Save as PDF</Button>;
 
+/** One section of a profile page. */
+export function Part({ id, title, note, className, children }: { id: string; title: string; note?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className={cn("scroll-mt-32 border-t py-10 first:border-0 first:pt-0 @4xl:scroll-mt-24 @4xl:py-12", className)}>
+      <h2 className="text-xl in-[.marketing]:text-[32px] in-[.marketing]:leading-tight">{title}</h2>
+      {note && <p className="mt-1 max-w-2xl text-body">{note}</p>}
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
 /** Links to each section, marking the one on screen. */
-export function SectionNav({ items }: { items: { id: string; label: string; example?: boolean }[] }) {
+export function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = useState(items[0].id);
   useEffect(() => {
     const first = document.getElementById(items[0].id);
@@ -36,7 +48,7 @@ export function SectionNav({ items }: { items: { id: string; label: string; exam
         {items.map((i) => (
           <li key={i.id}>
             <a href={`#${i.id}`} aria-current={active === i.id ? "true" : undefined} className={cn("focus-ring touch-target flex h-10 items-center justify-between gap-3 rounded-lg px-3 whitespace-nowrap text-body transition-colors hover:text-foreground", active === i.id && "bg-muted font-medium text-foreground")}>
-              {i.label}{i.example && <span className="text-xs font-normal text-muted-foreground">Example</span>}
+              {i.label}
             </a>
           </li>
         ))}
@@ -45,12 +57,16 @@ export function SectionNav({ items }: { items: { id: string; label: string; exam
   );
 }
 
-export const GrowthChart = ({ rows }: { rows: { label: string; value: number }[] }) => <Trend name="Followers" format={num} height={240} rows={rows} />;
+export const GrowthChart = ({ rows }: { rows: { label: string; value: number }[] }) => <Trend name="Followers" format={fine} height={240} rows={rows} />;
+
+/** Enough digits that small changes in a big account don't all read the same: 2.641Cr. */
+const fine = (n: number) => new Intl.NumberFormat("en-IN", { notation: "compact", maximumSignificantDigits: 4 }).format(n);
 
 const METRICS = [["views", "Views", Eye], ["likes", "Likes", Heart], ["comments", "Comments", MessageCircle], ["shares", "Reposts", Repeat2]] as const;
 type Metric = (typeof METRICS)[number][0];
 
-export function PostChart({ posts }: { posts: SocialPost[] }) {
+/** `usual` is the views a creator this size normally gets. */
+export function PostChart({ posts, usual }: { posts: SocialPost[]; usual?: number }) {
   const available = METRICS.filter(([m]) => posts.filter((p) => p[m] !== null).length > 1);
   const [metric, setMetric] = useState<Metric>(available.find(([m]) => m === "likes")?.[0] ?? available[0]?.[0]);
   if (!available.length) return <p className="text-body">This page doesn&apos;t show enough numbers for a chart.</p>;
@@ -61,22 +77,24 @@ export function PostChart({ posts }: { posts: SocialPost[] }) {
         <p className="font-medium">{METRICS.find(([m]) => m === metric)![1]} per post, oldest first</p>
         {available.length > 1 && <Segmented label="Measure" className="max-sm:*:px-2" value={metric} onChange={setMetric} options={available.map(([value, label]) => ({ value, label }))} />}
       </div>
-      <Columns name={metric} format={num} height={240} rows={rows} />
+      <Columns name={metric} format={num} height={240} rows={rows} line={metric === "views" ? usual : undefined} />
+      {metric === "views" && usual !== undefined && <p className="px-5 pb-5 text-small text-muted-foreground">The dashed line is usual for this follower count: {num(usual)} views.</p>}
     </div>
   );
 }
 
-const ORDERS = [["newest", "Newest"], ["views", "Most viewed"], ["likes", "Most liked"]] as const;
+const ORDERS = [["newest", "Newest"], ["views", "Most viewed"], ["likes", "Most liked"], ["ad", "Paid posts"]] as const;
 
 export function PostGrid({ posts, platform }: { posts: SocialPost[]; platform: Platform }) {
   const [order, setOrder] = useState<(typeof ORDERS)[number][0]>("newest");
-  const orders = ORDERS.filter(([o]) => o === "newest" || posts.some((p) => p[o] !== null));
-  const list = order === "newest" ? posts : [...posts].sort((a, b) => (b[order] ?? -1) - (a[order] ?? -1));
+  const [limit, setLimit] = useState(12);
+  const orders = ORDERS.filter(([o]) => o === "newest" || posts.some((p) => (o === "ad" ? p.ad : p[o] !== null)));
+  const list = order === "newest" ? posts : order === "ad" ? posts.filter((p) => p.ad) : [...posts].sort((a, b) => (b[order] ?? -1) - (a[order] ?? -1));
   return (
     <>
-      {orders.length > 1 && <Segmented label="Sort posts" value={order} onChange={setOrder} className="mb-5 print:hidden" options={orders.map(([value, label]) => ({ value, label }))} />}
+      {orders.length > 1 && <Segmented label="Sort posts" value={order} onChange={setOrder} className="mb-5 max-sm:*:px-2 print:hidden" options={orders.map(([value, label]) => ({ value, label }))} />}
       <ul className={cn("grid gap-x-4 gap-y-7", platform === "x" ? "@2xl:grid-cols-2" : platform === "youtube" ? "@lg:grid-cols-2 @5xl:grid-cols-3" : "grid-cols-2 @xl:grid-cols-3 @5xl:grid-cols-4")}>
-        {list.map((p) => {
+        {list.slice(0, limit).map((p) => {
           const stats = METRICS.filter(([m]) => p[m] !== null);
           return (
             <li key={p.url} className={cn("min-w-0 break-inside-avoid", platform === "x" && "border-t pt-4")}>
@@ -98,6 +116,7 @@ export function PostGrid({ posts, platform }: { posts: SocialPost[]; platform: P
           );
         })}
       </ul>
+      <div className="mt-6 print:hidden"><ShowMore shown={limit} total={list.length} onMore={() => setLimit(limit + 12)} /></div>
     </>
   );
 }

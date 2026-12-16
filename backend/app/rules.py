@@ -29,7 +29,7 @@ def mask_handle(handle: str) -> str:
     return f"@{handle[:2]}••••••"
 
 
-def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool, notes: str | None = None) -> ClientCreator:
+def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool, notes: str | None = None, *, joined: bool = False) -> ClientCreator:
     """The only way a creator leaves the API for a client. Contact fields are filled only after an unlock.
 
     contact is the decrypted {type: value} from app.contacts.decrypt_contacts, passed only for unlocked creators.
@@ -43,7 +43,7 @@ def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool
     shared = c.shared or {}
     asked = shared.get("rates", {}).get(main_rate(c))
     # Someone may have typed another price since. Then it is no longer the creator's own.
-    base |= {"price_confirmed": bool(asked) and asked == c.rate_per_reel, "audience_shared": bool(shared.get("audience")), "shared": None}
+    base |= {"price_confirmed": bool(asked) and asked == c.rate_per_reel, "audience_shared": bool(shared.get("audience")), "shared": None, "joined": joined}
     if not unlocked:
         return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle), "summary": hide_name(c.summary or "", c),
                                 "recent_posts": [{k: v for k, v in x.items() if k != "url"} for x in c.recent_posts]}, unlocked=False)  # A post link would give the creator away.
@@ -51,8 +51,8 @@ def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool
     through_manager = not any(contact.get(k) for k in ("email", "phone", "whatsapp")) and any(contact.get(k) for k in ("manager_email", "manager_phone"))
     return ClientCreator(
         **{**{k: v for k, v in base.items() if k != "shared"}, "handle": f"@{c.handle}"},
-        shared={"at": shared["at"], "audience": shared["audience"]} if shared.get("audience") else None,
-        analysis={**m["report"], "facts": m.get("facts") or {}, "postsPerWeek": m.get("postsPerWeek"), "watchers": (c.ai or {}).get("audience") or "", "cautions": (c.ai or {}).get("cautions") or []} if m.get("report") else None,
+        shared={"at": shared["at"], "audience": shared["audience"], "source": shared.get("source")} if shared.get("audience") else None,
+        analysis={**m["report"], "facts": m.get("facts") or {}, "postsPerWeek": m.get("postsPerWeek"), "watchers": (c.ai or {}).get("audience") or "", "cautions": (c.ai or {}).get("cautions") or [], "insights": (c.ai or {}).get("insights")} if m.get("report") else None,
         unlocked=True,
         avatar=(c.page or {}).get("avatar"),
         email=contact.get("email") or contact.get("manager_email"),
