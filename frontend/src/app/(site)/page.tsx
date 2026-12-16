@@ -26,7 +26,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const workflow: Step[] = [
   { title: "Find creators by city, language and budget", text: "Type what you need the way you'd brief a colleague. Every filter is on every plan, including tier 2 cities and regional languages.", link: ["Start searching", "/signup"], visual: <DiscoverVisual /> },
-  { title: "Check the record before you pay", text: "An analyst asks each creator for rates and contacts in DMs. A second person approves the record before anyone can see it.", link: ["How we check creators", "/about"], visual: <VerifyVisual /> },
+  { title: "Check the record before you pay", text: "An analyst asks each creator for rates and contacts in DMs. If anything is unclear, an admin checks the record before brands can see it.", link: ["How we check creators", "/about"], visual: <VerifyVisual /> },
   { title: "Plan the campaign in a shortlist", text: "One list per campaign, with notes for your team. The total cost updates as you add or drop creators.", link: ["See it in a demo", "/book-demo"], visual: <ShortlistVisual /> },
   { title: "Get the list approved, then call", text: "Request the full list once your team agrees. Every contact opens at once, watermarked with your company name.", link: ["How we keep contacts safe", "/#security"], visual: <ApproveVisual /> },
 ];
@@ -50,7 +50,7 @@ const audiences: { photo: PhotoName; title: string; text: string; link: [string,
 ];
 
 const security = [
-  ["Two people, every time", "One person adds or requests. Someone else approves."],
+  ["Every list is approved", "Our team checks each list request before its contacts open."],
   ["No bulk download", "Lists open inside the app, on every plan."],
   ["Your name on every list", "Company name and ID run across each list of contacts."],
   ["Everyone sees only their part", "Analysts see their own entries. Clients see what they unlock."],
