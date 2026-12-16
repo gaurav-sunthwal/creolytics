@@ -9,12 +9,13 @@ import firebase_admin
 from fastapi import Depends, HTTPException, Request
 from firebase_admin import auth as fb_auth, credentials, exceptions as fb_exceptions
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import DEV_AUTH, FIREBASE_CREDENTIALS, REQUIRE_2FA, STAFF_IDLE_MINUTES
-from app.db import get_db, set_rls
-from app.models import Analyst, AuditEvent, Client, Member, Profile, Settings
+from app.db import elevated, get_db, set_rls
+from app.models import Analyst, AuditEvent, Client, CreatorAccount, Member, Profile, Settings
 from app.views import alert, audit
 
 _firebase: firebase_admin.App | None = None
@@ -22,12 +23,8 @@ _firebase_lock = threading.Lock()
 Db = Annotated[Session, Depends(get_db)]
 
 
-def _verify(token: str) -> dict:
+def _app() -> firebase_admin.App:
     global _firebase
-    if DEV_AUTH and token.startswith("dev:"):
-        # Local only: any uid, with a phone so OTP-gated routes work.
-        uid = token[4:]
-        return {"uid": uid, "phone_number": "+910000000000", "email": f"{uid}@dev.example", "email_verified": True, "dev": True}
     if not FIREBASE_CREDENTIALS:
         raise HTTPException(503, "Sign-in isn't set up. Add FIREBASE_CREDENTIALS.")
     # The JSON itself (as on Render) or a path to the key file (local: secrets/firebase-admin.json).
@@ -35,19 +32,35 @@ def _verify(token: str) -> dict:
     cert = json.loads(raw) if raw.startswith("{") else str(Path(__file__).resolve().parent.parent / raw)
     with _firebase_lock:  # The first requests after a start arrive together, and a second initialize_app raises.
         _firebase = _firebase or firebase_admin.initialize_app(credentials.Certificate(cert))
+    return _firebase
+
+
+def sign_in_token(uid: str) -> str:
+    """Signs someone in who proved who they are another way, such as with Instagram."""
+    return fb_auth.create_custom_token(uid, app=_app()).decode()
+
+
+def _verify(token: str) -> dict:
+    if DEV_AUTH and token.startswith("dev:"):
+        # Local only: any uid, with a phone so OTP-gated routes work.
+        uid = token[4:]
+        return {"uid": uid, "phone_number": "+910000000000", "email": f"{uid}@dev.example", "email_verified": True, "dev": True}
     try:
-        return fb_auth.verify_id_token(token, app=_firebase)
+        return fb_auth.verify_id_token(token, app=_app())
     except (ValueError, fb_exceptions.FirebaseError):
         raise HTTPException(401, "Your session has expired. Sign in again.")
 
 
 INVITE_TTL = timedelta(hours=48)
 STAFF = ("analyst", "admin")
+CREATOR_JOIN = "/creator/join"  # The creator portal calls this first, so a new person there doesn't become a brand.
 
 
-def _first_sign_in(db: Session, claims: dict) -> Profile:
-    """Joins an analyst invite or a brand invite, or else opens a new brand account with no credits."""
+def _first_sign_in(db: Session, claims: dict, creator: bool) -> Profile:
+    """A creator if they came through the creator portal. Otherwise joins an analyst invite or a brand invite, or opens a new brand account with no credits."""
     uid, name = claims["uid"], claims.get("name")
+    if creator:
+        return Profile(uid=uid, email=(claims.get("email") or "").lower() or None, name=name, role="creator")
     # Only a verified email may claim an invite, or anyone could sign up as an invited analyst.
     email = (claims.get("email") or "").lower() if claims.get("email_verified") else ""
     analyst = db.scalar(select(Analyst).where(Analyst.email == email, Analyst.status == "invited")) if email else None
@@ -72,7 +85,7 @@ def current_profile(request: Request, db: Db) -> Profile:
     claims = _verify(token)
     profile = db.get(Profile, claims["uid"])
     if not profile:
-        db.add(profile := _first_sign_in(db, claims))
+        db.add(profile := _first_sign_in(db, claims, request.url.path == CREATOR_JOIN))
         try:
             db.commit()
         except IntegrityError:  # Two first requests at once: the other one created it.
@@ -145,6 +158,22 @@ def current_admin(profile: CurrentProfile, db: Db, request: Request) -> Profile:
     return profile
 
 
+def current_creator(profile: CurrentProfile, db: Db) -> tuple[Profile, CreatorAccount]:
+    if profile.role != "creator":
+        raise HTTPException(403, "This login belongs to a brand or to our team. Use another email address for your creator account.")
+    if not (account := db.get(CreatorAccount, profile.uid)):
+        db.execute(insert(CreatorAccount).values(uid=profile.uid).on_conflict_do_nothing())  # Two first requests can arrive at once.
+        db.commit()
+        account = db.get(CreatorAccount, profile.uid)
+    return profile, account
+
+
+def self_managed(db: Session, creator_id: str) -> bool:
+    """True when the creator runs this record from the creator portal. Then analysts leave it alone."""
+    with elevated(db):  # Analysts can't see creators' logins.
+        return db.scalar(select(CreatorAccount.uid).where(CreatorAccount.creator_id == creator_id)) is not None
+
+
 def load_settings(db: Session) -> dict:
     row = db.get(Settings, 1)
     if not row:
@@ -159,5 +188,6 @@ def require(db: Session, permission: str, role: str) -> None:
 
 
 ClientMe = Annotated[tuple[Profile, Client], Depends(current_client)]
+CreatorMe = Annotated[tuple[Profile, CreatorAccount], Depends(current_creator)]
 AnalystMe = Annotated[Profile, Depends(current_analyst)]
 AdminMe = Annotated[Profile, Depends(current_admin)]

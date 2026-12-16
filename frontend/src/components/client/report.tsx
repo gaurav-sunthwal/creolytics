@@ -1,15 +1,14 @@
 "use client";
 
-import { Check, CircleHelp, Lock, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { Check, Lock } from "lucide-react";
 import { AudienceChip, Chip } from "@/components/badges";
-import { Bars, Trend } from "@/components/charts";
-import { PostChart, PostGrid } from "@/components/marketing/profile-parts";
 import { Gauge } from "@/components/gauge";
-import { day, inr, isEstimate, num } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { day } from "@/lib/format";
 import { AGES } from "@/lib/share";
-import { fromRecord, summarise } from "@/lib/social";
 import { cn } from "@/lib/utils";
-import type { Analysis, ClientCreator, CreatorPublicPage } from "@/types";
+import type { ClientCreator } from "@/types";
 
 const PARTS = {
   engagement: ["Reactions", "Likes and comments, next to creators the same size"],
@@ -30,7 +29,7 @@ export function Box({ title, note, className, children }: { title: string; note?
   );
 }
 /** A chart brings its own side padding, so its box has none. */
-const ChartBox = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => (
+export const ChartBox = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => (
   <section className="min-w-0 rounded-xl border"><div className="p-5 pb-4"><h3 className="text-base">{title}</h3>{note && <p className="mt-1 text-small text-muted-foreground">{note}</p>}</div>{children}</section>
 );
 
@@ -51,7 +50,7 @@ export function Pair({ rows, format }: { rows: [mine: [string, number], other: [
 }
 
 /** A low-to-high range on a line from zero, with one number marked on it. */
-function Range({ low, high, mark, format }: { low: number; high: number; mark?: { label: string; value: number } | null; format: (n: number) => string }) {
+export function Range({ low, high, mark, format }: { low: number; high: number; mark?: { label: string; value: number } | null; format: (n: number) => string }) {
   const at = (n: number) => `${(n / (Math.max(high, mark?.value ?? 0) * 1.08)) * 100}%`;
   return (
     <div>
@@ -96,11 +95,10 @@ export function ScoreCard({ creator: c }: { creator: ClientCreator }) {
   );
 }
 
-const KINDS: Record<string, string> = { reels: "Reels", static: "Photos", carousels: "Carousels" };
-const TIMES: Record<string, string> = { morning: "Morning (5 am to 12 pm)", afternoon: "Afternoon (12 to 5 pm)", evening: "Evening (5 to 9 pm)", night: "Night (9 pm to 5 am)" };
+export const KINDS: Record<string, string> = { reels: "Reels", static: "Photos", carousels: "Carousels" };
 
-/** What an unlock adds to the contact details. */
-export function CreatorReport({ creator: c, page }: { creator: ClientCreator; page: CreatorPublicPage | null }) {
+/** What an unlock adds to the contact details: a list of it before, the way in after. */
+export function CreatorReport({ creator: c }: { creator: ClientCreator }) {
   if (!c.statsAt) return null;
   if (!c.unlocked) {
     const youtube = c.platform === "youtube";
@@ -108,13 +106,19 @@ export function CreatorReport({ creator: c, page }: { creator: ClientCreator; pa
       <section className="rounded-xl border bg-subtle p-5">
         <h3 className="flex items-center gap-2 text-base"><Lock className="size-4 text-primary" /> Unlock also opens the full report</h3>
         <ul className="mt-3 grid gap-2 text-small text-body sm:grid-cols-2">
-          {[...(c.audienceShared ? ["Their audience's age, gender and cities, from the creator"] : []), ...(youtube ? ["Their photo, bio and recent videos", ...(c.audienceShared ? [] : ["Who most likely watches"]), "Ads among recent videos", "Topics to be careful about"]
-            : ["How many views to expect", "A fair price for those views", "Each audience check, explained", "Their photo, bio and recent posts", "What works: format and time of day", ...(c.audienceShared ? [] : ["Who most likely watches"])])].map((x) => <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /> {x}</li>)}
+          {[...(c.audienceShared ? ["Their audience's age, gender and cities, from the creator"] : []), ...(youtube ? ["Their photo, bio and recent videos", "What they are like and how to work with them", ...(c.audienceShared ? [] : ["Who most likely watches"]), "Ads among recent videos", "Topics to be careful about"]
+            : ["How many views to expect", "A fair price for those views", "Each audience check, explained", "Results by format, and on paid posts", "What they are like and how to work with them", "Their photo, bio and recent posts", "What works: format and time of day", ...(c.audienceShared ? [] : ["Who most likely watches"])])].map((x) => <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /> {x}</li>)}
         </ul>
       </section>
     );
   }
-  return c.analysis ? <Full c={c} a={c.analysis} page={page} /> : null;
+  if (!c.analysis) return null;
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-subtle p-5">
+      <div><h3 className="text-base">Full report</h3><p className="mt-1 text-small text-body">Engagement, paid posts, audience, growth, brands and every recent post.</p></div>
+      <Button asChild><Link href={`/app/creator/${c.id}`}>Open the full report</Link></Button>
+    </section>
+  );
 }
 
 /** The creator's own numbers from their app. Real data instead of a guess, but nobody has checked it, so it says so. */
@@ -129,7 +133,7 @@ export function SharedAudience({ creator: c }: { creator: ClientCreator }) {
   return (
     <section className="rounded-xl border p-5">
       <h3 className="text-base">Their audience</h3>
-      <p className="mt-1 text-small text-muted-foreground">Shared by the creator on {day(c.shared.at)}. We haven&apos;t checked these numbers.</p>
+      <p className="mt-1 text-small text-muted-foreground">{c.shared.source === "instagram" ? `Read from Instagram with the creator's permission on ${day(c.shared.at)}.` : `Shared by the creator on ${day(c.shared.at)}. We haven't checked these numbers.`}</p>
       <div className="mt-4 grid gap-x-8 gap-y-5 @2xl:grid-cols-3">
         {groups.filter(([, rows]) => rows.length).map(([title, rows]) => (
           <div key={title}>
@@ -149,94 +153,3 @@ export function SharedAudience({ creator: c }: { creator: ClientCreator }) {
     </section>
   );
 }
-
-function trend(p: number) {
-  return p >= 25 ? "Rising: newer videos get clearly more views than older ones" : p <= -25 ? "Falling: newer videos get clearly fewer views than older ones" : "Steady over the last 3 months";
-}
-
-function Full({ c, a, page }: { c: ClientCreator; a: Analysis; page: CreatorPublicPage | null }) {
-  const youtube = c.platform === "youtube";
-  const word = youtube ? "video" : "reel";
-  const asks = a.fairPrice && c.ratePerReel && !isEstimate(c) ? c.ratePerReel : null;
-  const profile = page && fromRecord(c, page);
-  const sum = profile && summarise(profile);
-  const named = (rows: [string, number][], sign: string) => rows.slice(0, 6).map(([k, n]) => ({ label: short(sign + k), value: n }));
-  const times = a.times?.filter((t) => t.posts >= 4) ?? []; // Fewer say nothing. The server picks the best time by the same rule.
-  const known = a.checks?.filter((x) => x.ok !== null) ?? [];
-  const facts: [string, string][] = [
-    ...(a.postsPerWeek != null ? [["Posts a week", String(a.postsPerWeek)] as [string, string]] : []),
-    ...(a.facts.follows != null ? [["Follows", `${num(a.facts.follows)} accounts`] as [string, string]] : []),
-    ...(a.facts.totalViews != null ? [["Channel views", num(a.facts.totalViews)] as [string, string]] : []),
-    ...(a.facts.since ? [["On YouTube since", day(a.facts.since)] as [string, string]] : []),
-    ...(a.bestTime ? [["Best time to post", TIMES[a.bestTime]] as [string, string]] : []),
-    ...(a.trendPct != null ? [["Views lately", trend(a.trendPct)] as [string, string]] : []),
-    ...(a.watchers && !c.shared ? [["Who most likely watches", `${a.watchers[0].toUpperCase()}${a.watchers.slice(1)} (our AI's guess from their posts)`] as [string, string]] : []),
-    ...(a.cautions.length ? [["Be aware of", `Their posts touch on ${a.cautions.join(", ").toLowerCase()}. Found by AI, so look before you decide.`] as [string, string]] : []),
-  ];
-  return (
-    <>
-      <div className="grid gap-5 @2xl:grid-cols-2">
-        {a.expected && (
-          <Box title="What one reel may bring" note="Half of their recent reels got views in this range. Ads can get fewer.">
-            <Range low={a.expected.low} high={a.expected.high} format={num} mark={a.usualViews ? { label: "Usual for this size", value: a.usualViews } : null} />
-            {a.reactions != null && <p className="mt-2 text-small text-body">And about <span className="font-mono font-medium text-foreground">{num(a.reactions)}</span> likes and comments.</p>}
-          </Box>
-        )}
-        {a.fairPrice && (
-          <Box title="Fair price for one reel" note="Our estimate: the market price for this follower count, moved by the views they really get.">
-            <Range low={a.fairPrice.min} high={a.fairPrice.max} format={inr} mark={asks ? { label: "They ask", value: asks } : null} />
-            <p className="mt-2 text-small text-body">{asks === null ? `Start near ${inr(a.fairPrice.min)}.` : asks > a.fairPrice.max ? "More than their views are usually worth. Offer less, or ask for an extra story." : asks < a.fairPrice.min ? "A good deal for their views." : "Fair for their views."}</p>
-          </Box>
-        )}
-      </div>
-
-      {!!a.checks?.length && (
-        <Box title="Is the audience real?" note={known.length ? `${known.filter((x) => x.ok).length} of ${known.length} checks passed` : undefined}>
-          <div aria-hidden className="flex gap-0.5">{a.checks.map((x) => <span key={x.label} className={cn("h-2 flex-1 first:rounded-l-full last:rounded-r-full", x.ok === null ? "bg-muted" : x.ok ? "bg-success" : "bg-destructive")} />)}</div>
-          <ul className="mt-4 grid gap-x-6 gap-y-3 @2xl:grid-cols-2">
-            {a.checks.map((x) => {
-              const Icon = x.ok === null ? CircleHelp : x.ok ? Check : TriangleAlert;
-              return <li key={x.label} className="flex gap-2.5 text-small"><Icon role="img" aria-label={x.ok === null ? "Not known yet" : x.ok ? "Fine" : "Warning"} className={cn("mt-0.5 size-4 shrink-0", x.ok === null ? "text-muted-foreground" : x.ok ? "text-success" : "text-destructive")} /><span><span className="font-medium">{x.label}</span><span className="block text-body">{x.text}</span></span></li>;
-            })}
-          </ul>
-          <p className="mt-4 text-small text-muted-foreground">These are signs, not proof. Instagram doesn&apos;t let anyone list a creator&apos;s followers, so we don&apos;t show a made-up fake percentage. Ask for a screenshot of their audience insights before a big payment.</p>
-        </Box>
-      )}
-
-      {profile && <section aria-label="Every recent post"><PostChart posts={profile.recent} /></section>}
-
-      <div className="grid gap-5 @2xl:grid-cols-2">
-        {!!a.formats?.length && <ChartBox title="What gets the most reactions" note="Usual likes and comments on one post"><Bars name="Likes and comments" format={num} rows={a.formats.map((f) => ({ label: KINDS[f.kind] ?? f.kind, value: f.reactions }))} /></ChartBox>}
-        {times.length > 1 && <ChartBox title="When posts do best" note="Usual likes and comments, Indian time"><Bars name="Likes and comments" format={num} rows={times.map((t) => ({ label: t.part[0].toUpperCase() + t.part.slice(1), value: t.reactions }))} /></ChartBox>}
-        {!!sum && sum.kinds.length > 1 && <ChartBox title="What they post" note={`Their last ${sum.counted} posts`}><Bars name="Posts" rows={sum.kinds.map((k) => ({ label: `${k.kind}s`, value: k.count }))} /></ChartBox>}
-        <Box title="Ads" note={`Posts marked or worded as paid, out of the last ${a.posts}`}><Pair format={String} rows={[["Ads", a.ads], ["Other posts", a.posts - a.ads]]} /></Box>
-        {!!sum?.mentions.length && <ChartBox title="Accounts they name" note="Posts naming each one. It can be a friend, a credit or a paid post."><Bars name="Posts" rows={named(sum.mentions, "@")} /></ChartBox>}
-        {sum?.tags.length ? <ChartBox title="Hashtags they use" note="Posts using each one"><Bars name="Posts" rows={named(sum.tags, "#")} /></ChartBox>
-          : !!a.hashtags.length && <Box title="Hashtags they use"><div className="flex flex-wrap gap-1.5">{a.hashtags.map((t) => <Chip key={t}>#{t}</Chip>)}</div></Box>}
-      </div>
-
-      {a.history.length >= 7 ? <ChartBox title="Followers over time"><Trend name="Followers" format={fine} height={200} rows={a.history.map((h) => ({ label: day(h.day), value: h.followers }))} /></ChartBox>
-        : <Box title="Followers over time"><p className="text-small text-muted-foreground">The graph starts after 7 daily readings. We have {a.history.length} so far.</p></Box>}
-
-      <Box title="Good to know"><dl className="grid gap-x-6 gap-y-3 @2xl:grid-cols-2">{facts.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 text-small">{v}</dd></div>)}</dl></Box>
-
-      {profile ? (!!profile.recent.length && <Box title={`Recent ${youtube ? "videos" : "posts"}`}><PostGrid posts={profile.recent} platform={profile.platform} /></Box>) : !!a.top.length && (
-        <Box title={`Their best recent ${word}s`}>
-          <ul className="divide-y">
-            {a.top.map((p) => (
-              <li key={p.at + p.url} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-small">
-                <a href={p.url} target="_blank" rel="noreferrer" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">{day(p.at)}</a>
-                <span className="font-mono">{num(p.views)} views{p.times ? `, ${p.times}× usual` : ""}</span>
-              </li>
-            ))}
-          </ul>
-        </Box>
-      )}
-    </>
-  );
-}
-
-/** Chart labels have room for about 12 letters. */
-const short = (s: string) => (s.length > 12 ? `${s.slice(0, 11)}…` : s);
-/** Enough digits that small changes in a big account don't all read the same: 2.641Cr. */
-const fine = (n: number) => new Intl.NumberFormat("en-IN", { notation: "compact", maximumSignificantDigits: 4 }).format(n);

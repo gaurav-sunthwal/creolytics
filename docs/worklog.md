@@ -1,5 +1,60 @@
 # Worklog
 
+## 2026-12-17: Bulk offers, agreements and share of sales
+
+Three of the four "Soon" features now work, on top of campaigns (`creator-portal.md`, 26 to 28). Migration `0010`. Bulk offers keep the hourly unlock limit (Settings), so 50
+new creators an hour by default, and a brand that opens 30 in an hour is still flagged to the admin. We can't see a shop's sales: the brand types them in.
+**A lawyer hasn't read the agreement's wording** (`terms` in `backend/app/deals.py`). Escrow stays "Soon". Built locally, not live.
+
+## 2026-12-17: Google sign-up
+
+Sign-up has "Continue with Google". A first-time person is then asked for their company and whether it is a brand or an agency, from the login page too.
+Someone joining by a team invite is not asked, because saving it would rename the team's company. The right side of the sign-in pages shows a budget search instead of the checking steps.
+Phone numbers aren't asked for yet. Tested with Google's answer faked. Built locally, not live.
+
+## 2026-12-17: Free, Plus and Max
+
+Plans and prices from the client's second sheet, replacing Starter, Growth and Agency everywhere. Migration `0009` renames them in the database and sets the prices;
+nobody's credits or seats change. The menu, plan cards and comparison all read `features` in `frontend/src/components/marketing/links.ts`.
+Features that aren't built, or don't do all their text says, are marked "Soon". Yearly billing is gone, and the pricing page hides top-ups until they have prices: the sheet has neither.
+**Not done:** the app doesn't limit features by plan yet, and new accounts start with 0 credits although the site promises 10. Built locally, not live.
+
+## 2026-12-17: Client's task sheet, first part
+
+Analyst app: signed-out visitors go straight to the login page (no sidebar); "What this portal can't do" is off Home; Add creator shows only the paste box.
+Instagram links copied from a profile's Reels or Tagged tab, or from a reel or story under their name, now work. A bare `/reel/…` link names nobody, so it is still refused.
+Main site: new headline and subtitle, "Product" is now "Features" in the menu, and the hero demo is only an animation that opens the login page. Built locally, not live.
+
+## 2026-12-17: Creator portal
+
+A fourth portal (`creator/`, port 3003). Creators join themselves, prove their Instagram account, set prices and publish to Discover. Brands post campaigns and send
+offers; both sides agree a price, talk, send the post and confirm the payment. Admins get a Collaborations page. Plan and rules: `creator-portal.md`. Migration `0008`.
+The whole journey was clicked through in a browser against faked Instagram data. **Not tried against real Instagram:** Meta blocks our app for now, and Instagram Login
+needs `IG_APP_ID`, `IG_APP_SECRET` and App Review. Built locally, not live.
+
+## 2026-12-17: Saved look-ups, and "Add to Discover"
+
+A look-up is paid for once a day per profile at most: the result is kept in `saved_lookups` and shared by every client and both sites. A read can't know whether
+anything changed without paying, so the copy is replaced after 24 hours, and only if someone looks again. If a read fails, a copy up to 2 days old is shown.
+`app.jobs refresh` deletes copies older than 29 days.
+Clients can ask for a creator from Look up (`creator_requests`, `routers/creator_requests.py`). Asking is free, 20 a day; the usual 1 credit applies at unlock.
+Analysts see "Clients asked for these" on Leads, most wanted first, without client names. When the creator goes live, or can't be added, the clients who asked get a
+notification. A refused creator can be asked for again after 30 days. Migration `0007`. Tests: `test_creator_requests.py`. Built locally, not live.
+
+## 2026-12-17: Full report page
+
+One credit now opens `/app/creator/<id>`: averages by format and on paid posts, what stands out, the AI's reading of the creator and their likely audience,
+growth for up to a year, paid posts and brands, and a PDF. The drawer links to it. Adding a creator fills all of it; a scheduled workflow keeps it fresh.
+No audience percentages are shown unless the creator shares them: official APIs don't give them.
+
+## 2026-12-17: Look up has no example numbers
+
+Audience now runs the audience checks (`logic/creator-score.md`) on the Instagram posts just read; checks that compare with the usual for a size are skipped above
+30 lakh followers. YouTube and X have no Audience section: YouTube doesn't allow ratings without approval, and our usual values are Instagram's.
+Growth shows our own readings: each look-up saves that day's follower count (`POST /lookups`, table `lookup_readings`, migration `0006`). The graph starts once
+they cover 7 days. YouTube readings are deleted after 30 days. Built locally, not live.
+**Going live needs `LOOKUP_KEY`, the same value on Render and on the main and admin Vercel projects.** Without it both sections say they couldn't load.
+
 ## 2026-12-16: Live, and the sample creators removed
 
 Everything below is now live. The main site uses the live API and Firebase. All three Vercel projects build from `main`; Render builds from `monorepo-landing-refresh`.

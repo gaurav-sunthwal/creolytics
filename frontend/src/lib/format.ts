@@ -26,7 +26,8 @@ export const rate = (c: { ratePerReel: number; ratePerStory: number; estimated?:
 };
 /** Short rupee amounts for chart axes: ₹50K, ₹1.7L. */
 export const inrShort = (n: number) => `₹${num(n)}`;
-export const pct = (n: number | null) => (n === null ? MISSING : `${n.toFixed(1)}%`);
+/** Small rates get a second digit, so 0.04% doesn't read as zero. */
+export const pct = (n: number | null) => (n === null ? MISSING : `${n.toFixed(n && Math.abs(n) < 1 ? 2 : 1)}%`);
 export const day = (t: number | string) => date.format(new Date(t));
 export const when = (t: number) => dateTime.format(t);
 export const count = (n: number, word: string, many = `${word}s`) => `${full(n)} ${n === 1 ? word : many}`;

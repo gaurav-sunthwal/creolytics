@@ -53,6 +53,16 @@ YouTube pages are deleted with the other statistics after 29 days.
 - There are no export, search or bulk endpoints under `/analyst`.
 - Wrong-role requests: a 403, an audit event (`Permission denied`) and an alert.
 
+### Creators who join themselves
+
+- The role is `creator`. It opens only `/creator/*`, deals and notifications. Their login becomes a creator at `/creator/join`; a login that is already a brand or staff is refused there.
+- Row-level security (migration `0008`): a creator reads and changes only their own record, account, deals and messages, and reads open campaigns.
+- A creator must prove the Instagram account is theirs (Instagram Login or a code in the bio) before anything is saved about it. An account can belong to one login.
+- Their contacts follow the rules above. Instagram's access token is encrypted with `CONTACT_KEY` and never leaves the API.
+- A brand sees an applicant masked, with contacts and the name taken out of their messages, until it uses a credit.
+- An admin can read a deal's messages only while it has an open report, and each read is in the audit log.
+- Leaving (`DELETE /creator/account`, or Meta's callbacks) archives the record and deletes contacts, prices, audience and the Instagram token. Callbacks are checked against `IG_APP_SECRET`.
+
 ### Creator links
 
 `/creator-link/open` and `/creator-link/share` are the only routes that need no account and can change a creator. The key is random,

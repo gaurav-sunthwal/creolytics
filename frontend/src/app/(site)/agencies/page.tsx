@@ -13,7 +13,7 @@ import { full } from "@/lib/format";
 
 export const metadata: Metadata = { title: "For agencies", description: `Run creator campaigns for many brands from one ${site.name} account.`, alternates: { canonical: "/agencies" } };
 
-const agency = plans.find((p) => p.name === "Agency")!;
+const max = plans.find((p) => p.name === "Max")!;
 const brands = [["Nimbu Beverages", "Summer launch", 14, "approved"], ["Urban Kadhai", "Cookware reels", 9, "pending"], ["Pahadi Trails", "Monsoon treks", 11, "approved"], ["Little Monsoon", "Back to school", 6, "pending"]] as const;
 const points = [
   { icon: Layers, title: "A workspace for each brand", text: "Shortlists, notes and requests stay apart, so one client never sees another's plans." },
@@ -40,7 +40,7 @@ export default function Page() {
         <Heading title="Made for teams that run many campaigns" />
         <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {points.map(({ icon: Icon, title, text }) => <li key={title}><Icon className="size-[22px] text-primary" strokeWidth={1.75} /><h3 className="mt-4 text-lg leading-snug">{title}</h3><p className="mt-1.5 text-body">{text}</p></li>)}
-          <li className="rounded-2xl border bg-card p-6"><h3 className="text-lg">In the Agency plan</h3><ul className="mt-3 space-y-2">{[`${full(agency.credits)} credits a month`, `${agency.seats} team seats`, "Named account manager"].map((t) => <li key={t} className="flex gap-2.5 text-body"><Check className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.75} /> {t}</li>)}</ul></li>
+          <li className="rounded-2xl border bg-card p-6"><h3 className="text-lg">In the Max plan</h3><ul className="mt-3 space-y-2">{[`${full(max.credits)} credits a month`, `${max.seats} team seats`, "Everything in Plus"].map((t) => <li key={t} className="flex gap-2.5 text-body"><Check className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.75} /> {t}</li>)}</ul></li>
         </ul>
       </Section>
       <div className="pt-16 lg:pt-24"><Cta title="Bring a live brief to the demo" text="We'll build the shortlist with you, so you leave with something you can use." /></div>

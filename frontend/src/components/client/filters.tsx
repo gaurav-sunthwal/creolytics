@@ -53,6 +53,7 @@ export function activeFilters(f: Filters): { label: string; clear: Partial<Filte
   add(f.minEngagement, `${f.minEngagement}%+ engagement`, { minEngagement: null });
   add(f.maxFake, `Under ${f.maxFake}% fake`, { maxFake: null });
   add(f.minPrice, `From ${inrShort(f.minPrice ?? 0)}`, { minPrice: null });
+  add(f.joined, "Takes offers here", { joined: false });
   add(f.clear, "No warning signs", { clear: false });
   add(f.rising, "Rising", { rising: false });
   add(f.recent, "Verified in 30 days", { recent: false });
@@ -75,7 +76,7 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
       </div>
     </fieldset>
   );
-  const toggle = (key: "rising" | "recent" | "clear", label: string, note: string) => (
+  const toggle = (key: "rising" | "recent" | "clear" | "joined", label: string, note: string) => (
     <label className="flex cursor-pointer items-start gap-3">
       <input type="checkbox" checked={f[key]} onChange={(e) => set({ [key]: e.target.checked })} className="focus-ring mt-1 size-4 accent-primary" />
       <span><span className="block text-sm font-medium">{label}</span><span className="block text-small text-muted-foreground">{note}</span></span>
@@ -100,6 +101,7 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
             {!apiEnabled && number("maxFake", "Fake followers up to (%)", "15", 100)}
             {number("minQuality", "Score from", "70", 100)}
           </div>
+          {apiEnabled && toggle("joined", "Takes offers here", "Creators who joined themselves. You can send them an offer and agree a price here")}
           {toggle("clear", "No warning signs", "No marks of bought followers, likes or views")}
           {toggle("rising", "Rising creators only", "Grew 8% or more in the last 30 days")}
           {toggle("recent", "Verified in the last 30 days", "Rates and contact checked recently")}

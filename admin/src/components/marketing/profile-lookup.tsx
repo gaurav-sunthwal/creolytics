@@ -14,7 +14,7 @@ export async function ProfileLookup({ platform, handle, base, action }: { platfo
   });
   if (!result) return <Message title={`We couldn't read @${handle} on ${site}`}>The site may be busy. Wait a minute, then reload this page.</Message>;
   if (!result.ok) return result.reason === "private" ? <Message title={`@${handle} is a private account`}>Only approved followers can see its posts and numbers.</Message> : <Message title={`No ${site} account is called @${handle}`}>Check the spelling, or paste the profile link in the box above.</Message>;
-  return <div className="animate-page-in"><ProfileReport profile={result.profile} base={base} action={action} /></div>;
+  return <div className="animate-page-in"><ProfileReport profile={result.profile} readAt={result.readAt} base={base} action={action} /></div>;
 }
 
 export function ProfileLoading() {

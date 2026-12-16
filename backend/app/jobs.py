@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import intake
 from app.db import SessionLocal
-from app.models import Creator, CreatorSnapshot, JobRun
+from app.models import Creator, CreatorSnapshot, JobRun, LookupReading, SavedLookup
 from app.platforms import ADAPTERS, Unavailable
 from app.views import alert, move
 
@@ -43,7 +43,10 @@ def refresh(db: Session, run: JobRun) -> None:
                 run.done += 1
                 db.commit()
             except Unavailable as e:
-                if e.kind == "rate_limited":
+                if e.kind == "blocked":  # Every other creator would fail the same way.
+                    alert(db, f"{ADAPTERS[platform].LABEL} is refusing our connection", "No new numbers until this is fixed. Check the app and its keys.")
+                    db.commit()
+                if e.kind in ("rate_limited", "blocked"):
                     run.note += f"{ADAPTERS[platform].LABEL}: {e.message} "
                     break
                 c.stats_unavailable = e.message[:200]
@@ -60,6 +63,8 @@ def _forget_old_youtube(db: Session) -> None:
     """YouTube statistics may not be kept for more than 30 days. Creators we couldn't refresh in that time are archived without numbers."""
     youtube = select(Creator.id).where(Creator.platform == "youtube", Creator.external_id.is_not(None))
     db.execute(delete(CreatorSnapshot).where(CreatorSnapshot.creator_id.in_(youtube), CreatorSnapshot.day < intake.keep_until()))
+    db.execute(delete(LookupReading).where(LookupReading.platform == "youtube", LookupReading.day < intake.keep_until()))
+    db.execute(delete(SavedLookup).where(SavedLookup.read_at < datetime.now(timezone.utc) - timedelta(days=29)))
     stale = datetime.now(timezone.utc) - timedelta(days=29)
     for c in db.scalars(select(Creator).where(Creator.id.in_(youtube), Creator.stats_at < stale)):
         c.followers, c.posts, c.avg_reel_views, c.engagement_rate, c.metrics, c.recent_posts, c.page, c.stats_at = 0, 0, None, None, None, [], None, None
@@ -70,18 +75,16 @@ def _forget_old_youtube(db: Session) -> None:
 
 
 def classify(db: Session, run: JobRun) -> None:
-    """Refreshes the summary. The category is never changed here: a different answer is flagged for the admin."""
+    """Refreshes the summary and insights from the page stored at the last refresh, so it costs no platform calls. The category is never changed here: a different answer is flagged for the admin."""
     cfg = intake.config(db)
     month_ago = (datetime.now(timezone.utc) - timedelta(days=29)).isoformat()
     for cid in _ids(db):
         c = db.get(Creator, cid)
-        if c.ai and c.ai["at"] > month_ago and "bestFor" in c.ai:  # Asked before we wanted brand fit: ask again.
+        if c.ai and c.ai["at"] > month_ago and "insights" in c.ai:  # Asked before we wanted insights: ask again.
             continue
-        try:
-            p = intake.fetch(db, c.platform, _lookup(c))
-        except Unavailable:
-            run.failed += 1
+        if not c.page:  # Nothing to read until the next refresh.
             continue
+        p = intake.saved_profile(c)
         answer, problem = intake.sort_into_category(db, cfg, p)
         if not answer:
             run.failed += 1

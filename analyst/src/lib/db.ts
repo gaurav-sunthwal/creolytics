@@ -4,7 +4,7 @@ import { reduce, type Action } from "@/lib/store";
 import type { Role, State } from "@/types";
 
 // Stands in for the server: mock data in memory, saved to localStorage. Only the services and the session hooks read it.
-const DATA_KEY = "creatorbase-demo-v5";
+const DATA_KEY = "creatorbase-demo-v6";
 const ROLE_KEY = "creator-demo-role";
 
 export type Snapshot = { data: State; role: Role | null };

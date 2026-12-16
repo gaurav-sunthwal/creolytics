@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import current_client, load_settings, require
 from app.db import get_db
-from app.models import AuditEvent, Client, Creator, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
+from app.models import AuditEvent, Client, Creator, CreatorAccount, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
 from app.contacts import decrypt_contacts, sellable
 from app.rules import benchmark, for_client, unlock_blocker
 from app.schemas import CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
@@ -41,6 +41,7 @@ class Filters(BaseModel):
     rising: bool = False
     recent: bool = False
     clear: bool = False
+    joined: bool = False
     sort: Literal["relevance", "followers", "engagement", "quality", "price", "newest"] = "relevance"
     page: int = Field(1, ge=1)
     page_size: int = Field(24, ge=1, le=100)
@@ -50,6 +51,8 @@ def _where(f: Filters):
     # A null number never passes a filter on it: SQL comparisons with NULL are false.
     c = Creator
     conds = [c.status == "live"]
+    if f.joined:
+        conds.append(joined_creators([]).where(CreatorAccount.creator_id == c.id).exists())
     for value, col in [(f.category, c.category), (f.city, c.city), (f.tier, c.tier), (f.gender, c.gender)]:
         if value:
             conds.append(col == value)
@@ -70,6 +73,13 @@ def _where(f: Filters):
     if f.recent:
         conds.append(c.last_verified_at >= datetime.now(timezone.utc) - timedelta(days=30))
     return and_(*conds)
+
+
+def joined_creators(ids: list[str]):
+    """Creators who run their own profile here and take offers. Pass ids to look only among those."""
+    q = select(CreatorAccount.creator_id).join(Profile, Profile.uid == CreatorAccount.uid)
+    q = q.where(CreatorAccount.creator_id.is_not(None), CreatorAccount.paused_at.is_(None), Profile.status == "active")
+    return q.where(CreatorAccount.creator_id.in_(ids)) if ids else q
 
 
 c = Creator
@@ -93,7 +103,8 @@ def _shown(db: Session, client_id: str, creators: list[Creator]):
     contacts = decrypt_contacts(db, unlocked, actor=client_id, role="client", reason="unlocked by client") if unlocked else {}
     if unlocked:
         db.commit()
-    return [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id)) for x in creators]
+    joined = set(db.scalars(joined_creators(ids))) if ids else set()
+    return [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id), joined=x.id in joined) for x in creators]
 
 
 @router.get("", response_model=CreatorPage)
@@ -173,17 +184,8 @@ def _log(n: int) -> float:
     return math.log(max(n, 1))
 
 
-@router.post("/{creator_id}/unlock", response_model=UnlockResult)
-def unlock(creator_id: str, me: Me, db: Db, request: Request):
-    _profile, client = me
-    # Off for now: the client app has no screen to add a number yet. Turn back on with that screen.
-    # if not _profile.phone:
-    #     raise HTTPException(403, "Verify your mobile number before unlocking creators.")
-    creator = db.get(Creator, creator_id)
-    if not creator or creator.status != "live" or db.get(Unlock, (client.id, creator_id)):
-        raise HTTPException(409, "This creator is already unlocked or no longer listed.")
-    if not sellable(db, [creator_id]):
-        raise HTTPException(409, "We don't have this creator's contact details yet, so there is nothing to unlock. You weren't charged.")
+def charge(db: Session, client: Client, creator: Creator, request: Request) -> int:
+    """Takes one credit and opens the creator to this client. The caller commits. Returns the credits left."""
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
     # shortcut: two unlocks in the same instant can both pass the hourly count, so the limit can be overshot by one. Fine as an abuse brake; lock the client row if it must be exact.
     last_hour = db.scalar(select(func.count()).select_from(Unlock).where(Unlock.client_id == client.id, Unlock.via == "single", Unlock.at >= hour_ago))
@@ -198,8 +200,23 @@ def unlock(creator_id: str, me: Me, db: Db, request: Request):
     if credits is None:
         db.rollback()
         raise HTTPException(402, "You're out of credits. Top up or move to a bigger plan.")
-    db.add(Unlock(client_id=client.id, creator_id=creator_id, via="single"))
+    db.add(Unlock(client_id=client.id, creator_id=creator.id, via="single"))
     db.add(AuditEvent(actor=client.company, role="client", action="Creator unlocked", detail=f"@{creator.handle} for 1 credit", ip=request.client.host if request.client else ""))
+    return credits
+
+
+@router.post("/{creator_id}/unlock", response_model=UnlockResult)
+def unlock(creator_id: str, me: Me, db: Db, request: Request):
+    _profile, client = me
+    # Off for now: the client app has no screen to add a number yet. Turn back on with that screen.
+    # if not _profile.phone:
+    #     raise HTTPException(403, "Verify your mobile number before unlocking creators.")
+    creator = db.get(Creator, creator_id)
+    if not creator or creator.status != "live" or db.get(Unlock, (client.id, creator_id)):
+        raise HTTPException(409, "This creator is already unlocked or no longer listed.")
+    if not sellable(db, [creator_id]):
+        raise HTTPException(409, "We don't have this creator's contact details yet, so there is nothing to unlock. You weren't charged.")
+    credits = charge(db, client, creator, request)
     try:
         db.commit()
     except IntegrityError:  # Unlocked by a parallel request; the rollback puts the credit back.

@@ -1,26 +1,14 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { BadgeCheck, ExternalLink } from "lucide-react";
-import { Chip } from "@/components/badges";
-import { Bars } from "@/components/charts";
-import { FollowerSplit } from "@/components/follower-split";
-import { Gauge } from "@/components/gauge";
+import { BadgeCheck, Check, CircleHelp, ExternalLink, TriangleAlert } from "lucide-react";
 import { PlatformIcon } from "@/components/marketing/platform-icon";
 import { GrowthChart, PostChart, PostGrid, ProfilePicture, SavePdf, SectionNav } from "@/components/marketing/profile-parts";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { lookupInsights, type Insights } from "@/lib/context-dev";
 import { count, num } from "@/lib/format";
-import { growthSeries } from "@/lib/instagram";
 import { PLATFORMS, summarise, type Platform, type SocialProfile } from "@/lib/social";
 import { cn } from "@/lib/utils";
-
-// The same invented numbers on every profile, so nobody mistakes them for this person's.
-const example = {
-  ages: [["13 to 17", 6], ["18 to 24", 38], ["25 to 34", 34], ["35 to 44", 14], ["45 and over", 8]],
-  cities: [["Mumbai", 18], ["Delhi", 15], ["Bengaluru", 11], ["Pune", 7], ["Jaipur", 5]],
-  interests: [["Food", 41], ["Travel", 33], ["Fashion", 27], ["Fitness", 19], ["Tech", 12]],
-  gender: [["Women", 58], ["Men", 42]],
-  growth: growthSeries({ handle: "example", followers: 52_400, followerGrowth30d: 4.8 }).map((p) => ({ label: p.day === 0 ? "Today" : `${p.day} days ago`, value: p.followers })),
-} as const;
-const rows = (list: readonly (readonly [string, number])[]) => list.map(([label, value]) => ({ label, value }));
 
 const percent = (n: number) => (n < 0.01 ? "<0.01%" : `${n.toFixed(n < 1 ? 2 : 1)}%`);
 const pace = (gap: number) => (gap <= 0.75 ? `About ${Math.round(1 / gap)} posts a day` : gap < 1.5 ? "About one post a day" : `One post every ${Math.round(gap)} days`);
@@ -37,26 +25,55 @@ function Part({ id, title, note, className, children }: { id: string; title: str
   );
 }
 
-function ExamplePart({ id, title, why, children }: { id: string; title: string; why: string; children: React.ReactNode }) {
-  // Left out of the PDF, where the example label could get separated from the numbers.
+const Lines = () => <div role="status" aria-label="Loading" className="space-y-3"><Skeleton className="h-5 w-full max-w-xl" /><Skeleton className="h-40 rounded-xl" /></div>;
+const Unavailable = () => <p className="text-body">We couldn&apos;t load this part. Reload the page in a minute.</p>;
+
+type Reading = { insights: Promise<Insights | null>; profile: SocialProfile };
+
+async function AudienceChecks({ insights, profile }: Reading) {
+  const checks = (await insights)?.checks;
+  if (!checks) return <Unavailable />;
+  const known = checks.filter((c) => c.ok !== null);
   return (
-    <Part id={id} title={title} className="print:hidden">
-      <div className="rounded-xl bg-subtle p-4 sm:p-6">
-        <p className="flex flex-wrap items-center gap-3"><Chip tone="warn">Example numbers</Chip><span className="text-body">{why}</span></p>
-        <div className="mt-5">{children}</div>
-      </div>
-    </Part>
+    <>
+      <p className="font-medium">{known.length ? `${known.filter((c) => c.ok).length} of ${known.length} checks passed` : "Not enough public numbers to check yet"}</p>
+      <ul className="mt-5 grid gap-x-8 gap-y-4 @2xl:grid-cols-2">
+        {checks.map((c) => {
+          const Icon = c.ok === null ? CircleHelp : c.ok ? Check : TriangleAlert;
+          return <li key={c.label} className="flex gap-3"><Icon role="img" aria-label={c.ok === null ? "Not known yet" : c.ok ? "Fine" : "Warning"} className={cn("mt-0.5 size-5 shrink-0", c.ok === null ? "text-muted-foreground" : c.ok ? "text-success" : "text-destructive")} /><span><span className="font-medium">{c.label}</span><span className="block text-small text-body">{c.text}</span></span></li>;
+        })}
+      </ul>
+      <p className="mt-6 max-w-2xl text-small text-muted-foreground">These are signs, not proof. Instagram shows followers&apos; age, gender and city only to @{profile.handle}, so ask them for a screenshot before a big payment.</p>
+    </>
   );
 }
 
-const Panel = ({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) => <div className={cn("rounded-2xl border bg-card", className)}><h3 className="p-5 text-base">{title}</h3>{children}</div>;
+const date = (day: string) => new Date(day).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+async function Growth({ insights, profile }: Reading) {
+  const history = (await insights)?.history;
+  if (!history?.length) return <Unavailable />;
+  const first = history[0], last = history.at(-1)!;
+  const days = Math.round((Date.parse(last.day) - Date.parse(first.day)) / 864e5);
+  // Under a week, one day's change would look like a trend.
+  if (days < 7) return <p className="max-w-2xl text-body">{PLATFORMS[profile.platform].label} doesn&apos;t publish past counts, so we keep our own. Our first reading was {num(first.followers)} on {date(first.day)}. Each day someone looks up this profile adds one, and the graph starts once they cover a week.</p>;
+  const change = last.followers - first.followers;
+  return (
+    <div className="rounded-2xl border bg-card">
+      <p className="p-5 font-medium">{change === 0 ? "No change" : `${change > 0 ? "Up" : "Down"} ${num(Math.abs(change))} (${percent((Math.abs(change) / first.followers) * 100)})`} since {date(first.day)}</p>
+      <GrowthChart rows={history.map((h) => ({ label: date(h.day), value: h.followers }))} />
+    </div>
+  );
+}
 
 /** Sized by its container, because the app's sidebar leaves less room than the public page has. */
-export function ProfileReport({ profile: p, base: home, action }: { profile: SocialProfile; base: string; action?: ReportAction }) {
+export function ProfileReport({ profile: p, readAt, base: home, action }: { profile: SocialProfile; readAt: string; base: string; action?: ReportAction }) {
   const main = action?.(p.platform, p.handle.toLowerCase());
   const site = PLATFORMS[p.platform];
   const s = summarise(p);
   const youtube = p.platform === "youtube";
+  const instagram = p.platform === "instagram";
+  const insights = lookupInsights(p, readAt);
   const base = `From ${count(s.counted, youtube ? "video" : "post")}`;
   // One or two old videos say nothing about a channel today.
   const thin = youtube && s.counted < 3;
@@ -84,6 +101,7 @@ export function ProfileReport({ profile: p, base: home, action }: { profile: Soc
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="flex items-center gap-2.5 text-2xl leading-tight in-[.marketing]:text-[clamp(2rem,1.5rem+2vw,3rem)] in-[.marketing]:leading-none"><span className="min-w-0 break-words">{p.name}</span>{p.verified && <BadgeCheck className="size-7 shrink-0 fill-primary text-white" role="img" aria-label={`Verified on ${site.label}`} />}</h1>
           <p className="mt-2 text-muted-foreground">@{p.handle}{p.location && `, ${p.location}`}</p>
+          <p className="mt-1 text-small text-muted-foreground">Read from {site.label} on {new Date(readAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</p>
           {p.bio && <p className="mt-3 line-clamp-4 max-w-2xl whitespace-pre-line">{p.bio}</p>}
           {p.links.length > 0 && <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-small">{p.links.map((l) => <li key={l.url} className="max-w-64 truncate"><a href={l.url} target="_blank" rel="noreferrer nofollow ugc" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">{l.label}</a></li>)}</ul>}
         </div>
@@ -104,7 +122,7 @@ export function ProfileReport({ profile: p, base: home, action }: { profile: Soc
       </nav>
 
       <div className="mt-6 grid gap-x-12 gap-y-8 *:min-w-0 @4xl:mt-10 @4xl:grid-cols-[190px_1fr] print:block">
-        <SectionNav items={SECTIONS} />
+        <SectionNav items={SECTIONS.filter((x) => x.id !== "audience" || instagram)} />
         <div>
           <Part id="overview" title="Overview">
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @4xl:grid-cols-4">
@@ -125,19 +143,15 @@ export function ProfileReport({ profile: p, base: home, action }: { profile: Soc
             {s.mentions.length ? <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg">{s.mentions.slice(0, 18).map(([m, n]) => <li key={m} className="font-medium">@{m}{n > 1 && <span className="ml-1.5 text-small font-normal text-muted-foreground">{n} posts</span>}</li>)}</ul> : <p className="text-body">Nobody is named in the posts we could read.</p>}
           </Part>
 
-          <ExamplePart id="audience" title="Audience" why={`This is how the section will look. ${site.label} shows age, gender and city only to @${p.handle}.`}>
-            <div className="grid gap-4 *:min-w-0 @2xl:grid-cols-2">
-              <Panel title="Age, % of followers"><Bars name="Age" rows={rows(example.ages)} /></Panel>
-              <Panel title="Top cities, % of followers"><Bars name="City" rows={rows(example.cities)} /></Panel>
-              <Panel title="Interests, % of followers"><Bars name="Interest" rows={rows(example.interests)} /></Panel>
-              <Panel title="Gender, % of followers"><Bars name="Gender" rows={rows(example.gender)} /></Panel>
-              <div className="flex flex-wrap items-center gap-6 rounded-2xl border bg-card p-5 @2xl:col-span-2"><Gauge value={84} /><div className="min-w-0 flex-1 basis-60"><FollowerSplit fake={7.4} /></div></div>
-            </div>
-          </ExamplePart>
+          {instagram && (
+            <Part id="audience" title="Audience" note="Signs of bought or inactive followers, worked out from the public numbers above.">
+              <Suspense fallback={<Lines />}><AudienceChecks insights={insights} profile={p} /></Suspense>
+            </Part>
+          )}
 
-          <ExamplePart id="growth" title="Growth" why={`This is how the section will look. ${site.label} doesn't publish past follower counts.`}>
-            <Panel title="Followers, last 30 days"><GrowthChart rows={example.growth} /></Panel>
-          </ExamplePart>
+          <Part id="growth" title="Growth">
+            <Suspense fallback={<Lines />}><Growth insights={insights} profile={p} /></Suspense>
+          </Part>
 
           {home === "/profile" && (
             <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl bg-dark p-7 text-white sm:p-9 print:hidden">
@@ -153,5 +167,5 @@ export function ProfileReport({ profile: p, base: home, action }: { profile: Soc
 
 const SECTIONS = [
   { id: "overview", label: "Overview" }, { id: "engagement", label: "Engagement" }, { id: "posts", label: "Content" }, { id: "brands", label: "Brands and people" },
-  { id: "audience", label: "Audience", example: true }, { id: "growth", label: "Growth", example: true },
+  { id: "audience", label: "Audience" }, { id: "growth", label: "Growth" },
 ];

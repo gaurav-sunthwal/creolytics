@@ -1,3 +1,5 @@
+export { trackedLink } from "./deals.ts";
+
 /** What the owner is promoting. Kept in this browser, so they type it once. */
 export type Product = { name: string; link: string; offer: string };
 export const noProduct: Product = { name: "", link: "", offer: "" };
@@ -16,22 +18,6 @@ export function saveProduct(p: Product) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));
   } catch {} // Storage can be blocked. The form still works, it just forgets.
-}
-
-/** The owner's link with this creator's name on it, so Play Console or Google Analytics shows who sent each person. Null if it isn't a web link. */
-export function trackedLink(link: string, handle: string, platform = "instagram"): string | null {
-  let url: URL;
-  try {
-    url = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
-  } catch {
-    return null;
-  }
-  if (!url.hostname.includes(".")) return null;
-  const tags = { utm_source: platform, utm_medium: "creator", utm_campaign: "creolytics", utm_content: handle.replace(/^@/, "") };
-  // Google Play reads these from one "referrer" value. Everywhere else they are plain parameters.
-  if (url.hostname === "play.google.com") url.searchParams.set("referrer", new URLSearchParams(tags).toString());
-  else for (const [k, v] of Object.entries(tags)) url.searchParams.set(k, v);
-  return url.toString();
 }
 
 export function outreachMessage({ name, company, product, category, platform, link, manager }: { name: string; company: string; product: Product; category: string; platform?: string; link: string | null; manager?: string | null }) {

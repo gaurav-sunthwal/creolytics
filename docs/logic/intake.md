@@ -29,6 +29,12 @@ Admins get up to 5 random creators per analyst per day to spot-check.
 - Cost = input tokens × input price + output tokens × output price. **The default prices (₹30 and ₹150 a million) are our estimate; check Google's price list.** Alerts at 80% and 100% of the monthly cap; at 100% calls stop.
 - Google may use text sent on Gemini's free tier to improve its products. Use a paid key to avoid that.
 
+## Keeping it fresh
+
+`.github/workflows/refresh.yml` runs `refresh` and then `classify` every 4 hours. Creators read in the last 20 hours are skipped, so each is read about once a day, and a run
+stopped by Meta's hourly limit is carried on by the next one. `classify` reads the page stored by `refresh`, so it makes no platform calls. If a platform refuses our
+app or key, the run stops for that platform, the old numbers stay, and the admin gets an alert.
+
 ## Contacts
 
 Code: `backend/app/public_contacts.py`. Free: no AI, at most two more official API calls per creator. It looks in:
@@ -39,7 +45,7 @@ Code: `backend/app/public_contacts.py`. Free: no AI, at most two more official A
 4. Their manager: "Managed by @name" gives the manager's name, and the email and phone in that account's own bio.
 
 Meta limits us per hour by calls and by time. In testing (15 Dec 2026) it stopped us after roughly 70 profile reads of 50 posts; we now read 25
-posts, and only the bio for managers. At the limit the analyst is told to try again in an hour.
+posts (50 for someone who posts more than 25 times in 90 days), and only the bio for managers. At the limit the analyst is told to try again in an hour.
 
 We don't open websites or link pages such as Linktree (that would be scraping); the form links to them so a person can look.
 Everything found is stored encrypted with the source `bio`. Admins see it masked. Clients can unlock it (owner's decision, 15 Dec 2026), but not when all

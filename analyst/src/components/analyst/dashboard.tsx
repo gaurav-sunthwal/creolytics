@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PencilLine, Plus } from "lucide-react";
-import { LockedNote } from "@/components/analyst/entries-table";
 import { QuotaBoard } from "@/components/analyst/quota-board";
 import { Columns } from "@/components/charts";
 import { Loaded, Meter, PageHeader, Panel, Stat, Stats } from "@/components/page";
@@ -55,7 +54,6 @@ export function AnalystDashboard() {
           </div>
         )}
       </Loaded>
-      <div className="mt-5"><LockedNote /></div>
     </>
   );
 }

@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app import estimate
 from app.platforms import PublicProfile
@@ -32,6 +32,30 @@ def redact(text: str) -> str:
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
+AGES = ("13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+")
+LEANS = ("Mostly women", "Mostly men", "Mixed")
+GOALS = ("Awareness", "Consideration", "Sales")
+
+
+class Insights(BaseModel):
+    """What the posts say about the creator and who probably watches. Opinions in words: the model never gives a percentage."""
+
+    values: list[str] = Field(default=[], max_length=10)
+    personality: str = Field(default="", max_length=300)
+    archetype: str = Field(default="", max_length=60)
+    why: str = Field(default="", max_length=400)  # Why that archetype.
+    themes: list[str] = Field(default=[], max_length=12)
+    tone: str = Field(default="", max_length=200)
+    style: str = Field(default="", max_length=300)
+    goals: list[str] = Field(default=[], max_length=10)
+    integrations: list[str] = Field(default=[], max_length=10)
+    ages: list[str] = Field(default=[], max_length=10)
+    gender: str = Field(default="", max_length=20)
+    places: list[str] = Field(default=[], max_length=12)
+    languages: list[str] = Field(default=[], max_length=12)
+    interests: list[str] = Field(default=[], max_length=12)
+
+
 class Classification(BaseModel):
     category: str = ""
     sub_category: str = Field(default="", max_length=100)
@@ -47,7 +71,17 @@ class Classification(BaseModel):
     is_brand_account: bool = False
     confidence: float = Field(ge=0, le=1)
     summary: str = Field(default="", max_length=1000)
+    insights: Insights = Insights()
     model: str = ""  # Set by us: which model answered.
+
+    @field_validator("insights", mode="wrap")
+    @classmethod
+    def _optional(cls, value, check):
+        """Bad insights must not cost us the category."""
+        try:
+            return check(value)
+        except ValidationError:
+            return Insights()
 
 
 @dataclass
@@ -86,7 +120,13 @@ def build_prompt(p: PublicProfile, categories: list[str]) -> str:
         "cautions: topics a family brand would want to know about that really appear in the profile or captions, such as alcohol, betting, "
         "politics, strong language or adult content. Empty if none.\n"
         "is_brand_account: true for a company, shop, agency, media page or fan page rather than one person or a small group of creators.\n"
-        "confidence: 0 to 1, how sure you are of category. summary: two plain sentences about what they post, without their name or handle (start with \"Posts\").\n\n"
+        "confidence: 0 to 1, how sure you are of category. summary: two plain sentences about what they post, without their name or handle (start with \"Posts\").\n"
+        "insights: judge only from the profile and captions. Never mention religion, caste, politics, health or sexuality, and give no percentages. "
+        "values: 2 to 4 things they care about. personality: one sentence on how they come across. archetype: two or three words (Family storyteller), "
+        "why: one sentence. themes: 3 to 6 subjects they return to. tone: a few words. style: one sentence on how they write and film, as far as captions show. "
+        f"goals: which of {', '.join(GOALS)} their posts suit for a brand, best first. integrations: 3 to 5 ways a product would fit naturally in their posts, under ten words each.\n"
+        f"In insights, also guess the likely audience, most likely first. ages: up to 3 of {', '.join(AGES)}. gender: {', '.join(LEANS)}. places: up to 5 Indian states or cities, "
+        "or countries. languages: up to 3. interests: up to 5. Leave a field empty when there is too little to go on.\n\n"
         f"PROFILE:\n{json.dumps(profile, ensure_ascii=False)}"
     )
 
@@ -97,18 +137,21 @@ def _schema() -> dict:
         "category": text, "sub_category": text, "secondary_category": text, "languages": texts, "city": text, "state": text, "gender": text, "past_brands": texts, "best_for": texts, "audience": text, "cautions": texts,
         "is_brand_account": {"type": "BOOLEAN"}, "confidence": {"type": "NUMBER"}, "summary": text,
     }
+    lists = ("values", "themes", "goals", "integrations", "ages", "places", "languages", "interests")
+    insights = {k: texts if k in lists else text for k in Insights.model_fields}
+    fields["insights"] = {"type": "OBJECT", "properties": insights, "required": list(insights)}
     return {"type": "OBJECT", "properties": fields, "required": list(fields)}
 
 
 def classify(p: PublicProfile, categories: list[str]) -> Answer:
     body = {
         "contents": [{"role": "user", "parts": [{"text": build_prompt(p, categories)}]}],
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 2048, "responseMimeType": "application/json", "responseSchema": _schema()},
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 4096, "responseMimeType": "application/json", "responseSchema": _schema()},
     }
     data, used_model = {}, ""
     for used_model in dict.fromkeys((model(), FALLBACK_MODEL)):  # One model is often "in high demand" while the other answers.
         try:
-            res = httpx.post(URL.format(model=used_model), json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=15)
+            res = httpx.post(URL.format(model=used_model), json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=25)
             if res.is_success:
                 data = res.json()
                 break
@@ -124,5 +167,8 @@ def classify(p: PublicProfile, categories: list[str]) -> Answer:
     result.category = result.category if result.category in categories else ""
     result.secondary_category = result.secondary_category if result.secondary_category in categories and result.secondary_category != result.category else ""
     result.model = used_model
+    i = result.insights
+    i.goals, i.ages = [x for x in i.goals if x in GOALS], [x for x in i.ages if x in AGES]
+    i.gender = i.gender if i.gender in LEANS else ""
     result.gender = result.gender if result.gender in GENDERS else ""
     return Answer(result, *tokens)

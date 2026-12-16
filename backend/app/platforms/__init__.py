@@ -9,7 +9,7 @@ from datetime import datetime
 
 
 class Unavailable(Exception):
-    """kind: not_found (no such account, or one the API won't show) | rate_limited | error. message is shown to people."""
+    """kind: not_found (no such account, or one the API won't show) | rate_limited | blocked (our key or app is refused) | error. message is shown to people."""
 
     def __init__(self, kind: str, message: str):
         super().__init__(message)

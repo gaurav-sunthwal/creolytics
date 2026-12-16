@@ -18,7 +18,7 @@ class Client(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     company: Mapped[str] = mapped_column(String(200))
     type: Mapped[str] = mapped_column(String(10), default="Brand")  # Brand | Agency
-    plan: Mapped[str] = mapped_column(String(20), default="Starter")
+    plan: Mapped[str] = mapped_column(String(20), default="Free")
     credits: Mapped[int] = mapped_column(Integer, default=0)
     seats: Mapped[int] = mapped_column(Integer, default=2)
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | limited | suspended
@@ -34,7 +34,7 @@ class Profile(Base):
     email: Mapped[str | None] = mapped_column(String(320))
     name: Mapped[str | None] = mapped_column(String(200))
     phone: Mapped[str | None] = mapped_column(String(20))
-    role: Mapped[str] = mapped_column(String(10), default="client")  # client | analyst | admin
+    role: Mapped[str] = mapped_column(String(10), default="client")  # client | creator | analyst | admin
     client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
     read_at: Mapped[datetime | None] = mapped_column(Now)  # When notifications were last opened.
@@ -232,6 +232,123 @@ class CreatorSnapshot(Base):
     engagement_rate: Mapped[float | None] = mapped_column(Float)
     media_count: Mapped[int | None] = mapped_column(Integer)
     posts: Mapped[list[Json] | None] = mapped_column(JSONB)  # Recent posts as Business Discovery returned them.
+
+
+class LookupReading(Base):
+    """A follower count read by Look up, one per profile per day. The profile needn't be in our database."""
+
+    __tablename__ = "lookup_readings"
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(100), primary_key=True)  # Lower-case.
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    followers: Mapped[int] = mapped_column(BigInteger)
+
+
+class SavedLookup(Base):
+    """What Look up read last for a profile, so the same search is paid for once a day at most. Rows over 30 days old are deleted."""
+
+    __tablename__ = "saved_lookups"
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(100), primary_key=True)  # As searched, lower-case.
+    result: Mapped[Json] = mapped_column(JSONB)  # The sites' own Lookup type: lib/context-dev.ts.
+    read_at: Mapped[datetime] = mapped_column(Now, index=True)
+
+
+class CreatorRequest(Base):
+    """A client asked us to add this creator. It is answered once the creator is live, or closed with a reason."""
+
+    __tablename__ = "creator_requests"
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(100), primary_key=True)  # Lower-case.
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), primary_key=True, index=True)
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(Now)
+    reason: Mapped[str | None] = mapped_column(String(300))
+
+
+class CreatorAccount(Base):
+    """A creator's own login, and the Instagram account they have proved is theirs. Design: docs/creator-portal.md."""
+
+    __tablename__ = "creator_accounts"
+    uid: Mapped[str] = mapped_column(ForeignKey("profiles.uid"), primary_key=True)
+    creator_id: Mapped[str | None] = mapped_column(ForeignKey("creators.id"), unique=True)  # Null until they pass the checks.
+    handle: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    ig_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # The same id as Creator.external_id.
+    ig_scoped_id: Mapped[str | None] = mapped_column(String(64), index=True)  # The id Meta uses for them in its callbacks to our app.
+    proof: Mapped[str | None] = mapped_column(String(10))  # instagram | bio
+    verified_at: Mapped[datetime | None] = mapped_column(Now)
+    code: Mapped[str | None] = mapped_column(String(20))  # To put in their bio. Cleared once seen.
+    token: Mapped[str | None] = mapped_column(Text)  # Instagram access token, encrypted with app.contacts.
+    token_expires_at: Mapped[datetime | None] = mapped_column(Now)
+    audience_at: Mapped[datetime | None] = mapped_column(Now)
+    problem: Mapped[str | None] = mapped_column(String(300))  # Why they aren't listed, in words for them.
+    tried_at: Mapped[datetime | None] = mapped_column(Now)  # Last time we asked the platform for them.
+    paused_at: Mapped[datetime | None] = mapped_column(Now)  # They hid themselves. Only they can undo it.
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class Campaign(Base):
+    """What a brand wants made. Open ones are shown to creators who fit; private ones only to creators who get an offer."""
+
+    __tablename__ = "campaigns"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    brief: Mapped[str] = mapped_column(Text)
+    product_url: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    deliverables: Mapped[Json] = mapped_column(JSONB)  # {reel|story|post: how many}
+    pay: Mapped[str] = mapped_column(String(10))  # paid | barter | commission
+    commission: Mapped[int | None] = mapped_column(Integer)  # Percent of sales, when pay is commission.
+    budget_min: Mapped[int | None] = mapped_column(Integer)  # Rupees for one creator, for everything in deliverables.
+    budget_max: Mapped[int | None] = mapped_column(Integer)
+    categories: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")  # Empty means any, here and below.
+    cities: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    languages: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    min_followers: Mapped[int | None] = mapped_column(BigInteger)
+    max_followers: Mapped[int | None] = mapped_column(BigInteger)
+    apply_by: Mapped[date] = mapped_column(Date)
+    go_live: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), index=True)  # open | private | closed
+    closed_reason: Mapped[str | None] = mapped_column(String(300))  # Set when an admin closed it.
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class Deal(Base):
+    """One creator in one campaign, from the first offer or application to the last post. Moves are in app.deals."""
+
+    __tablename__ = "deals"
+    __table_args__ = (UniqueConstraint("campaign_id", "creator_id"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"))
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), index=True)
+    started_by: Mapped[str] = mapped_column(String(10))  # brand | creator
+    status: Mapped[str] = mapped_column(String(10), default="offered")  # offered | agreed | posted | done | declined | cancelled
+    turn: Mapped[str] = mapped_column(String(10))  # While offered: who has to answer.
+    price: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # Rupees for everything. 0 for barter, and for commission until the brand reports sales.
+    sales: Mapped[int | None] = mapped_column(Integer)  # Commission only: rupees in total, as the brand reported them.
+    terms: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # The agreement as it was when accepted. The campaign can change later.
+    post_urls: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    report: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))  # {by, text, at}: a problem for our team.
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    agreed_at: Mapped[datetime | None] = mapped_column(Now)
+    done_at: Mapped[datetime | None] = mapped_column(Now)
+    paid_at: Mapped[datetime | None] = mapped_column(Now)  # The creator said the money arrived.
+    brand_seen_at: Mapped[datetime | None] = mapped_column(Now)
+    creator_seen_at: Mapped[datetime | None] = mapped_column(Now)
+
+
+class DealMessage(Base):
+    """Everything said and done in a deal, in order. An event is a move, such as an offer; text is what the person typed."""
+
+    __tablename__ = "deal_messages"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    deal_id: Mapped[str] = mapped_column(ForeignKey("deals.id"), index=True)
+    by: Mapped[str] = mapped_column(String(10))  # brand | creator
+    event: Mapped[str | None] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
 
 class Submission(Base):

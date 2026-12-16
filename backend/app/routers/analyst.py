@@ -13,12 +13,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import contacts as vault, intake
-from app.auth import AnalystMe, Db, load_settings, require
+from app.auth import AnalystMe, Db, load_settings, require, self_managed
 from app.creator_input import EntryIn, apply
 from app.db import elevated
 from app.models import Analyst, AuditEvent, Creator, EntryHistory, Lead, Submission
 from app.platforms import ADAPTERS
 from app.platforms.instagram import parse as parse_handle
+from app.routers import creator_requests
 from app.views import IST, alert, audit, fulls, move, ms, per_day
 
 router = APIRouter(prefix="/analyst", tags=["analyst"])
@@ -70,6 +71,7 @@ def add_link(body: LinkIn, me: AnalystMe, db: Db, request: Request):
         raise HTTPException(429, f"You've reached today's limit of {cap} links. It resets at midnight.")
     out = intake.add(db, me, body.platform, handle)
     db.add(Submission(analyst_id=me.uid, platform=body.platform, handle=out.handle[:100], result=out.result, creator_id=out.creator_id))
+    creator_requests.close(db, body.platform, {handle, out.handle}, out.result, out.message)
     audit(db, me.name or me.uid, "analyst", "Link submitted", f"{adapter.LABEL} @{out.handle}: {out.result}", request=request, actor_id=me.uid)
     db.commit()
     return {"result": out.result, "message": out.message, "today": _added_today(db, me), "creatorId": out.creator_id}
@@ -138,6 +140,8 @@ def edit(creator_id: str, body: EntryIn, me: AnalystMe, db: Db, request: Request
     creator = _own(db, me, creator_id, lock=True)
     if creator.status not in EDITABLE:
         raise HTTPException(409, "This creator was rejected or archived, so it can't be changed.")
+    if self_managed(db, creator_id):
+        raise HTTPException(409, "This creator has their own login and changes these details themselves.")
     apply(db, creator, body, me.uid)
     audit(db, me.name or me.uid, "analyst", "Creator edited", f"@{creator.handle}: {', '.join(sorted(body.model_fields_set))}", request=request, actor_id=me.uid)
     db.commit()

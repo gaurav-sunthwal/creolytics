@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
-  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, Layers, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
+  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, Layers, LayoutDashboard, ListChecks, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
   Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -147,14 +147,26 @@ function useIdleSignOut(active: boolean) {
   }, [active, router]);
 }
 
-/** Sidebar, top bar and role check around every app screen. */
+/** Sidebar and top bar around every app screen. Anyone signed out goes to the login page instead. */
 export function AppShell({ role, children }: { role: Role; children: React.ReactNode }) {
+  const router = useRouter();
   const session = useSession();
-  useIdleSignOut(role !== "client" && session?.role === role);
+  const signedIn = session?.role === role;
+  useIdleSignOut(role !== "client" && signedIn);
+  // A sign-in kept from an earlier visit (or another tab) opens the page without logging in again.
+  const restore = useQuery({ queryKey: ["restore-sign-in"], queryFn: firebaseAuthService.restore, enabled: firebaseEnabled && !!session && !signedIn });
+  const signedOut = !!session && !signedIn && !(firebaseEnabled && restore.isPending);
+  const problem = restore.error?.message;
+  useEffect(() => {
+    if (!signedOut) return;
+    if (problem) toast.error(problem, { id: "restore-sign-in" });
+    router.replace("/login");
+  }, [signedOut, problem, router]);
   const [menu, setMenu] = useState(false);
   const me = useQuery({ queryKey: ["me"], queryFn: getMe, enabled: apiEnabled && role === "client" && session?.role === role });
   const client = apiEnabled ? me.data?.client : session?.data.clients.find((c) => c.id === DEMO_CLIENT_ID);
 
+  if (!signedIn) return <main className="mx-auto w-full max-w-md px-5 py-24"><PageSkeleton /></main>;
   return (
     <div className="flex min-h-dvh bg-background">
       <a href="#content" className="sr-only z-50 rounded-lg bg-dark px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
@@ -171,7 +183,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
               </Link>
             )}
             {session?.role === role && <Notifications role={role} />}
-            {session && session.role !== role ? <Button asChild size="sm" variant="outline"><Link href="/login">Log in</Link></Button> : <UserMenu role={role} />}
+            <UserMenu role={role} />
           </div>
         </header>
         {role === "client" && client && client.status !== "active" && (
@@ -180,7 +192,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
             {client.status === "suspended" ? "Your account is suspended." : "Unlocks are paused while our team reviews recent activity."} Write to {site.supportEmail} for help.
           </p>
         )}
-        <main id="content" className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10 *:animate-page-in"><Gate role={role}>{children}</Gate></main>
+        <main id="content" className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10 *:animate-page-in">{children}</main>
       </div>
       <Sheet open={menu} onOpenChange={setMenu}>
         <SheetContent side="left" className="w-72 gap-0 bg-subtle">
@@ -189,36 +201,6 @@ export function AppShell({ role, children }: { role: Role; children: React.React
           <SideNav role={role} id="drawer" onNavigate={() => setMenu(false)} />
         </SheetContent>
       </Sheet>
-    </div>
-  );
-}
-
-function Gate({ role, children }: { role: Role; children: React.ReactNode }) {
-  const session = useSession();
-  const user = demoUsers[role];
-  // A sign-in kept from an earlier visit (or another tab) opens the page without logging in again.
-  const restore = useQuery({ queryKey: ["restore-sign-in"], queryFn: firebaseAuthService.restore, enabled: firebaseEnabled && !!session && session.role !== role });
-  if (!session) return <PageSkeleton />;
-  if (session.role === role) return children;
-  if (firebaseEnabled) {
-    if (restore.isPending) return <PageSkeleton />;
-    return (
-      <div className="mx-auto mt-12 max-w-md rounded-2xl border bg-card p-7">
-        <Lock className="mb-4 size-[22px] text-primary" strokeWidth={1.75} />
-        <h1 className="text-xl">Log in to continue</h1>
-        <p className="mt-2 mb-6 text-body">{restore.error?.message ?? "You're signed out."}</p>
-        <Button asChild><Link href="/login">Log in</Link></Button>
-      </div>
-    );
-  }
-  return (
-    <div className="mx-auto mt-12 max-w-md rounded-2xl border bg-card p-7">
-      <Lock className="mb-4 size-[22px] text-primary" strokeWidth={1.75} />
-      <h1 className="text-xl">This page is for the {user.title.toLowerCase()} role</h1>
-      <p className="mt-2 mb-6 text-body">
-        {session.role ? `You're signed in as ${demoUsers[session.role].name}, whose role can't open it.` : "Sign in to open it."}
-      </p>
-      <Button onClick={() => { setRole(role); toast.success(`Signed in as ${user.name}`); }}>Continue as {user.name}</Button>
     </div>
   );
 }

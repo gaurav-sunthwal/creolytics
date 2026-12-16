@@ -1,7 +1,7 @@
 import type { SharedAudience } from "../lib/share.ts";
 
 export type Role = "client" | "analyst" | "admin";
-export type PlanName = "Starter" | "Growth" | "Agency";
+export type PlanName = "Free" | "Plus" | "Max";
 export type Tier = "Metro" | "Tier 2";
 export type Gender = "Female" | "Male" | "Non-binary";
 export type CreatorStatus = "pending" | "changes" | "live" | "rejected" | "inactive";
@@ -87,7 +87,7 @@ export type ListRequest = {
 export type AuditEvent = { id: string; at: number; actor: string; role: Role; action: string; detail: string; ip: string };
 export type SavedSearch = { id: string; clientId: string; name: string; filters: Filters };
 export type Invoice = { id: string; clientId: string; at: number; item: string; amount: number | null };
-export type Plan = { name: PlanName; price: number | null; credits: number; seats: number; blurb: string; features: string[] };
+export type Plan = { name: PlanName; price: number | null; credits: number; seats: number; blurb: string };
 
 export type Settings = {
   plans: { name: PlanName; price: number | null; credits: number }[];
@@ -134,6 +134,8 @@ export type Filters = {
   recent: boolean;
   /** No warning signs in the audience check. */
   clear: boolean;
+  /** Runs their own profile here, so they can get an offer. */
+  joined: boolean;
 };
 
 export type Sort = "relevance" | "followers" | "engagement" | "quality" | "price" | "newest";
@@ -170,7 +172,9 @@ export type ClientCreator = Omit<Creator, "email" | "phone" | "notes" | "dmProof
   priceConfirmed?: boolean;
   audienceShared?: boolean;
   /** Their audience in their own words. Only after an unlock. */
-  shared?: { at: string; audience: SharedAudience } | null;
+  shared?: { at: string; audience: SharedAudience; source?: string | null } | null;
+  /** Runs their own profile here, so they can get an offer. */
+  joined?: boolean;
   /** The full report. Only after an unlock. */
   analysis?: Analysis | null;
 };
@@ -189,7 +193,13 @@ export type Analysis = {
   postsPerWeek: number | null;
   watchers: string;
   cautions: string[];
+  /** The AI's reading of their posts. Missing until the AI has been asked. */
+  insights?: Insights | null;
 
+  /** Averages per format, for every post and for paid ones alone. */
+  breakdown?: { kind: string; ads: boolean; posts: number; views: number | null; likes: number | null; comments: number | null; rate: number | null }[];
+  commentsPer100Likes?: number | null;
+  gained30d?: number | null;
   checks?: { label: string; ok: boolean | null; text: string }[];
   expected?: { low: number; high: number } | null;
   reactions?: number | null;
@@ -202,8 +212,14 @@ export type Analysis = {
   times?: { part: string; posts: number; reactions: number }[];
 };
 
+/** Opinions, never measurements: no platform tells us who follows someone else. */
+export type Insights = {
+  values: string[]; personality: string; archetype: string; why: string; themes: string[]; tone: string; style: string; goals: string[]; integrations: string[];
+  ages: string[]; gender: string; places: string[]; languages: string[]; interests: string[];
+};
+
 /** Their public page, read from the platform's own API. Only after an unlock. */
-export type CreatorPublicPage = { bio: string; posts: { at: string; kind: string; url: string; text: string; thumb: string | null; views: number | null; likes: number | null; comments: number | null }[] };
+export type CreatorPublicPage = { bio: string; posts: { at: string; kind: string; url: string; text: string; thumb: string | null; views: number | null; likes: number | null; comments: number | null; /** Marked or worded as paid. */ ad?: boolean }[] };
 
 export type Benchmark = { label: string; average: number; diffPct: number; sample: number };
 export type Notification = { id: string; at: number; title: string; text: string; href: string };

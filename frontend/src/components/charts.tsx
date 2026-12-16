@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const ACCENT = "var(--primary)";
 const tick = { fontSize: 12, fill: "var(--muted-foreground)" };
@@ -45,8 +45,9 @@ export function Trend(props: Props) {
   );
 }
 
-export function Columns(props: Props) {
-  const { rows, name, format = String, height = 200 } = props;
+/** `line` draws one number across the chart to compare the columns with. */
+export function Columns(props: Props & { line?: number }) {
+  const { rows, name, format = String, height = 200, line } = props;
   return (
     <Chart {...props}>
       <ResponsiveContainer width="100%" height={height}>
@@ -55,6 +56,7 @@ export function Columns(props: Props) {
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={tick} interval="equidistantPreserveStart" minTickGap={16} />
           <YAxis axisLine={false} tickLine={false} tick={tick} width={48} tickCount={4} allowDecimals={false} tickFormatter={format} />
           <Tooltip {...tooltip} cursor={{ fill: "var(--subtle)" }} formatter={(v) => [format(Number(v)), name]} />
+          {line !== undefined && <ReferenceLine y={line} stroke="var(--foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" />}
           <Bar dataKey="value" fill={ACCENT} maxBarSize={22} radius={[6, 6, 0, 0]} activeBar={{ fill: "var(--moss)" }} animationDuration={600} />
         </BarChart>
       </ResponsiveContainer>

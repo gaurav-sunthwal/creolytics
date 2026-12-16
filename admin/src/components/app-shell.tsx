@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
-  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, Layers, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
+  AtSign, BookOpen, Building2, ClipboardCheck, Coins, Handshake, History, Layers, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
   Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -59,6 +59,7 @@ const nav: Record<Role, NavItem[]> = {
     { href: "/admin/creators", label: "Creators", icon: UserRoundCheck },
     { href: "/admin/lookup", label: "Look up", icon: AtSign },
     { href: "/admin/clients", label: "Clients", icon: Building2 },
+    ...(apiEnabled ? [{ href: "/admin/collaborations", label: "Collaborations", icon: Handshake }] : []),
     { href: "/admin/analysts", label: "Analysts", icon: UsersRound },
     { href: "/admin/audit", label: "Audit log", icon: History },
     { href: "/admin/settings", label: "Settings", icon: Settings },

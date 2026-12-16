@@ -17,7 +17,7 @@ export default async function Image() {
             <img src={mark} height={64} width={45} alt="" />
             {site.name}
           </div>
-          <div style={{ display: "flex", fontSize: 76, fontWeight: 600, lineHeight: 1.04, letterSpacing: -3, maxWidth: 820 }}>{site.tagline}</div>
+          <div style={{ display: "flex", fontSize: 64, fontWeight: 600, lineHeight: 1.04, letterSpacing: -2.5, maxWidth: 820 }}>{site.tagline}</div>
           <div style={{ display: "flex", fontSize: 28, color: "#2f594b" }}>{site.promise}</div>
         </div>
         <img src={mark} height={420} width={293} alt="" style={{ alignSelf: "center" }} />

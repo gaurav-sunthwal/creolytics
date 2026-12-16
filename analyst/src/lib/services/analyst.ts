@@ -1,5 +1,5 @@
 import { api, apiEnabled } from "@/lib/api";
-import type { Board, Dashboard, Entry, EntryDetail, EntryInput, Guide, Lead, LeadStage, Submitted } from "@/types/portal";
+import type { Board, Dashboard, Entry, EntryDetail, EntryInput, Guide, Lead, LeadStage, RequestedCreator, Submitted } from "@/types/portal";
 
 const id = encodeURIComponent;
 
@@ -20,6 +20,7 @@ export const analystService = {
   resubmit: (entryId: string) => needsApi(() => api<void>(`/analyst/entries/${id(entryId)}/submit`, { method: "POST" })),
   link: (entryId: string) => needsApi(() => api<{ url: string; expiresAt: number }>(`/analyst/entries/${id(entryId)}/link`, { method: "POST" })),
   leads: () => needsApi(() => api<Lead[]>("/analyst/leads")),
+  requested: () => needsApi(() => api<RequestedCreator[]>("/analyst/requested")),
   claim: (handle: string, note = "") => needsApi(() => api<Lead>("/analyst/leads", { method: "POST", json: { handle, note } })),
   updateLead: (leadId: string, patch: { stage?: LeadStage; note?: string }) => needsApi(() => api<Lead>(`/analyst/leads/${id(leadId)}`, { method: "PATCH", json: patch })),
   guide: () => needsApi(() => api<Guide>("/analyst/guide")),

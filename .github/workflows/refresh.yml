@@ -1,0 +1,27 @@
+# Keeps every creator's numbers fresh. Explained in docs/logic/intake.md.
+name: Refresh creators
+on:
+  schedule:
+    - cron: "17 */4 * * *" # Meta limits us per hour, so each run carries on where the last one stopped.
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: refresh-creators # Two runs would read the same creators twice.
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install uv && uv sync --frozen --no-dev
+      - run: uv run --no-dev python -m app.jobs refresh
+      - run: uv run --no-dev python -m app.jobs classify

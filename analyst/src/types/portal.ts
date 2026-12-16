@@ -93,3 +93,6 @@ export const STAGES: [LeadStage, string][] = [["to_contact", "To contact"], ["co
 export type Lead = { id: string; handle: string; stage: LeadStage; note: string; claimedUntil: number };
 
 export type Guide = { categories: string[]; templates: { channel: "dm" | "email" | "whatsapp"; title: string; body: string }[]; guidelines: string };
+
+/** Someone clients asked us to add. `gained` is the follower change since our first reading, null with only one. */
+export type RequestedCreator = { platform: "instagram" | "youtube"; handle: string; clients: number; at: number; followers: number | null; gained: number | null };

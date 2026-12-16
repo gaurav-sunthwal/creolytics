@@ -27,7 +27,7 @@ export function ProfilePicture({ src, name }: { src: string | null; name: string
 export const SavePdf = () => <Button variant="outline" onClick={() => print()}><FileDown /> Save as PDF</Button>;
 
 /** Links to each section, marking the one on screen. */
-export function SectionNav({ items }: { items: { id: string; label: string; example?: boolean }[] }) {
+export function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = useState(items[0].id);
   useEffect(() => {
     const first = document.getElementById(items[0].id);
@@ -45,7 +45,7 @@ export function SectionNav({ items }: { items: { id: string; label: string; exam
         {items.map((i) => (
           <li key={i.id}>
             <a href={`#${i.id}`} aria-current={active === i.id ? "true" : undefined} className={cn("focus-ring touch-target flex h-10 items-center justify-between gap-3 rounded-lg px-3 whitespace-nowrap text-body transition-colors hover:text-foreground", active === i.id && "bg-muted font-medium text-foreground")}>
-              {i.label}{i.example && <span className="text-xs font-normal text-muted-foreground">Example</span>}
+              {i.label}
             </a>
           </li>
         ))}
@@ -54,7 +54,10 @@ export function SectionNav({ items }: { items: { id: string; label: string; exam
   );
 }
 
-export const GrowthChart = ({ rows }: { rows: { label: string; value: number }[] }) => <Trend name="Followers" format={num} height={240} rows={rows} />;
+export const GrowthChart = ({ rows }: { rows: { label: string; value: number }[] }) => <Trend name="Followers" format={fine} height={240} rows={rows} />;
+
+/** Enough digits that small changes in a big account don't all read the same: 2.641Cr. */
+const fine = (n: number) => new Intl.NumberFormat("en-IN", { notation: "compact", maximumSignificantDigits: 4 }).format(n);
 
 const METRICS = [["views", "Views", Eye], ["likes", "Likes", Heart], ["comments", "Comments", MessageCircle], ["shares", "Reposts", Repeat2]] as const;
 type Metric = (typeof METRICS)[number][0];

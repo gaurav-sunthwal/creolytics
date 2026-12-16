@@ -1,25 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Loader2 } from "lucide-react";
 import { CreatorForm, FetchedNumbers } from "@/components/analyst/creator-form";
-import { QuotaBoard } from "@/components/analyst/quota-board";
-import { Loaded, PageHeader, Panel } from "@/components/page";
+import { Loaded, PageHeader } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
-import { ago } from "@/lib/format";
 import { analystService } from "@/lib/services/analyst";
 import { cn } from "@/lib/utils";
-import type { Board, LinkResult, Submitted } from "@/types/portal";
+import type { Board, Submitted } from "@/types/portal";
 
-const STATUS: Record<LinkResult, string> = {
-  saved: "Saved", review: "Saved, admin will check", duplicate: "Already added", claimed: "Someone else's lead", quota_full: "Category full", below_minimum: "Too few followers",
-  idle: "Not active", not_found: "Can't be read", invalid: "Wrong link", error: "Try again",
-};
 const EXAMPLE: Record<string, string> = { instagram: "https://www.instagram.com/name", youtube: "https://www.youtube.com/@name" };
 
 /** Paste a link, and the creator is saved with everything we could fetch. The form below is for checking and adding the rest. */
@@ -27,18 +20,15 @@ export function AddCreator() {
   const [platform, setPlatform] = useState("instagram");
   const [last, setLast] = useState<Submitted | null>(null);
   const [dirty, setDirty] = useState(false);
-  // Other analysts fill the same quotas, so the board refreshes by itself.
-  const query = useQuery({ queryKey: ["analyst-board", platform], queryFn: () => analystService.board(platform), placeholderData: keepPreviousData, refetchInterval: 60_000 });
+  const query = useQuery({ queryKey: ["analyst-board", platform], queryFn: () => analystService.board(platform), placeholderData: keepPreviousData });
   return (
     <>
       <PageHeader title="Add creator">Paste a profile link and press Enter. The details fill themselves in and are saved.</PageHeader>
       <Loaded query={query}>
         {(board) => (
           <div className="space-y-5">
-            <PasteBox board={board} platform={platform} setPlatform={setPlatform} last={last} setLast={setLast} dirty={dirty} />
-            {last?.creatorId ? <Added key={last.creatorId} id={last.creatorId} onDirty={setDirty} /> : (
-              <div className="grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]"><QuotaBoard board={board} platform={platform} /><Recent board={board} /></div>
-            )}
+            <div className={cn("mx-auto w-full max-w-3xl", !last?.creatorId && "pt-[12vh]")}><PasteBox board={board} platform={platform} setPlatform={setPlatform} last={last} setLast={setLast} dirty={dirty} /></div>
+            {last?.creatorId && <Added key={last.creatorId} id={last.creatorId} onDirty={setDirty} />}
           </div>
         )}
       </Loaded>
@@ -106,25 +96,5 @@ function Added({ id, onDirty }: { id: string; onDirty: (dirty: boolean) => void 
         </div>
       )}
     </Loaded>
-  );
-}
-
-function Recent({ board }: { board: Board }) {
-  return (
-    <Panel title="Your last 10 links">
-      {board.recent.length ? (
-        <ul className="divide-y border-t">
-          {board.recent.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.creatorId ? <Link href={`/analyst/entries/${r.creatorId}`} className="focus-ring rounded text-primary underline-offset-4 hover:underline">@{r.handle}</Link> : `@${r.handle}`}</p>
-                <p className="text-small text-muted-foreground">{board.platforms.find((p) => p.id === r.platform)?.label}, {ago(r.at)}</p>
-              </div>
-              <span className={cn("shrink-0 text-small", r.creatorId ? "font-medium text-success" : "text-muted-foreground")}>{STATUS[r.result]}</span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="border-t px-5 py-8 text-center text-body">Links you add show up here.</p>}
-    </Panel>
   );
 }

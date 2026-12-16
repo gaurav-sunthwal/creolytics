@@ -11,9 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from firebase_admin import auth as fb_auth
 
 from app import contacts as vault, intake
-from app.auth import AdminMe, Db, load_settings, require
+from app.auth import AdminMe, Db, load_settings, require, self_managed
 from app.creator_input import CreatorPatch, apply, handle_taken, set_category
-from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock
+from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, CreatorAccount, Deal, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock
 from app.platforms import ADAPTERS
 from app.routers.account import flagged_clients
 from app.rules import peak_per_hour
@@ -242,6 +242,8 @@ def set_creator_active(creator_id: str, body: ActiveIn, me: AdminMe, db: Db, req
     creator = _creator(db, creator_id)
     if creator.status != ("inactive" if body.active else "live"):
         raise HTTPException(409, "This creator is already in that state.")
+    if body.active and db.scalar(select(CreatorAccount.uid).where(CreatorAccount.creator_id == creator_id, CreatorAccount.paused_at.is_not(None))):
+        raise HTTPException(409, "The creator hid their own profile. Only they can show it again.")
     if body.active and creator.external_id:
         if not creator.stats_at:
             raise HTTPException(409, "This creator's numbers were deleted under YouTube's 30-day rule, so it can't go live again.")
@@ -263,6 +265,8 @@ def merge(body: MergeIn, me: AdminMe, db: Db, request: Request):
     keep, drop = _creator(db, body.keep_id), _creator(db, body.drop_id)
     if keep.id == drop.id:
         raise HTTPException(409, "Pick two different records.")
+    if self_managed(db, drop.id) or db.scalar(select(Deal.id).where(Deal.creator_id == drop.id).limit(1)):
+        raise HTTPException(409, f"@{drop.handle} signed up themselves or has deals with brands. Keep that record instead.")
     # A client that paid for either record keeps access to the one that stays.
     for u in list(db.scalars(select(Unlock).where(Unlock.creator_id == drop.id))):
         db.execute(insert(Unlock).values(client_id=u.client_id, creator_id=keep.id, at=u.at, via=u.via).on_conflict_do_nothing())
@@ -482,8 +486,8 @@ Role = Literal["client", "analyst", "admin"]
 
 
 class PlanIn(BaseModel):
-    name: Literal["Starter", "Growth", "Agency"]
-    price: float | None = Field(default=None, gt=0)
+    name: Literal["Free", "Plus", "Max"]
+    price: float | None = Field(default=None, ge=0)
     credits: int = Field(ge=1, le=1_000_000)
 
 

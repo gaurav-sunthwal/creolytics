@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "About", description: `Why ${site.nam
 
 const beliefs = [
   ["People check better than bots", "A scraper can count followers. It can't ask a creator in Surat what a reel costs this month. Our analysts can, and do."],
-  ["Small brands deserve good data", "Most tools are priced in dollars for large teams. We price in rupees, and every plan gets every filter."],
+  ["Small brands deserve good data", "Most tools are priced in dollars for large teams. We price in rupees, and you can start free."],
   ["India is more than three cities", "Good creators work in Indore, Kochi and Lucknow, in Marathi, Tamil and Punjabi. Search should find them."],
   ["Creators' details deserve care", "People give us their phone numbers. We hide them, log who opens them, and never offer a download."],
 ];

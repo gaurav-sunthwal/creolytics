@@ -13,7 +13,7 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import update
 
 from app import contacts as vault, estimate
-from app.auth import AdminMe, AnalystMe, Db, require
+from app.auth import AdminMe, AnalystMe, Db, require, self_managed
 from app.config import SITE_URL
 from app.creator_input import In
 from app.models import Creator, CreatorLink, Profile
@@ -35,6 +35,8 @@ def _hash(token: str) -> str:
 def _make(db: Db, creator: Creator, me: Profile, request: Request) -> dict:
     if creator.status in ("rejected", "inactive"):
         raise HTTPException(409, "This creator was rejected or archived, so there's nothing to share.")
+    if self_managed(db, creator.id):
+        raise HTTPException(409, "This creator has their own login and changes these details themselves.")
     now = datetime.now(timezone.utc)
     # Only the newest link works.
     db.execute(update(CreatorLink).where(CreatorLink.creator_id == creator.id, CreatorLink.used_at.is_(None), CreatorLink.expires_at > now).values(expires_at=now))
@@ -117,6 +119,22 @@ def open_link(body: TokenIn, db: Db):
     return {"name": c.name, "handle": c.handle, "platform": c.platform, "expiresAt": ms(link.expires_at)}
 
 
+def save_shared(db: Db, c: Creator, *, rates: dict[str, int], audience: dict, contacts: dict[str, str], method: str, actor: str, source: str | None = None) -> None:
+    """What a creator tells us about themselves, on their link or in their portal. Empty parts leave what we had."""
+    for kind, value in contacts.items():
+        if why := vault.valid(kind, value):
+            raise HTTPException(422, why)
+    now = datetime.now(timezone.utc)
+    before = c.shared or {}
+    c.shared = {**before, "at": now.isoformat(), "rates": {**before.get("rates", {}), **rates}, **({"audience": audience, "source": source} if audience else {"audience": before.get("audience", {})})}
+    c.rate_card = {**(c.rate_card or {}), **{k: {"min": v, "max": v} for k, v in rates.items()}}
+    c.estimated = [k for k in c.estimated or [] if k.removeprefix("rate.") not in rates]
+    estimate.sync_rates(c)
+    c.consent = {"given": True, "date": now.astimezone(IST).date().isoformat(), "method": method}
+    for kind, value in contacts.items():
+        vault.put(db, c.id, kind, value, "creator", actor)
+
+
 @router.post("/creator-link/share", status_code=204)
 def share(body: ShareIn, db: Db, request: Request):
     link, c = _open(db, body.token, lock=True)
@@ -126,19 +144,8 @@ def share(body: ShareIn, db: Db, request: Request):
     contacts = {k: v.strip() for k, v in (("email", body.email), ("phone", body.phone)) if v.strip()}
     if not rates and not audience:
         raise HTTPException(422, "Add your price or your audience numbers first.")
-    for kind, value in contacts.items():
-        if why := vault.valid(kind, value):
-            raise HTTPException(422, why)
-    now = datetime.now(timezone.utc)
-    before = c.shared or {}
-    c.shared = {"at": now.isoformat(), "rates": {**before.get("rates", {}), **rates}, "audience": audience or before.get("audience", {})}
-    c.rate_card = {**(c.rate_card or {}), **{k: {"min": v, "max": v} for k, v in rates.items()}}
-    c.estimated = [k for k in c.estimated or [] if k.removeprefix("rate.") not in rates]
-    estimate.sync_rates(c)
-    c.consent = {"given": True, "date": now.astimezone(IST).date().isoformat(), "method": "The creator agreed on their own link"}
-    for kind, value in contacts.items():
-        vault.put(db, c.id, kind, value, "creator", "creator-link")
-    link.used_at = now
+    save_shared(db, c, rates=rates, audience=audience, contacts=contacts, method="The creator agreed on their own link", actor="creator-link")
+    link.used_at = datetime.now(timezone.utc)
     shared = [*(f"{k} price" for k in rates), *(["audience"] if audience else []), *contacts]
     audit(db, f"@{c.handle}", "system", "Creator shared details", f"@{c.handle}: {', '.join(shared)}", request=request, actor_id="creator-link")
     db.commit()
