@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { motion } from "motion/react";
 import {
-  AtSign, Building2, ClipboardCheck, Coins, History, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, RefreshCw, ScrollText, Search, Send,
+  AtSign, BookOpen, Building2, ClipboardCheck, Coins, History, Layers, LayoutDashboard, ListChecks, Lock, LockOpen, Menu, PencilLine, ScrollText, Search, Send,
   Settings, TriangleAlert, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import { UserMenu } from "@/components/user-menu";
 import { demoUsers, site } from "@/config/site";
 import { setRole } from "@/lib/db";
 import { firebaseEnabled } from "@/lib/firebase";
+import { adminService } from "@/lib/services/admin";
 import { firebaseAuthService } from "@/lib/services/public";
 import { DEMO_CLIENT_ID } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -43,15 +44,18 @@ const nav: Record<Role, NavItem[]> = {
     { href: "/app/settings", label: "Settings", icon: Settings },
   ],
   analyst: [
-    { href: "/analyst", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/analyst", label: "Home", icon: LayoutDashboard },
     { href: "/analyst/add", label: "Add creator", icon: UserPlus },
-    { href: "/analyst/lookup", label: "Look up", icon: AtSign },
-    { href: "/analyst/entries", label: "My entries", icon: ScrollText },
-    { href: "/analyst/reverify", label: "Re-verify queue", icon: RefreshCw },
+    { href: "/analyst/entries", label: "My creators", icon: ScrollText },
+    { href: "/analyst/changes", label: "Needs changes", icon: PencilLine },
+    { href: "/analyst/leads", label: "Leads", icon: ListChecks },
+    { href: "/analyst/templates", label: "Outreach templates", icon: Send },
+    { href: "/analyst/guidelines", label: "Guidelines", icon: BookOpen },
   ],
   admin: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
     { href: "/admin/approvals", label: "Approvals", icon: ClipboardCheck, count: (s) => [...s.requests, ...s.creators].filter((x) => x.status === "pending").length },
+    { href: "/admin/collection", label: "Collection", icon: Layers },
     { href: "/admin/creators", label: "Creators", icon: UserRoundCheck },
     { href: "/admin/lookup", label: "Look up", icon: AtSign },
     { href: "/admin/clients", label: "Clients", icon: Building2 },
@@ -64,15 +68,20 @@ const nav: Record<Role, NavItem[]> = {
 function SideNav({ role, id, onNavigate }: { role: Role; id: string; onNavigate?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
+  // With the API, the number waiting comes from the same queues Approvals shows, not from the demo data.
+  const waiting = { enabled: apiEnabled && role === "admin" && session?.role === role };
+  const entries = useQuery({ queryKey: ["entry-queue"], queryFn: adminService.entryQueue, ...waiting });
+  const requests = useQuery({ queryKey: ["request-queue"], queryFn: adminService.requestQueue, ...waiting });
+  const real = (entries.data?.length ?? 0) + (requests.data?.pending.length ?? 0);
   return (
     <div className="flex h-full flex-col p-3">
       <Link href="/" aria-label={`${site.name} home`} className="focus-ring flex h-11 items-center rounded-lg px-2.5"><Logo /></Link>
       <p className="text-eyebrow mt-4 mb-2 px-2.5 text-muted-foreground">{demoUsers[role].title} workspace</p>
       <nav aria-label={`${demoUsers[role].title} pages`} className="space-y-0.5">
         {nav[role].map(({ href, label, icon: Icon, count }) => {
-          // Only look-ups have pages below them.
-          const active = pathname === href || (href.endsWith("/lookup") && pathname.startsWith(`${href}/`));
-          const n = session?.role === role && count?.(session.data);
+          // Look-ups and an analyst's creators have pages below them.
+          const active = pathname === href || ((href.endsWith("/lookup") || href.endsWith("/entries")) && pathname.startsWith(`${href}/`));
+          const n = session?.role === role && count && (apiEnabled ? real : count(session.data));
           return (
             <Link
               key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
@@ -85,10 +94,12 @@ function SideNav({ role, id, onNavigate }: { role: Role; id: string; onNavigate?
           );
         })}
       </nav>
-      <div className="frame-brand mt-auto flex items-end gap-3 overflow-hidden rounded-2xl p-3.5 pb-0">
-        <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
-        <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
-      </div>
+      {!apiEnabled && (
+        <div className="frame-brand mt-auto flex items-end gap-3 overflow-hidden rounded-2xl p-3.5 pb-0">
+          <p className="pb-3.5 text-xs leading-relaxed text-body">Sample data, kept in this browser. Only look-ups are live.</p>
+          <Image src={mark} alt="" className="h-14 w-auto shrink-0 origin-bottom hover:animate-nod" />
+        </div>
+      )}
     </div>
   );
 }
@@ -113,9 +124,33 @@ function TopSearch() {
   );
 }
 
+const IDLE_MS = 30 * 60_000;
+
+/** Staff are signed out after 30 minutes without input. The API enforces the same limit, so this only makes it visible. */
+function useIdleSignOut(active: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        await (firebaseEnabled ? firebaseAuthService.signOut() : setRole(null));
+        toast.info("Signed out after 30 minutes without activity.");
+        router.push("/login");
+      }, IDLE_MS);
+    };
+    const events = ["pointerdown", "keydown", "scroll", "pointermove"] as const;
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    reset();
+    return () => { clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, reset)); };
+  }, [active, router]);
+}
+
 /** Sidebar, top bar and role check around every app screen. */
 export function AppShell({ role, children }: { role: Role; children: React.ReactNode }) {
   const session = useSession();
+  useIdleSignOut(role !== "client" && session?.role === role);
   const [menu, setMenu] = useState(false);
   const me = useQuery({ queryKey: ["me"], queryFn: getMe, enabled: apiEnabled && role === "client" && session?.role === role });
   const client = apiEnabled ? me.data?.client : session?.data.clients.find((c) => c.id === DEMO_CLIENT_ID);

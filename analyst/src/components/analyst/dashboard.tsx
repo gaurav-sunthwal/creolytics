@@ -1,51 +1,59 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Inbox, Plus, RefreshCw } from "lucide-react";
-import { EntriesTable, LockedNote } from "@/components/analyst/entries-table";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { PencilLine, Plus } from "lucide-react";
+import { LockedNote } from "@/components/analyst/entries-table";
+import { QuotaBoard } from "@/components/analyst/quota-board";
 import { Columns } from "@/components/charts";
-import { ProfileSearch } from "@/components/marketing/profile-search";
-import { Empty, Loaded, Meter, PageHeader, Panel, Stat, Stats } from "@/components/page";
+import { Loaded, Meter, PageHeader, Panel, Stat, Stats } from "@/components/page";
+import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { demoUsers } from "@/config/site";
 import { count } from "@/lib/format";
 import { analystService } from "@/lib/services/analyst";
 
 export function AnalystDashboard() {
   const query = useQuery({ queryKey: ["analyst-dashboard"], queryFn: analystService.dashboard });
+  const [platform, setPlatform] = useState("instagram");
+  const board = useQuery({ queryKey: ["analyst-board", platform], queryFn: () => analystService.board(platform), placeholderData: keepPreviousData });
   return (
     <>
-      <PageHeader title={`Hello, ${demoUsers.analyst.name.split(" ")[0]}`} actions={<Button asChild><Link href="/analyst/add"><Plus /> Add creator</Link></Button>}>
-        Follow each creator you add until an admin has checked it.
-      </PageHeader>
+      <PageHeader title="Home" actions={<Button asChild><Link href="/analyst/add"><Plus /> Add creator</Link></Button>}>Your own creators only.</PageHeader>
       <Loaded query={query}>
-        {(d) => {
-          const left = d.target - d.week;
-          return (
-            <div className="space-y-5">
-              <Stats>
-                <Stat label="Added today" value={d.today} note={`${d.week} in the last 7 days`} />
-                <Stat label="Approved" value={d.approved} note={`${d.rejected} rejected`} />
-                <Stat label="My quality score" value={d.score ?? "No data"} suffix="%" note="Checked entries an admin accepted" />
-                <Stat label="Weekly target" value={`${d.week} of ${d.target}`} note={left > 0 ? `${left} to go` : "Target reached"}><Meter label="Weekly target" value={d.week} max={d.target} /></Stat>
-              </Stats>
-              <Panel title="Look up any profile" note="Check the public numbers before you message a creator."><ProfileSearch base="/analyst/lookup" className="p-5 pt-1" /></Panel>
-              {d.due > 0 && (
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-5 py-4">
-                  <RefreshCw className="size-5 text-primary" strokeWidth={1.75} /><p className="flex-1 basis-60"><span className="font-medium">{count(d.due, "creator")} to re-verify.</span> <span className="text-body">Rates and contacts go out of date, so check them with the creator again.</span></p>
-                  <Button asChild size="sm" variant="outline"><Link href="/analyst/reverify">Open queue</Link></Button>
-                </div>
-              )}
-              <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
-                <Panel title="Waiting" note="Clients can't see these until an admin approves them.">
-                  {d.waiting.length ? <div className="border-t"><EntriesTable rows={d.waiting} /></div> : <Empty icon={Inbox} title="Nothing is waiting">Creators you add show up here until they are checked.</Empty>}
-                </Panel>
-                <Panel title="Entries per day" note="Last 14 days"><Columns name="Entries" rows={d.perDay.map((x) => ({ label: x.day, value: x.count }))} /></Panel>
+        {(d) => (
+          <div className="space-y-5">
+            {d.needsChanges > 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-5 py-4">
+                <PencilLine className="size-5 text-primary" strokeWidth={1.75} />
+                <p className="flex-1 basis-60"><span className="font-medium">{count(d.needsChanges, "creator")} sent back to you.</span> <span className="text-body">Fix what the admin marked and send it again.</span></p>
+                <Button asChild size="sm" variant="outline"><Link href="/analyst/changes">Open</Link></Button>
               </div>
+            )}
+            <Stats>
+              <Stat label="Added today" value={d.today.added} note={`Target ${d.target.daily}`}><Meter label="Daily target" value={d.today.added} max={Math.max(d.target.daily, 1)} /></Stat>
+              <Stat label="Added this month" value={d.month.added} note={`Target ${d.target.monthly}`}><Meter label="Monthly target" value={d.month.added} max={Math.max(d.target.monthly, 1)} /></Stat>
+              <Stat label="Live" value={d.live} note={`${d.waiting} waiting for the admin, ${d.rejected} rejected`} />
+              <Stat label="Approval rate" value={d.approvalRate ?? "No data"} suffix={d.approvalRate === null ? undefined : "%"} note="Live out of live and rejected" />
+            </Stats>
+            <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+              <Panel title="Added per day" note="Last 14 days"><Columns name="Added" rows={d.perDay.map((x) => ({ label: x.day, value: x.count }))} /></Panel>
+              <Panel title="Today">
+                <dl className="grid grid-cols-2 gap-4 p-5 pt-1">
+                  {([["Added", d.today.added], ["Admin will check", d.today.needsCheck], ["Already in database", d.today.duplicates], ["Refused", d.today.refused]] as const).map(([k, v]) => (
+                    <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono text-lg font-medium">{v}</dd></div>
+                  ))}
+                </dl>
+              </Panel>
             </div>
-          );
-        }}
+            {board.data && (
+              <div className="space-y-3">
+                <Segmented label="Platform" value={platform} options={board.data.platforms.map((p) => ({ value: p.id, label: p.label }))} onChange={setPlatform} />
+                <QuotaBoard board={board.data} platform={platform} />
+              </div>
+            )}
+          </div>
+        )}
       </Loaded>
       <div className="mt-5"><LockedNote /></div>
     </>

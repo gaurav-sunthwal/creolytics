@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
@@ -8,13 +8,17 @@ from sqlalchemy import extract, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
+from firebase_admin import auth as fb_auth
+
+from app import contacts as vault, intake
 from app.auth import AdminMe, Db, load_settings, require
-from app.creator_input import CreatorPatch, apply
-from app.models import Analyst, AuditEvent, Client, Creator, ListRequest, Member, Order, Settings, ShortlistItem, Unlock
+from app.creator_input import CreatorPatch, apply, handle_taken, set_category
+from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock
+from app.platforms import ADAPTERS
 from app.routers.account import flagged_clients
 from app.rules import peak_per_hour
 from app.schemas import AnalystOut, AuditOut, ClientOut, ListRequestOut
-from app.views import IST, fulls, log, months_back, per_day, plural
+from app.views import IST, client_ip, fulls, log, months_back, move, ms, per_day, plural
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -36,7 +40,7 @@ def overview(_: AdminMe, db: Db):
     return {
         "total": sum(by_status.values()),
         "live": by_status.get("live", 0),
-        "pending": by_status.get("pending", 0),
+        "pending": by_status.get("pending", 0) + by_status.get("review", 0),
         "pendingLists": db.scalar(select(func.count()).select_from(ListRequest).where(ListRequest.status == "pending")),
         "clients": db.scalar(select(func.count()).select_from(Client)),
         "creditsSpent": db.scalar(select(func.count()).select_from(Unlock)),
@@ -51,9 +55,44 @@ def overview(_: AdminMe, db: Db):
     }
 
 
+QUEUE = ("pending", "review")
+
+
 @router.get("/entries")
 def entry_queue(_: AdminMe, db: Db):
-    return fulls(db, list(db.scalars(select(Creator).where(Creator.status == "pending").order_by(Creator.added_at))))
+    """Oldest first. Contacts are masked; the reviewer reveals them one entry at a time, and each reveal is logged."""
+    queued = list(db.scalars(select(Creator).where(Creator.status.in_(QUEUE)).order_by(Creator.added_at)))
+    out = []
+    for c in fulls(db, queued):
+        dup = handle_taken(db, c.platform, c.handle, exclude=c.id) or vault.shares_contact(db, c.id)
+        out.append({**c.model_dump(by_alias=True), "duplicateWarning": dup})
+    return out
+
+
+@router.post("/entries/{creator_id}/open", status_code=204)
+def open_entry(creator_id: str, me: AdminMe, db: Db):
+    """Opening an entry moves it to "in review", so another admin can see someone is on it."""
+    creator = _creator(db, creator_id)
+    if creator.status == "pending":
+        move(db, creator, "review", me.uid)
+        db.commit()
+
+
+@router.post("/creators/{creator_id}/contacts/reveal")
+def reveal(creator_id: str, me: AdminMe, db: Db, request: Request):
+    """The only route that returns contacts in full. decrypt_contacts writes the audit entry."""
+    _creator(db, creator_id)
+    out = vault.decrypt_contacts(db, [creator_id], actor=me.name or "Admin", role="admin", reason="admin reveal", ip=client_ip(request))
+    db.commit()
+    return {"contacts": out[creator_id], "sources": vault.sources(db, creator_id)}
+
+
+@router.get("/creators/{creator_id}/history")
+def history(creator_id: str, _: AdminMe, db: Db):
+    return [
+        {"from": h.from_status, "to": h.to_status, "actorId": h.actor_id, "comment": h.comment, "at": int(h.at.timestamp() * 1000)}
+        for h in db.scalars(select(EntryHistory).where(EntryHistory.creator_id == creator_id).order_by(EntryHistory.at))
+    ]
 
 
 def _with_clients(db: Db, requests: list[ListRequest]) -> list[dict]:
@@ -68,11 +107,12 @@ def _with_clients(db: Db, requests: list[ListRequest]) -> list[dict]:
     for cid, at in db.execute(select(Unlock.client_id, Unlock.at).where(Unlock.client_id.in_(client_ids), Unlock.via == "single")):
         single.setdefault(cid, []).append(at)
     flag_at = load_settings(db)["flagPerHour"]
+    sellable = vault.sellable(db, creator_ids)
     return [{
         **ListRequestOut.model_validate(r).model_dump(by_alias=True),
         "client": ClientOut.model_validate(clients[r.client_id]),
         "creators": [creators[x] for x in r.creator_ids if x in creators],
-        "cost": sum(1 for x in r.creator_ids if x in creators and (r.client_id, x) not in unlocked),
+        "cost": sum(1 for x in r.creator_ids if x in sellable and (r.client_id, x) not in unlocked),
         "peak": peak_per_hour(single.get(r.client_id, [])),
         "flagAt": flag_at,
     } for r in requests]
@@ -86,9 +126,15 @@ def request_queue(_: AdminMe, db: Db):
     return {"pending": _with_clients(db, pending), "decided": _with_clients(db, decided)}
 
 
+REJECT_REASONS = ("Brand or company account", "Fake or low-quality account", "Not based in India", "Outside our categories", "Duplicate", "Other")
+
+
 class ReviewIn(BaseModel):
     decision: Literal["approve", "reject", "changes"]
     comment: str = Field(default="", max_length=2000)
+    reason: Literal[REJECT_REASONS] | None = None  # type: ignore[valid-type]  Required to reject.
+    category: str | None = Field(default=None, max_length=40)  # The admin's choice when approving.
+    field_comments: dict[str, str] = Field(default={}, alias="fieldComments", max_length=40)
 
 
 DECISIONS = {"approve": ("live", "Creator approved"), "reject": ("rejected", "Creator rejected"), "changes": ("changes", "Changes requested")}
@@ -97,18 +143,25 @@ DECISIONS = {"approve": ("live", "Creator approved"), "reject": ("rejected", "Cr
 @router.post("/entries/{creator_id}/review", status_code=204)
 def review_creator(creator_id: str, body: ReviewIn, me: AdminMe, db: Db, request: Request):
     require(db, "Approve entries and lists", "admin")
-    if body.decision != "approve" and not body.comment.strip():
+    comments = {k: v.strip() for k, v in body.field_comments.items() if v.strip()}
+    if body.decision == "changes" and not (body.comment.strip() or comments):
         raise HTTPException(422, "Say what needs to change, so the analyst can fix it.")
+    if body.decision == "reject" and not body.reason:
+        raise HTTPException(422, "Pick a reason for rejecting.")
     status, text = DECISIONS[body.decision]
-    # Only a pending entry changes, so two admins deciding at once can't both win.
-    handle = db.scalar(
-        update(Creator).where(Creator.id == creator_id, Creator.status == "pending")
-        .values(status=status, review_comment=body.comment.strip() or None, decided_at=func.now()).returning(Creator.handle)
-    )
-    if handle is None:
+    # Locks the row and decides only a queued entry, so two admins deciding at once can't both win.
+    creator = db.get(Creator, creator_id, with_for_update=True)
+    if not creator or creator.status not in QUEUE:
         db.rollback()
         raise HTTPException(409, "Someone else already decided this entry.")
-    log(db, me.name or "Admin", "admin", text, f"@{handle}", request)
+    note = " — ".join(x for x in (body.reason, body.comment.strip()) if x) or None
+    creator.review_comment, creator.decided_at, creator.field_comments = note, datetime.now(timezone.utc), comments
+    if status == "live":
+        set_category(db, creator, body.category or creator.category)
+        creator.flags = []
+        creator.approved_by, creator.approved_at, creator.last_verified_at = me.uid, creator.decided_at, creator.decided_at
+    move(db, creator, status, me.uid, note)
+    log(db, me.name or "Admin", "admin", text, f"@{creator.handle}", request)
     db.commit()
 
 
@@ -129,7 +182,7 @@ def review_request(request_id: str, body: RequestReviewIn, me: AdminMe, db: Db, 
     # Locking the client row makes single unlocks wait, so nobody is charged twice for the same creator.
     client = db.get(Client, r.client_id, with_for_update=True)
     have = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client.id, Unlock.creator_id.in_(r.creator_ids))))
-    live = set(db.scalars(select(Creator.id).where(Creator.id.in_(r.creator_ids))))
+    live = vault.sellable(db, r.creator_ids)  # One without a contact we can give is skipped and not charged.
     charged = [x for x in r.creator_ids if x in live and x not in have] if body.approve else []
     if client.credits < len(charged):
         db.rollback()
@@ -169,7 +222,9 @@ def _creator(db: Db, creator_id: str) -> Creator:
 @router.patch("/creators/{creator_id}", status_code=204)
 def edit_creator(creator_id: str, body: CreatorPatch, me: AdminMe, db: Db, request: Request):
     creator = _creator(db, creator_id)
-    apply(db, creator, body)
+    if body.category:  # Saving the same category also settles the AI's suggestion.
+        creator.flags = [f for f in creator.flags if not f.startswith("AI now suggests")]
+    apply(db, creator, body, me.uid)
     log(db, me.name or "Admin", "admin", "Creator edited", f"@{creator.handle}", request)
     try:
         db.commit()
@@ -187,7 +242,13 @@ def set_creator_active(creator_id: str, body: ActiveIn, me: AdminMe, db: Db, req
     creator = _creator(db, creator_id)
     if creator.status != ("inactive" if body.active else "live"):
         raise HTTPException(409, "This creator is already in that state.")
-    creator.status = "live" if body.active else "inactive"
+    if body.active and creator.external_id:
+        if not creator.stats_at:
+            raise HTTPException(409, "This creator's numbers were deleted under YouTube's 30-day rule, so it can't go live again.")
+        set_category(db, creator, creator.category)
+    # Archiving hides a creator from brands. Nothing is ever hard-deleted.
+    creator.archived_at = None if body.active else datetime.now(timezone.utc)
+    move(db, creator, "live" if body.active else "inactive", me.uid)
     log(db, me.name or "Admin", "admin", "Creator reactivated" if body.active else "Creator deactivated", f"@{creator.handle}", request)
     db.commit()
 
@@ -215,8 +276,9 @@ def merge(body: MergeIn, me: AdminMe, db: Db, request: Request):
         db.delete(item)
     for r in db.scalars(select(ListRequest).where(ListRequest.creator_ids.contains([drop.id]))):
         r.creator_ids = list(dict.fromkeys(keep.id if x == drop.id else x for x in r.creator_ids))
-    db.flush()
-    db.delete(drop)  # Its contacts and daily snapshots go with it.
+    # The duplicate is archived, not deleted: the database refuses deletes on creators.
+    drop.archived_at, drop.review_comment = datetime.now(timezone.utc), f"Merged into @{keep.handle}"
+    move(db, drop, "inactive", me.uid, f"Merged into {keep.id}")
     log(db, me.name or "Admin", "admin", "Duplicates merged", f"@{drop.handle} into @{keep.handle}", request)
     db.commit()
 
@@ -269,19 +331,26 @@ def add_credits(client_id: str, body: CreditsIn, me: AdminMe, db: Db, request: R
     db.commit()
 
 
+def _analyst_profile(db: Db, a: Analyst) -> Profile | None:
+    return db.scalar(select(Profile).where(Profile.email == a.email, Profile.role == "analyst"))
+
+
 @router.get("/analysts")
 def analysts(_: AdminMe, db: Db):
     week_ago = datetime.now(timezone.utc) - timedelta(days=7)
-    rows = db.execute(select(Creator.verified_by, Creator.status, Creator.added_at)).all()
+    uids = {p.email: p.uid for p in db.scalars(select(Profile).where(Profile.role == "analyst"))}
+    rows = db.execute(select(Creator.created_by, Creator.status, Creator.added_at).where(Creator.status != "draft")).all()
     out = []
     for a in db.scalars(select(Analyst).order_by(Analyst.name)):
-        own = [r for r in rows if r.verified_by == a.name]
+        own = [r for r in rows if r.created_by and r.created_by == uids.get(a.email)]
         decided = [r for r in own if r.status in ("live", "inactive", "rejected")]
         out.append({
             **AnalystOut.model_validate(a).model_dump(by_alias=True),
+            "targetDaily": a.target_daily, "targetMonthly": a.target_monthly, "niches": a.niches, "cities": a.cities,
+            "inviteExpired": a.status == "invited" and (a.invited_at or datetime.min.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc) - timedelta(hours=48),
             "entries": len(own),
             "week": sum(r.added_at >= week_ago for r in own),
-            "pending": sum(r.status == "pending" for r in own),
+            "pending": sum(r.status in QUEUE for r in own),
             "approvalRate": round(sum(r.status != "rejected" for r in decided) / len(decided) * 100) if decided else None,
         })
     return out
@@ -294,19 +363,108 @@ class AnalystIn(BaseModel):
 
 @router.post("/analysts", status_code=204)
 def invite_analyst(body: AnalystIn, me: AdminMe, db: Db, request: Request):
-    db.add(Analyst(id=f"AN-{uuid.uuid4().hex[:8]}", name=body.name.strip(), email=body.email.lower()))
-    log(db, me.name or "Admin", "admin", "Analyst invited", body.email.lower(), request)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
+    email = body.email.lower()
+    existing = db.scalar(select(Analyst).where(Analyst.email == email))
+    if existing and existing.status != "invited":
         raise HTTPException(409, "An analyst with this email already exists.")
+    # Sending again renews an invite: it is valid for 48 hours from now.
+    a = existing or Analyst(id=f"AN-{uuid.uuid4().hex[:8]}", email=email)
+    a.name, a.status, a.invited_at = body.name.strip(), "invited", datetime.now(timezone.utc)
+    db.add(a)
+    log(db, me.name or "Admin", "admin", "Analyst invited", email, request)
+    db.commit()
+
+
+class AnalystPatch(BaseModel):
+    target_daily: int | None = Field(default=None, alias="targetDaily", ge=0, le=1000)
+    target_monthly: int | None = Field(default=None, alias="targetMonthly", ge=0, le=30000)
+    niches: list[str] | None = Field(default=None, max_length=50)
+    cities: list[str] | None = Field(default=None, max_length=200)
+
+
+def _analyst(db: Db, analyst_id: str) -> Analyst:
+    if not (a := db.get(Analyst, analyst_id)):
+        raise HTTPException(404, "This analyst doesn't exist.")
+    return a
+
+
+@router.patch("/analysts/{analyst_id}", status_code=204)
+def update_analyst(analyst_id: str, body: AnalystPatch, me: AdminMe, db: Db, request: Request):
+    a = _analyst(db, analyst_id)
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(a, k, v)
+    log(db, me.name or "Admin", "admin", "Analyst updated", a.email, request)
+    db.commit()
+
+
+class SuspendIn(BaseModel):
+    suspended: bool
+
+
+@router.post("/analysts/{analyst_id}/suspend", status_code=204)
+def suspend_analyst(analyst_id: str, body: SuspendIn, me: AdminMe, db: Db, request: Request):
+    """Takes effect on the analyst's very next request: every request re-reads the profile's status."""
+    a = _analyst(db, analyst_id)
+    a.status = "suspended" if body.suspended else "active"
+    if p := _analyst_profile(db, a):
+        p.status = a.status
+    log(db, me.name or "Admin", "admin", "Analyst suspended" if body.suspended else "Analyst restored", a.email, request)
+    db.commit()
+    if p and body.suspended:
+        try:  # Also stops new ID tokens being minted. Best effort: the status check above already blocks them.
+            fb_auth.revoke_refresh_tokens(p.uid)
+        except Exception:  # noqa: BLE001  Firebase not configured locally, or the user was deleted there.
+            pass
+
+
+@router.get("/collection")
+def collection(_: AdminMe, db: Db):
+    """How adding creators is going: quotas, what each analyst's links led to, outside services and job runs."""
+    cfg = intake.config(db)
+    day = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    names = {p.uid: p.name or p.email for p in db.scalars(select(Profile).where(Profile.role == "analyst"))}
+    added: dict[str, list] = {}
+    for uid, at in db.execute(select(Submission.analyst_id, Submission.at).where(Submission.result.in_(("saved", "review")), Submission.at >= day - timedelta(days=6))):
+        added.setdefault(uid, []).append(at)
+    people: dict[str, dict] = {}
+    for uid, result, total, today in db.execute(
+        select(Submission.analyst_id, Submission.result, func.count(), func.count().filter(Submission.at >= day)).group_by(Submission.analyst_id, Submission.result)
+    ):
+        o = people.setdefault(uid, {"name": names.get(uid, uid), "results": {}, "addedToday": 0, "perDay": per_day(added.get(uid, []), 7)})
+        o["results"][result] = total
+        o["addedToday"] += today if result in ("saved", "review") else 0
+    usage = {u.service: u for u in db.scalars(select(ApiUsage).where(ApiUsage.day == day.date()))}
+    return {
+        "boards": [{"platform": k, "label": a.LABEL, "categories": intake.board(db, cfg, k)} for k, a in ADAPTERS.items()],
+        "analysts": sorted(people.values(), key=lambda o: -o["addedToday"]),
+        "usage": [{"service": k, "calls": u.calls if (u := usage.get(k)) else 0, "errors": u.errors if u else 0, "units": u.units if u else 0} for k in (*ADAPTERS, "llm")],
+        "llm": {"spentInr": round(intake.llm_spent(db), 2), "capInr": cfg["llm"]["monthlyCapInr"]},
+        "jobs": [{"id": j.id, "job": j.job, "startedAt": ms(j.started_at), "finishedAt": ms(j.finished_at), "done": j.done, "failed": j.failed, "note": j.note} for j in db.scalars(select(JobRun).order_by(JobRun.id.desc()).limit(10))],
+    }
+
+
+SAMPLE = 5
+
+
+@router.get("/spot-check")
+def spot_check(_: AdminMe, db: Db):
+    """Up to five random creators per analyst from the ones that went live today without a person checking them."""
+    day = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    n = func.row_number().over(partition_by=Creator.created_by, order_by=func.random()).label("n")
+    picked = select(Creator.id, n).where(Creator.external_id.is_not(None), Creator.status == "live", Creator.approved_by.is_(None), Creator.added_at >= day).subquery()
+    return fulls(db, list(db.scalars(select(Creator).join(picked, picked.c.id == Creator.id).where(picked.c.n <= SAMPLE).order_by(Creator.verified_by))))
 
 
 @router.get("/audit")
-def audit(_: AdminMe, db: Db):
-    # shortcut: the newest 2,000 events. Add server-side paging and date filters when the log outgrows that.
-    return [AuditOut.model_validate(a) for a in db.scalars(select(AuditEvent).order_by(AuditEvent.at.desc()).limit(2000))]
+def audit_log(_: AdminMe, db: Db, q: str = "", action: str = ""):
+    # shortcut: the newest 2,000 matches. Add server-side paging and date filters when the log outgrows that.
+    query = select(AuditEvent).order_by(AuditEvent.at.desc()).limit(2000)
+    if q:
+        like = f"%{q}%"
+        query = query.where(AuditEvent.actor.ilike(like) | AuditEvent.detail.ilike(like) | AuditEvent.ip.ilike(like) | AuditEvent.user_agent.ilike(like))
+    if action:
+        query = query.where(AuditEvent.action == action)
+    return [AuditOut.model_validate(a) for a in db.scalars(query)]
 
 
 class ExportIn(BaseModel):
@@ -329,21 +487,48 @@ class PlanIn(BaseModel):
     credits: int = Field(ge=1, le=1_000_000)
 
 
+Count = Annotated[int, Field(ge=0, le=1_000_000)]
+PlatformName = Literal[tuple(ADAPTERS)]  # type: ignore[valid-type]
+
+
+class LlmIn(BaseModel):
+    monthlyCapInr: float = Field(ge=0, le=1_000_000)  # noqa: N815
+    inputInrPerMillion: float = Field(ge=0, le=100_000)  # noqa: N815
+    outputInrPerMillion: float = Field(ge=0, le=100_000)  # noqa: N815
+
+
+class TemplateIn(BaseModel):
+    channel: Literal["dm", "email", "whatsapp"]
+    title: str = Field(min_length=1, max_length=100)
+    body: str = Field(min_length=1, max_length=5000)
+
+
 class SettingsIn(BaseModel):
     plans: list[PlanIn] = Field(min_length=1, max_length=10)
     flagPerHour: int = Field(ge=1, le=10_000)  # noqa: N815  keys match the stored JSON
     blockPerHour: int = Field(ge=1, le=10_000)  # noqa: N815
     reverifyDays: int = Field(ge=1, le=3650)  # noqa: N815
     permissions: dict[str, dict[Role, bool]] = Field(max_length=50)
+    # Adding creators. Optional so older admin screens that don't send them keep the stored values. Defaults: intake.DEFAULTS.
+    categories: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(default=None, min_length=1, max_length=100)
+    defaultQuota: Count | None = None  # noqa: N815
+    quotas: dict[PlatformName, dict[str, Count]] | None = None
+    minFollowers: dict[PlatformName, Count] | None = None  # noqa: N815
+    maxIdleDays: int | None = Field(default=None, ge=1, le=365)  # noqa: N815
+    linksPerDay: int | None = Field(default=None, ge=1, le=10_000)  # noqa: N815
+    llm: LlmIn | None = None
+    youtubeEngagement: bool | None = None  # noqa: N815
+    templates: list[TemplateIn] | None = Field(default=None, max_length=30)
+    guidelines: str | None = Field(default=None, max_length=20_000)
 
 
 @router.get("/settings")
 def get_settings(_: AdminMe, db: Db):
-    return load_settings(db)
+    return {**load_settings(db), **intake.config(db)}
 
 
 @router.put("/settings", status_code=204)
 def update_settings(body: SettingsIn, me: AdminMe, db: Db, request: Request):
-    db.merge(Settings(id=1, data=body.model_dump()))
+    db.merge(Settings(id=1, data={**load_settings(db), **body.model_dump(exclude_none=True)}))
     log(db, me.name or "Admin", "admin", "Settings changed", "Plans, limits or roles", request)
     db.commit()

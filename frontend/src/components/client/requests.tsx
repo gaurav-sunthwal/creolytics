@@ -12,7 +12,7 @@ import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
 import { Protected } from "@/components/protected";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { count, day, inr, num, when } from "@/lib/format";
+import { count, day, num, rate, when } from "@/lib/format";
 import { requestService } from "@/lib/services/lists";
 import { cn } from "@/lib/utils";
 import type { ListRequest } from "@/types";
@@ -108,12 +108,12 @@ function ApprovedList({ id }: { id: string }) {
                   <TableBody>
                     {creators.map((c) => (
                       <TableRow key={c.id}>
-                        <TableCell><span className="flex min-h-11 items-center gap-3"><Avatar name={c.name} /><span><span className="block font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></span></TableCell>
+                        <TableCell><span className="flex min-h-11 items-center gap-3"><Avatar name={c.name} src={c.avatar} /><span><span className="block font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></span></TableCell>
                         <TableCell>{c.category}<span className="block text-small text-muted-foreground">{c.city}</span></TableCell>
                         <TableCell className="text-right font-mono text-small">{num(c.followers)}</TableCell>
                         <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
-                        <TableCell className="text-right font-mono text-small">{inr(c.ratePerReel)}</TableCell>
-                        <TableCell className="text-right font-mono text-small">{c.ratePerStory ? inr(c.ratePerStory) : "Not shared"}</TableCell>
+                        <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
+                        <TableCell className="text-right font-mono text-small">{rate(c, "story")}</TableCell>
                         <TableCell className="text-small">{c.email || "Not on file"}</TableCell>
                         <TableCell className="font-mono text-small">{c.phone || "Not on file"}</TableCell>
                       </TableRow>

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from app.models import Client, Creator, CreatorContact
+from app.models import Client, Creator
 from app.rules import benchmark, for_client, js_round, mask_handle, mask_name, unlock_blocker
 
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
@@ -10,7 +10,7 @@ SETTINGS = {"blockPerHour": 50, "permissions": {"Unlock creators": {"client": Tr
 def creator(**kw) -> Creator:
     base = dict(
         id="cr_1", name="Riddhi Malvankar", handle="riddhi.drapes", platform="instagram", category="Fashion", city="Pune",
-        tier="Metro", languages=["Hindi"], gender="Female", followers=40_000, posts=300, avg_reel_views=12_000,
+        tier="Metro", languages=["Hindi"], gender="Female", estimated=[], content_types=[], summary="", followers=40_000, posts=300, avg_reel_views=12_000,
         engagement_rate=4.1, fake_follower_pct=6.0, quality_score=80, follower_growth_30d=3.0, rate_per_reel=6000,
         rate_per_story=2000, is_rising=False, recent_posts=[], verified_by="An analyst", last_verified_at=NOW,
         added_at=NOW, status="live", decided_at=None,
@@ -19,19 +19,19 @@ def creator(**kw) -> Creator:
 
 
 def test_locked_creator_has_no_contact_and_masked_identity():
-    out = for_client(creator(), CreatorContact(email="a@b.example", phone="+91 1", notes="n"), unlocked=False).model_dump(by_alias=True)
+    out = for_client(creator(), {"email": "a@b.example", "phone": "+91 1"}, unlocked=False, notes="n").model_dump(by_alias=True)
     assert out["name"] == "Riddhi M." and out["handle"] == "@ri••••••"
     assert out["email"] is None and out["phone"] is None and out["notes"] is None
     assert out["lastVerifiedAt"] == int(NOW.timestamp() * 1000)
 
 
 def test_unlocked_creator_shows_contact():
-    out = for_client(creator(), CreatorContact(email="a@b.example", phone="+91 1", notes="n"), unlocked=True)
+    out = for_client(creator(), {"email": "a@b.example", "phone": "+91 1"}, unlocked=True, notes="n")
     assert (out.name, out.handle, out.email, out.phone) == ("Riddhi Malvankar", "@riddhi.drapes", "a@b.example", "+91 1")
 
 
 def test_masks_match_frontend():
-    assert mask_name("Zoya") == "Zoya" and mask_name("Kabir Dev Anand") == "Kabir A." and mask_handle("ab") == "@ab••••••"
+    assert mask_name("Zoya") == "Zoy•••" and mask_name("Kabir Dev Anand") == "Kabir A." and mask_handle("ab") == "@ab••••••"
     assert js_round(2.5) == 3 and js_round(-0.5) == 0
 
 
@@ -57,3 +57,11 @@ def test_benchmark_uses_band_then_falls_back_to_per_view():
 def test_json_keys_match_frontend_types():
     keys = for_client(creator(), None, unlocked=False).model_dump(by_alias=True).keys()
     assert {"followerGrowth30d", "avgReelViews", "engagementRate", "fakeFollowerPct", "ratePerReel", "isRising", "lastVerifiedAt"} <= keys
+
+
+def test_locked_creator_is_not_given_away_by_text_or_links():
+    c = creator(name="Riddhi Malvankar", summary="Riddhi Malvankar posts sarees. Riddhi also runs @riddhi.drapes.", recent_posts=[{"label": "1 Dec", "views": 1, "likes": 1, "comments": 1, "url": "https://x/1"}],
+                collabs=[{"brand": "Nivea", "link": "https://x/ad"}], metrics={"medianViews": 900, "adViews": 800, "normalViews": 1000})
+    locked = for_client(c, None, unlocked=False).model_dump_json().lower()
+    assert "malvankar" not in locked and "drapes" not in locked and "https://x" not in locked and "nivea" in locked
+    assert for_client(c, {}, unlocked=True).recent_posts[0]["url"] == "https://x/1"

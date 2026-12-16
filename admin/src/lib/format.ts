@@ -16,6 +16,11 @@ export function num(n: number | null) {
 }
 export const full = (n: number) => whole.format(n);
 export const inr = (n: number) => rupee.format(n);
+/** A creator's rate for brands. "Est." marks one worked out from typical market rates, not given by the creator. 0 means we have none. */
+export const rate = (c: { ratePerReel: number; ratePerStory: number; estimated?: string[]; platform?: string }, kind: "reel" | "story" = "reel") => {
+  const n = kind === "reel" ? c.ratePerReel : c.ratePerStory;
+  return n > 0 ? `${c.estimated?.includes(kind === "reel" && c.platform === "youtube" ? "rate.youtube" : `rate.${kind}`) ? "Est. " : ""}${inr(n)}` : "Not shared";
+};
 /** Short rupee amounts for chart axes: ₹50K, ₹1.7L. */
 export const inrShort = (n: number) => `₹${num(n)}`;
 export const pct = (n: number | null) => (n === null ? MISSING : `${n.toFixed(1)}%`);

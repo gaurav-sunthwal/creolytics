@@ -1,26 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { Eye, FileDown, Heart, MessageCircle, Repeat2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Columns, Trend } from "@/components/charts";
+import { RemoteImage } from "@/components/remote-image";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
 import type { Platform, SocialPost } from "@/lib/social";
 import { cn } from "@/lib/utils";
 
-// Only Instagram's pictures have to come through our server. The other sites let a browser load theirs.
-const INSTAGRAM = /^https:\/\/[\w.-]+\.(cdninstagram\.com|fbcdn\.net)\//;
-
-/** Picture links from these sites expire, so a broken one gives way to `fallback`. */
-function RemoteImage({ src, sizes, fallback }: { src: string | null; sizes: string; fallback: React.ReactNode }) {
-  const [broken, setBroken] = useState(false);
-  return src && !broken ? <Image src={src} alt="" fill sizes={sizes} unoptimized={!INSTAGRAM.test(src)} referrerPolicy="no-referrer" className="object-cover" onError={() => setBroken(true)} /> : fallback;
-}
-
-export function ProfilePicture({ src, name }: { src: string | null; name: string }) {
+export function ProfilePicture({ src, name }: { src?: string | null; name: string }) {
   return <div className="relative size-20 shrink-0 overflow-hidden rounded-full sm:size-28"><RemoteImage src={src} sizes="112px" fallback={<Avatar name={name} className="size-full text-3xl" />} /></div>;
 }
 

@@ -1,3 +1,4 @@
+import type { ClientCreator, CreatorPublicPage } from "../types/index.ts";
 import { parseHandle } from "./instagram.ts";
 
 export const PLATFORMS = {
@@ -130,6 +131,23 @@ export function fromInstagram(d: InstagramPage): SocialProfile {
       thumb: p.thumbnail_url, at: p.posted_at, pinned: p.is_pinned, counted: !p.is_pinned && p.owner.id === d.id,
       when: new Date(p.posted_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }),
       views: p.view_count, likes: p.like_count, comments: p.comment_count, shares: null, tags: p.hashtags, mentions: p.mentions,
+    })),
+  };
+}
+
+const KINDS: Record<string, SocialPost["kind"]> = { reels: "Reel", static: "Photo", carousels: "Carousel" };
+
+/** An unlocked creator from our database in the same shape as a look-up, so both show the same way. */
+export function fromRecord(c: ClientCreator, page: CreatorPublicPage): SocialProfile {
+  const platform = c.platform === "youtube" ? "youtube" : "instagram";
+  return {
+    platform, handle: c.handle.replace(/^@/, ""), name: c.name, bio: page.bio, avatar: c.avatar ?? null, verified: false,
+    followers: c.followers, following: c.analysis?.facts.follows ?? null, posts: c.posts, location: null, joined: null,
+    links: webLinks(page.bio.match(/https?:\/\/[^\s)]+/g) ?? []), linked: linkedAccounts(platform, page.bio),
+    recent: page.posts.map((p) => ({
+      url: p.url, text: p.text, kind: platform === "youtube" ? "Video" : KINDS[p.kind] ?? "Video", thumb: p.thumb, at: p.at, pinned: false, counted: true,
+      when: new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }),
+      views: p.views, likes: p.likes, comments: p.comments, shares: null, tags: tagsIn(p.text), mentions: mentionsIn(p.text),
     })),
   };
 }

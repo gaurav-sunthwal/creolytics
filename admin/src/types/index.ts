@@ -2,7 +2,8 @@ export type Role = "client" | "analyst" | "admin";
 export type PlanName = "Starter" | "Growth" | "Agency";
 export type Tier = "Metro" | "Tier 2";
 export type Gender = "Female" | "Male" | "Non-binary";
-export type CreatorStatus = "pending" | "changes" | "live" | "rejected" | "inactive";
+/** draft → pending (submitted) → review → live | changes (needs changes) | rejected. inactive is archived. */
+export type CreatorStatus = "draft" | "pending" | "review" | "changes" | "live" | "rejected" | "inactive";
 export type RequestStatus = "pending" | "approved" | "rejected";
 export type Decision = "approve" | "reject" | "changes";
 
@@ -12,6 +13,8 @@ export type Creator = {
   id: string;
   name: string;
   handle: string;
+  /** Missing on the demo data, which is all Instagram. */
+  platform?: string;
   category: string;
   city: string;
   tier: Tier;
@@ -29,6 +32,8 @@ export type Creator = {
   ratePerReel: number;
   /** 0 means the creator did not quote a story rate. */
   ratePerStory: number;
+  /** Fields we filled with an estimate and nobody has confirmed, such as "rate.reel" or "city". */
+  estimated?: string[];
   email: string;
   phone: string;
   /** Contact, rates and proof collected by this analyst. */
@@ -57,7 +62,7 @@ export type Client = {
   lastActiveAt: number;
 };
 
-export type Analyst = { id: string; name: string; email: string; avgMinutes: number; weeklyTarget: number; status: "active" | "invited" };
+export type Analyst = { id: string; name: string; email: string; avgMinutes: number; weeklyTarget: number; status: "active" | "invited" | "suspended" };
 export type Member = { id: string; clientId: string; name: string; email: string; role: "Owner" | "Member"; status: "active" | "invited" };
 export type Unlock = { clientId: string; creatorId: string; at: number; via: "single" | "list" };
 export type Shortlist = { id: string; clientId: string; name: string; creatorIds: string[]; notes: Record<string, string>; createdAt: number };

@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 
 from app.auth import ClientMe, CurrentProfile, Db, load_settings
-from app.models import Client, Creator, ListRequest, Member, Order, Profile, Unlock
+from app.models import AuditEvent, Client, Creator, ListRequest, Member, Order, Profile, Unlock
 from app.rules import peak_per_hour
 from app.schemas import ClientOut, MemberOut, Notification
 from app.views import log, per_day
@@ -115,17 +115,19 @@ def notifications(profile: CurrentProfile, db: Db):
         if fresh_count:
             items.append(Notification(id="fresh", at=fresh_at, title=f"{fresh_count} new creators this week", text="All checked and ready to unlock.", href="/app/discover?sort=newest"))
     elif profile.role == "analyst":
-        for c in db.scalars(select(Creator).where(Creator.verified_by == profile.name, Creator.report.is_not(None))):
-            items.append(Notification(id=f"{c.id}-report", at=datetime.fromtimestamp(c.report["at"] / 1000, timezone.utc), title=f"A client reported {c.name}", text=c.report["reason"], href="/analyst/reverify"))
-        decided = select(Creator).where(Creator.verified_by == profile.name, Creator.status != "pending", Creator.decided_at >= now - timedelta(days=45))
-        for c in db.scalars(decided.order_by(Creator.decided_at.desc()).limit(8)):
+        mine = select(Creator).where(Creator.created_by == profile.uid)
+        for c in db.scalars(mine.where(Creator.report.is_not(None))):
+            items.append(Notification(id=f"{c.id}-report", at=datetime.fromtimestamp(c.report["at"] / 1000, timezone.utc), title=f"A client reported {c.name}", text=c.report["reason"], href=f"/analyst/entries/{c.id}"))
+        for c in db.scalars(mine.where(Creator.status.in_(("live", "changes", "rejected")), Creator.decided_at >= now - timedelta(days=45)).order_by(Creator.decided_at.desc()).limit(8)):
             title = {"changes": "changes requested", "rejected": "rejected"}.get(c.status, "approved")
-            items.append(Notification(id=c.id, at=c.decided_at, title=f"{c.name}: {title}", text=c.review_comment or "Live in client search.", href="/analyst/entries"))
+            items.append(Notification(id=c.id, at=c.decided_at, title=f"{c.name}: {title}", text=c.review_comment or "Live in client search.", href=f"/analyst/entries/{c.id}"))
     elif profile.role == "admin":
         for r, company in db.execute(select(ListRequest, Client.company).join(Client).where(ListRequest.status == "pending").order_by(ListRequest.at.desc()).limit(8)):
             items.append(Notification(id=r.id, at=r.at, title=f"{company} asked for a list", text=f"{r.list_name}, {len(r.creator_ids)} creators", href="/admin/approvals?tab=lists"))
         for c in db.scalars(select(Creator).where(Creator.status == "pending").order_by(Creator.added_at.desc()).limit(8)):
             items.append(Notification(id=c.id, at=c.added_at, title=f"{c.verified_by} added {c.name}", text="Waiting for your check.", href="/admin/approvals"))
+        for a in db.scalars(select(AuditEvent).where(AuditEvent.action.like("Alert: %"), AuditEvent.at >= now - timedelta(days=7)).order_by(AuditEvent.at.desc()).limit(8)):
+            items.append(Notification(id=f"alert-{a.id}", at=a.at, title=a.action.removeprefix("Alert: "), text=a.detail, href="/admin/audit"))
         items += [Notification(id=c.id, at=c.last_active_at, title=f"{c.company} is flagged", text=f"{peak} unlocks in one hour.", href="/admin/clients") for c, peak in flagged_clients(db)]
     items = sorted(items, key=lambda n: n.at, reverse=True)[:8]
     read_at = profile.read_at or datetime.fromtimestamp(0, timezone.utc)

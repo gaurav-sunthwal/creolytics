@@ -14,7 +14,7 @@ import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { count, inr, num, when } from "@/lib/format";
+import { count, num, rate, when } from "@/lib/format";
 import { creatorService } from "@/lib/services/creators";
 import { DEMO_CLIENT_ID } from "@/lib/store";
 
@@ -48,11 +48,11 @@ export function Unlocked() {
                       {rows.slice(0, limit).map((c) => (
                         <TableRow key={c.id}>
                           <TableCell>
-                            <button onClick={() => openProfile(c.id)} className="focus-ring group flex min-h-11 items-center gap-3 rounded-lg text-left"><Avatar name={c.name} /><span><span className="block font-medium group-hover:text-primary">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></button>
+                            <button onClick={() => openProfile(c.id)} className="focus-ring group flex min-h-11 items-center gap-3 rounded-lg text-left"><Avatar name={c.name} src={c.avatar} /><span><span className="block font-medium group-hover:text-primary">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></button>
                           </TableCell>
                           <TableCell>{c.category}<span className="block text-small text-muted-foreground">{c.city}</span></TableCell>
                           <TableCell className="text-right font-mono text-small">{num(c.followers)}</TableCell>
-                          <TableCell className="text-right font-mono text-small">{inr(c.ratePerReel)}</TableCell>
+                          <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
                           <TableCell><Contact creator={c} /></TableCell>
                           <TableCell className="text-small text-muted-foreground">{when(c.unlockedAt)}<span className="block">{c.via === "list" ? "Approved list" : "Single unlock"}</span></TableCell>
                           <TableCell className="text-right">{listMenu([c.id])}</TableCell>

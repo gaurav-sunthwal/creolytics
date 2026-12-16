@@ -48,3 +48,6 @@ __pycache__/
 # Service-account keys (Firebase admin, KMS). Never commit.
 secrets/
 *-admin.json
+
+# local test database (backend/scripts/dev.py)
+/backend/.local-db/

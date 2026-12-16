@@ -1,6 +1,7 @@
 import {
-  createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
-  signInWithPopup, signOut, updateProfile,
+  createUserWithEmailAndPassword, getMultiFactorResolver, GoogleAuthProvider, multiFactor, sendEmailVerification, sendPasswordResetEmail,
+  signInWithEmailAndPassword, signInWithPopup, signOut, TotpMultiFactorGenerator, updateProfile, type MultiFactorError, type MultiFactorResolver,
+  type TotpSecret,
 } from "firebase/auth";
 import { appRole } from "@/config/site";
 import { api, getMe } from "@/lib/api";
@@ -68,6 +69,31 @@ async function friendly<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+/** Analysts and admins must sign in with an authenticator app. These steps come back from sign-in instead of an account. */
+export type SecondStep =
+  | { step: "code"; resolver: MultiFactorResolver }
+  | { step: "enroll"; secret: TotpSecret; qrUrl: string };
+
+const STAFF = appRole === "analyst" || appRole === "admin";
+// Local testing only: "0" skips setting up an authenticator, matching REQUIRE_2FA=0 on the API. The API still decides.
+const REQUIRE_2FA = process.env.NEXT_PUBLIC_REQUIRE_2FA !== "0";
+
+/** Signs in with email and password, or says which 2FA step comes next. */
+async function staffSignIn(email: string, password: string): Promise<SecondStep | Awaited<ReturnType<typeof enterPortal>>> {
+  const auth = firebaseAuth();
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (e) {
+    if ((e as { code?: string }).code !== "auth/multi-factor-auth-required") throw e;
+    return { step: "code", resolver: getMultiFactorResolver(auth, e as MultiFactorError) };
+  }
+  if (!REQUIRE_2FA) return enterPortal();
+  // Signed in with a password only: the account has no authenticator yet, so set one up now.
+  const user = auth.currentUser!;
+  const secret = await TotpMultiFactorGenerator.generateSecret(await multiFactor(user).getSession());
+  return { step: "enroll", secret, qrUrl: secret.generateQrCodeUrl(user.email ?? "account", "Creolytics") };
+}
+
 /** The API decides who someone is. An account for another portal is signed straight back out. */
 async function enterPortal() {
   const me = await getMe();
@@ -82,7 +108,23 @@ async function enterPortal() {
 /** Real sign-in through Firebase. Used when the Firebase settings are present. */
 export const firebaseAuthService = {
   google: () => friendly(signInWithPopup(firebaseAuth(), new GoogleAuthProvider()).then(enterPortal)),
-  email: (email: string, password: string) => friendly(signInWithEmailAndPassword(firebaseAuth(), email, password).then(enterPortal)),
+  email: (email: string, password: string) =>
+    friendly(STAFF ? staffSignIn(email, password) : signInWithEmailAndPassword(firebaseAuth(), email, password).then(enterPortal)),
+  /** The 6-digit code from the authenticator app, for an account that already has one. */
+  verifyCode: (resolver: MultiFactorResolver, code: string) =>
+    friendly((async () => {
+      const hint = resolver.hints.find((h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+      if (!hint) throw new Error("This account has no authenticator app. Ask an admin to reset your 2FA.");
+      await resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code));
+      return enterPortal();
+    })()),
+  /** Finishes setting up the authenticator, then signs out: the next sign-in asks for a code, which is what the API checks for. */
+  enroll: (secret: TotpSecret, code: string) =>
+    friendly((async () => {
+      const auth = firebaseAuth();
+      await multiFactor(auth.currentUser!).enroll(TotpMultiFactorGenerator.assertionForEnrollment(secret, code), "Authenticator app");
+      await signOut(auth);
+    })()),
   signUp: (f: { type: "Brand" | "Agency"; company: string; name: string; email: string; password: string }) =>
     friendly((async () => {
       const { user } = await createUserWithEmailAndPassword(firebaseAuth(), f.email, f.password);

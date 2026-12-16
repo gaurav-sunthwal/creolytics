@@ -42,10 +42,28 @@ class ClientCreator(Out):
     added_at: Ms
     status: str
     decided_at: Ms | None = None
+    estimated: list[str] = []
+    summary: str = ""
+    content_types: list[str] = []
+    brands: list[str] = []  # Named in their sponsored posts.
+    median_views: int | None = None
+    ad_views: int | None = None  # Median views of sponsored videos and of the rest. Null when there are too few of either.
+    normal_views: int | None = None
+    stats_at: Ms | None = None
+    score_parts: list[dict[str, Any]] = []  # [{key, points}], points null when not known.
+    audience: str | None = None  # clear | check | careful
+    best_for: list[str] = []  # Kinds of product that fit, from the AI.
+    avatar: str | None = None  # Their picture. Only after an unlock: a face names them.
+    usual: dict[str, Any] | None = None  # {views, engagement} that is usual for creators this size.
+    price_confirmed: bool = False  # The creator gave us this price themselves.
+    audience_shared: bool = False
+    shared: dict[str, Any] | None = None  # {at, audience} from the creator. Only after an unlock.
+    analysis: dict[str, Any] | None = None  # The full report (app.score.build). Only after an unlock.
     unlocked: bool
     email: str | None = None
     phone: str | None = None
     notes: str | None = None
+    manager: str | None = None  # Set after an unlock when the contact is the manager's, not the creator's.
 
 
 class ClientOut(Out):
@@ -83,6 +101,7 @@ class CreatorPage(Out):
 
 class CreatorDetail(Out):
     creator: ClientCreator
+    page: dict[str, Any] | None = None  # {bio, posts}: their public page. Only after an unlock.
     reported: bool
     benchmark: Benchmark | None
     similar: list[ClientCreator]
@@ -117,7 +136,7 @@ class SavedSearchOut(Out):
 
 
 class CreatorFull(Out):
-    """A creator with everything, for the analyst who added it and for admins."""
+    """A creator for the analyst who added it and for admins. Contacts are masked; admins reveal them one by one."""
 
     id: str
     name: str
@@ -146,10 +165,35 @@ class CreatorFull(Out):
     decided_at: Ms | None = None
     review_comment: str | None = None
     report: dict[str, Any] | None = None
+    youtube_url: str | None = None
+    niches: list[str] = []
+    sub_niche: str = ""
+    content_types: list[str] = []
+    state: str = ""
+    payment_types: list[str] = []
+    rate_card: dict[str, Any] = {}
+    collabs: list[dict[str, Any]] = []
+    consent: dict[str, Any] | None = None
+    stats_unavailable: str | None = None
+    flags: list[str] = []
+    field_comments: dict[str, str] = {}
+    # Masked, always: {type: "r••••@gmail.com"}. email and phone repeat the masked values for older screens.
+    contacts: dict[str, str] = {}
     email: str = ""
     phone: str = ""
     notes: str = ""
     dm_proof: str = ""
+    # Creators added from a link.
+    external_id: str | None = None
+    profile_url: str | None = None
+    website: str = ""
+    secondary_category: str = ""
+    summary: str = ""
+    metrics: dict[str, Any] | None = None
+    ai: dict[str, Any] | None = None
+    shared: dict[str, Any] | None = None
+    estimated: list[str] = []
+    stats_at: Ms | None = None
 
 
 class ListRequestOut(Out):

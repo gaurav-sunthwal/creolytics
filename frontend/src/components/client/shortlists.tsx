@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
-import { count, inr, when } from "@/lib/format";
+import { count, inr, isEstimate, when } from "@/lib/format";
 import { shortlistService } from "@/lib/services/lists";
 import { DEMO_CLIENT_ID } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -101,7 +101,7 @@ function ListPanel({ list, credits }: { list: List; credits: number }) {
               </>
             )}
           />
-          <p className="flex justify-between border-t bg-subtle px-5 py-3.5 text-small font-medium">One reel from each creator <span className="font-mono text-sm">{inr(list.creators.reduce((sum, c) => sum + c.ratePerReel, 0))}</span></p>
+          <p className="flex justify-between border-t bg-subtle px-5 py-3.5 text-small font-medium">One video from each creator{list.creators.some((c) => !c.ratePerReel) && " who shared a rate"}{list.creators.some((c) => isEstimate(c)) && ", with some estimates"} <span className="font-mono text-sm">{inr(list.creators.reduce((sum, c) => sum + c.ratePerReel, 0))}</span></p>
         </div>
       ) : (
         <Empty icon={ListChecks} title="This shortlist is empty" action={<Button asChild variant="outline"><Link href="/app/discover">Open Discover</Link></Button>}>Tick creators in Discover, then choose Add to shortlist.</Empty>

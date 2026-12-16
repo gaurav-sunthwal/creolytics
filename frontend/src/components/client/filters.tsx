@@ -1,11 +1,13 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Field } from "@/components/field";
 import { FilterPill } from "@/components/filter-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CATEGORIES, CITIES, GENDERS, LANGUAGES } from "@/data/mock/options";
+import { api, apiEnabled } from "@/lib/api";
 import { inrShort, num } from "@/lib/format";
 import type { Filters } from "@/types";
 
@@ -15,15 +17,22 @@ type NumberKey = { [K in keyof Filters]: Filters[K] extends number | null ? K : 
 const asNumber = (v: string) => (v === "" ? null : Number(v));
 const steps = (values: number[], label: (n: number) => string) => values.map((n) => ({ value: String(n), label: label(n) }));
 
+/** The categories that have live creators. */
+export function useCategories(): string[] {
+  const { data } = useQuery({ queryKey: ["categories"], queryFn: () => api<string[]>("/creators/categories"), enabled: apiEnabled });
+  return data ?? (apiEnabled ? [] : CATEGORIES);
+}
+
 /** The filters people reach for most, always visible. */
 export function QuickFilters({ f, set }: { f: Filters; set: Set }) {
+  const categories = useCategories();
   return (
     <>
-      <FilterPill label="Category" value={f.category} options={CATEGORIES} onChange={(category) => set({ category })} />
+      <FilterPill label="Category" value={f.category} options={categories} onChange={(category) => set({ category })} />
       <FilterPill label="City" value={f.city} options={CITIES} onChange={(city) => set({ city })} />
       <FilterPill label="Language" value={f.language} options={LANGUAGES} onChange={(language) => set({ language })} />
-      <FilterPill label="Reel price" value={f.maxPrice?.toString() ?? ""} options={withCurrent(f.maxPrice, steps([5e3, 1e4, 25e3, 5e4, 1e5], (n) => `Under ${inrShort(n)}`), (n) => `Under ${inrShort(n)}`)} onChange={(v) => set({ maxPrice: asNumber(v) })} />
-      <FilterPill label="Quality" value={f.minQuality?.toString() ?? ""} options={withCurrent(f.minQuality, steps([60, 70, 80, 90], (n) => `${n} or higher`), (n) => `${n} or higher`)} onChange={(v) => set({ minQuality: asNumber(v) })} />
+      <FilterPill label="Price" value={f.maxPrice?.toString() ?? ""} options={withCurrent(f.maxPrice, steps([5e3, 1e4, 25e3, 5e4, 1e5], (n) => `Under ${inrShort(n)}`), (n) => `Under ${inrShort(n)}`)} onChange={(v) => set({ maxPrice: asNumber(v) })} />
+      <FilterPill label="Score" value={f.minQuality?.toString() ?? ""} options={withCurrent(f.minQuality, steps([60, 70, 80, 90], (n) => `${n} or higher`), (n) => `${n} or higher`)} onChange={(v) => set({ minQuality: asNumber(v) })} />
     </>
   );
 }
@@ -44,6 +53,7 @@ export function activeFilters(f: Filters): { label: string; clear: Partial<Filte
   add(f.minEngagement, `${f.minEngagement}%+ engagement`, { minEngagement: null });
   add(f.maxFake, `Under ${f.maxFake}% fake`, { maxFake: null });
   add(f.minPrice, `From ${inrShort(f.minPrice ?? 0)}`, { minPrice: null });
+  add(f.clear, "No warning signs", { clear: false });
   add(f.rising, "Rising", { rising: false });
   add(f.recent, "Verified in 30 days", { recent: false });
   return out;
@@ -65,7 +75,7 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
       </div>
     </fieldset>
   );
-  const toggle = (key: "rising" | "recent", label: string, note: string) => (
+  const toggle = (key: "rising" | "recent" | "clear", label: string, note: string) => (
     <label className="flex cursor-pointer items-start gap-3">
       <input type="checkbox" checked={f[key]} onChange={(e) => set({ [key]: e.target.checked })} className="focus-ring mt-1 size-4 accent-primary" />
       <span><span className="block text-sm font-medium">{label}</span><span className="block text-small text-muted-foreground">{note}</span></span>
@@ -87,9 +97,10 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
             {number("maxPrice", "Reel price to (₹)", "50000")}
             {number("minViews", "Reel views from", "10000")}
             {number("minEngagement", "Engagement from (%)", "3")}
-            {number("maxFake", "Fake followers up to (%)", "15", 100)}
-            {number("minQuality", "Quality from", "70", 100)}
+            {!apiEnabled && number("maxFake", "Fake followers up to (%)", "15", 100)}
+            {number("minQuality", "Score from", "70", 100)}
           </div>
+          {toggle("clear", "No warning signs", "No marks of bought followers, likes or views")}
           {toggle("rising", "Rising creators only", "Grew 8% or more in the last 30 days")}
           {toggle("recent", "Verified in the last 30 days", "Rates and contact checked recently")}
         </div>

@@ -1,5 +1,7 @@
 import json
+import threading
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -10,11 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import DEV_AUTH, FIREBASE_CREDENTIALS
-from app.db import get_db
-from app.models import Analyst, Client, Member, Profile, Settings
+from app.config import DEV_AUTH, FIREBASE_CREDENTIALS, REQUIRE_2FA, STAFF_IDLE_MINUTES
+from app.db import get_db, set_rls
+from app.models import Analyst, AuditEvent, Client, Member, Profile, Settings
+from app.views import alert, audit
 
 _firebase: firebase_admin.App | None = None
+_firebase_lock = threading.Lock()
 Db = Annotated[Session, Depends(get_db)]
 
 
@@ -23,17 +27,22 @@ def _verify(token: str) -> dict:
     if DEV_AUTH and token.startswith("dev:"):
         # Local only: any uid, with a phone so OTP-gated routes work.
         uid = token[4:]
-        return {"uid": uid, "phone_number": "+910000000000", "email": f"{uid}@dev.example", "email_verified": True}
+        return {"uid": uid, "phone_number": "+910000000000", "email": f"{uid}@dev.example", "email_verified": True, "dev": True}
     if not FIREBASE_CREDENTIALS:
         raise HTTPException(503, "Sign-in isn't set up. Add FIREBASE_CREDENTIALS.")
     # The JSON itself (as on Render) or a path to the key file (local: secrets/firebase-admin.json).
     raw = FIREBASE_CREDENTIALS.strip()
     cert = json.loads(raw) if raw.startswith("{") else str(Path(__file__).resolve().parent.parent / raw)
-    _firebase = _firebase or firebase_admin.initialize_app(credentials.Certificate(cert))
+    with _firebase_lock:  # The first requests after a start arrive together, and a second initialize_app raises.
+        _firebase = _firebase or firebase_admin.initialize_app(credentials.Certificate(cert))
     try:
         return fb_auth.verify_id_token(token, app=_firebase)
     except (ValueError, fb_exceptions.FirebaseError):
         raise HTTPException(401, "Your session has expired. Sign in again.")
+
+
+INVITE_TTL = timedelta(hours=48)
+STAFF = ("analyst", "admin")
 
 
 def _first_sign_in(db: Session, claims: dict) -> Profile:
@@ -41,7 +50,8 @@ def _first_sign_in(db: Session, claims: dict) -> Profile:
     uid, name = claims["uid"], claims.get("name")
     # Only a verified email may claim an invite, or anyone could sign up as an invited analyst.
     email = (claims.get("email") or "").lower() if claims.get("email_verified") else ""
-    if email and (analyst := db.scalar(select(Analyst).where(Analyst.email == email))):
+    analyst = db.scalar(select(Analyst).where(Analyst.email == email, Analyst.status == "invited")) if email else None
+    if analyst and analyst.invited_at and analyst.invited_at >= datetime.now(timezone.utc) - INVITE_TTL:
         analyst.status = "active"
         return Profile(uid=uid, email=email, name=analyst.name, role="analyst")
     if email and (member := db.scalar(select(Member).where(Member.email == email, Member.status == "invited"))):
@@ -72,7 +82,36 @@ def current_profile(request: Request, db: Db) -> Profile:
     if claims.get("phone_number") and profile.phone != claims["phone_number"]:
         profile.phone = claims["phone_number"]
         db.commit()
+    # Checked on every request, so suspending someone ends all their sessions at once.
+    if profile.status == "suspended":
+        raise HTTPException(403, "Your account is suspended.")
+    if profile.role in STAFF:
+        _staff_session(db, profile, claims, request)
+    set_rls(db, profile.role, profile.uid)
     return profile
+
+
+def _staff_session(db: Session, profile: Profile, claims: dict, request: Request) -> None:
+    """2FA, the idle timeout and new-device alerts for analysts and admins."""
+    dev = DEV_AUTH and claims.get("dev")
+    if REQUIRE_2FA and not dev and not claims.get("firebase", {}).get("sign_in_second_factor"):
+        raise HTTPException(403, "Sign in with your authenticator app (2FA) to use the portal.")
+    now = datetime.now(timezone.utc)
+    auth_at = datetime.fromtimestamp(claims["auth_time"], timezone.utc) if "auth_time" in claims else now
+    idle = timedelta(minutes=STAFF_IDLE_MINUTES)
+    if profile.last_seen_at and now - profile.last_seen_at > idle and auth_at <= profile.last_seen_at:
+        raise HTTPException(401, f"You were signed out after {STAFF_IDLE_MINUTES} minutes without activity. Sign in again.")
+    if not profile.last_auth_at or auth_at > profile.last_auth_at:
+        ua = request.headers.get("user-agent", "")[:400]
+        known = db.scalar(select(AuditEvent.id).where(AuditEvent.actor_id == profile.uid, AuditEvent.action == "Signed in", AuditEvent.user_agent == ua).limit(1))
+        audit(db, profile.name or profile.email or profile.uid, profile.role, "Signed in", ua or "unknown device", request=request, actor_id=profile.uid)
+        if profile.last_auth_at and not known:
+            alert(db, "New device sign-in", f"{profile.name or profile.email} signed in from a new device: {ua or 'unknown'}", request=request)
+        profile.last_auth_at = auth_at
+    if not profile.last_seen_at or now - profile.last_seen_at > timedelta(minutes=1) or profile.last_auth_at == auth_at:
+        profile.last_seen_at = now
+    if db.dirty or db.new:
+        db.commit()
 
 
 CurrentProfile = Annotated[Profile, Depends(current_profile)]
@@ -84,15 +123,25 @@ def current_client(profile: CurrentProfile, db: Db) -> tuple[Profile, Client]:
     return profile, db.get(Client, profile.client_id)
 
 
-def current_analyst(profile: CurrentProfile) -> Profile:
+def _denied(db: Session, profile: Profile, request: Request, message: str):
+    """Logs and alerts on a wrong-role request, then refuses it."""
+    db.rollback()
+    who = profile.name or profile.email or profile.uid
+    audit(db, who, profile.role, "Permission denied", f"{request.method} {request.url.path}", request=request, actor_id=profile.uid)
+    alert(db, "Permission denied", f"{who} ({profile.role}) tried {request.method} {request.url.path}", request=request)
+    db.commit()
+    raise HTTPException(403, message)
+
+
+def current_analyst(profile: CurrentProfile, db: Db, request: Request) -> Profile:
     if profile.role != "analyst":
-        raise HTTPException(403, "Only analysts can do this.")
+        _denied(db, profile, request, "Only analysts can do this.")
     return profile
 
 
-def current_admin(profile: CurrentProfile) -> Profile:
+def current_admin(profile: CurrentProfile, db: Db, request: Request) -> Profile:
     if profile.role != "admin":
-        raise HTTPException(403, "Only admins can do this.")
+        _denied(db, profile, request, "Only admins can do this.")
     return profile
 
 

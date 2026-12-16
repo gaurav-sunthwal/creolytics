@@ -4,7 +4,7 @@ import type { ClientCreator, Filters, Sort } from "../types/index.ts";
 export const noFilters: Filters = {
   q: "", category: "", city: "", tier: "", language: "", gender: "",
   minFollowers: null, maxFollowers: null, minViews: null, minEngagement: null, maxFake: null, minQuality: null,
-  minPrice: null, maxPrice: null, rising: false, recent: false,
+  minPrice: null, maxPrice: null, rising: false, recent: false, clear: false,
 };
 
 const CITY_ALIASES: Record<string, string> = { bangalore: "Bengaluru", bombay: "Mumbai", calcutta: "Kolkata", madras: "Chennai", cochin: "Kochi" };
@@ -86,6 +86,7 @@ export function searchCreators(creators: ClientCreator[], f: Filters, sort: Sort
         max(c.fakeFollowerPct, filters.maxFake) &&
         min(c.qualityScore, filters.minQuality) &&
         min(c.ratePerReel, filters.minPrice) && max(c.ratePerReel, filters.maxPrice) &&
+        (!filters.clear || (c.fakeFollowerPct ?? 100) <= 15) &&
         (!filters.rising || c.isRising) &&
         (!filters.recent || now - c.lastVerifiedAt <= 30 * 86_400_000)
       );
