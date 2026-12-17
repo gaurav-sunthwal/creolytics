@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ListChecks, MoreHorizontal, Pencil, Plus, Send, StickyNote, Trash2, X } from "lucide-react";
-import { useSession } from "@/components/app-provider";
+import { useClient } from "@/components/app-provider";
 import { StatusChip } from "@/components/badges";
 import { CreatorTable } from "@/components/client/creator-table";
 import { NewListDialog, RequestDialog } from "@/components/client/dialogs";
@@ -19,14 +19,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { count, inr, isEstimate, when } from "@/lib/format";
 import { shortlistService } from "@/lib/services/lists";
-import { DEMO_CLIENT_ID } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 type List = Awaited<ReturnType<typeof shortlistService.all>>[number];
 
 export function Shortlists() {
   const query = useQuery({ queryKey: ["lists"], queryFn: shortlistService.all });
-  const credits = useSession()?.data.clients.find((c) => c.id === DEMO_CLIENT_ID)?.credits ?? 0;
+  const credits = useClient()?.credits ?? 0;
   const selected = useSearchParams().get("list");
   const [creating, setCreating] = useState(false);
 

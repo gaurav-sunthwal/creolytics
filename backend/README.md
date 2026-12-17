@@ -13,9 +13,8 @@ uv run python -m scripts.dev    # http://localhost:8000, docs at /docs
 This uses a local test database in `backend/.local-db`, with no sample data. What you add stays between runs; delete the
 folder to start again. The `TEST_*` logins from `.env` work in the analyst and admin apps. Starting `uvicorn` or `fastapi dev` directly uses the `DATABASE_URL` in `.env` instead.
 
-With `DEV_AUTH=1`, call the API as a seeded user: `Authorization: Bearer dev:dev-client` (or `dev-analyst`, `dev-admin`).
-The frontend does this for you when its `.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:8000` and `NEXT_PUBLIC_DEV_AUTH=1`:
-the role you pick on the demo sign-in page becomes the dev user.
+The apps sign in through Firebase, also locally. Set `NEXT_PUBLIC_API_URL=http://localhost:8000` and the `NEXT_PUBLIC_FIREBASE_*` keys in each app's `.env.local`.
+With `DEV_AUTH=1` a script can call the API as any profile in the database: `Authorization: Bearer dev:<uid>`. The tests use this.
 
 ## Tests
 

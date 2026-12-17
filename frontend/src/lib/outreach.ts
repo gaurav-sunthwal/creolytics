@@ -20,7 +20,7 @@ export function saveProduct(p: Product) {
   } catch {} // Storage can be blocked. The form still works, it just forgets.
 }
 
-export function outreachMessage({ name, company, product, category, platform, link, manager }: { name: string; company: string; product: Product; category: string; platform?: string; link: string | null; manager?: string | null }) {
+export function outreachMessage({ name, company, product, category, platform, link, manager }: { name: string; company: string; product: Product; category: string; platform?: string; link: string | null; manager?: boolean }) {
   const video = platform === "youtube" ? "video" : "reel";
   const first = name.split(" ")[0];
   // A manager reads the message about the creator, not to them.

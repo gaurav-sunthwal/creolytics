@@ -13,7 +13,7 @@ from firebase_admin import auth as fb_auth
 from app import contacts as vault, intake
 from app.auth import AdminMe, Db, load_settings, require, self_managed
 from app.creator_input import CreatorPatch, apply, handle_taken, set_category
-from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, CreatorAccount, Deal, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock
+from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, CreatorAccount, Deal, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock, WebsiteMessage
 from app.platforms import ADAPTERS
 from app.routers.account import flagged_clients
 from app.rules import peak_per_hour
@@ -44,7 +44,7 @@ def overview(_: AdminMe, db: Db):
         "pendingLists": db.scalar(select(func.count()).select_from(ListRequest).where(ListRequest.status == "pending")),
         "clients": db.scalar(select(func.count()).select_from(Client)),
         "creditsSpent": db.scalar(select(func.count()).select_from(Unlock)),
-        "flagged": [ClientOut.model_validate(c) for c, _ in flagged_clients(db)],
+        "flagged": [{**ClientOut.model_validate(c).model_dump(by_alias=True), "peak": peak} for c, peak in flagged_clients(db)],
         "revenue": [{"month": label(y, m), "value": (paid.get((y, m)) or 0) / 100} for y, m in months],
         "signups": [{"month": label(y, m), "value": signups.get((y, m), 0)} for y, m in months],
         "byCategory": [{"name": n, "count": c} for n, c in db.execute(
@@ -524,6 +524,24 @@ class SettingsIn(BaseModel):
     youtubeEngagement: bool | None = None  # noqa: N815
     templates: list[TemplateIn] | None = Field(default=None, max_length=30)
     guidelines: str | None = Field(default=None, max_length=20_000)
+
+
+@router.get("/messages")
+def messages(_: AdminMe, db: Db):
+    """From the website's contact and demo forms. Waiting ones first."""
+    # shortcut: the newest 200. Add paging when that isn't enough.
+    rows = db.scalars(select(WebsiteMessage).order_by(WebsiteMessage.done_at.is_not(None), WebsiteMessage.at.desc()).limit(200))
+    return [{"id": m.id, "kind": m.kind, "name": m.name, "email": m.email, "company": m.company, "message": m.message, "wanted": m.wanted, "at": ms(m.at), "done": m.done_at is not None} for m in rows]
+
+
+@router.post("/messages/{message_id}/done", status_code=204)
+def message_done(message_id: str, me: AdminMe, db: Db, request: Request):
+    if not (m := db.get(WebsiteMessage, message_id)):
+        raise HTTPException(404, "This message doesn't exist.")
+    if not m.done_at:
+        m.done_at = datetime.now(timezone.utc)
+        log(db, me.name or "Admin", "admin", "Website message answered", m.name, request)
+        db.commit()
 
 
 @router.get("/settings")

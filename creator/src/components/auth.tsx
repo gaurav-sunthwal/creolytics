@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AtSign, MailCheck } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { Field } from "@/components/field";
 import { Empty, PageSkeleton } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -37,8 +38,8 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
       {(firebaseEnabled || instagram.data?.url) && <div className="my-6 flex items-center gap-4 text-small text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with email</div>}
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); google.reset(); email.mutate(); }}>
         {signup && <Field id="name" label="Your name"><Input id="name" required autoComplete="name" maxLength={100} value={f.name} onChange={set("name")} /></Field>}
-        <Field id="email" label="Email"><Input id="email" type="email" required autoComplete="email" maxLength={320} value={f.email} onChange={set("email")} /></Field>
-        <Field id="password" label="Password" hint={signup ? "At least 8 characters" : undefined}><Input id="password" type="password" required minLength={signup ? 8 : undefined} autoComplete={signup ? "new-password" : "current-password"} value={f.password} onChange={set("password")} /></Field>
+        <Field id="email" label="Email"><Input id="email" type="email" placeholder="you@company.com" required autoComplete="email" maxLength={320} value={f.email} onChange={set("email")} /></Field>
+        <Field id="password" label="Password" hint={signup ? "At least 8 characters" : undefined}><PasswordInput id="password" required minLength={signup ? 8 : undefined} autoComplete={signup ? "new-password" : "current-password"} value={f.password} onChange={set("password")} /></Field>
         {error && <p role="alert" className="text-small text-destructive">{error.message}</p>}
         <Button type="submit" size="lg" variant={instagram.data?.url ? "outline" : "default"} className="w-full" loading={email.isPending} disabled={busy}>{signup ? "Create a free account" : "Log in"}</Button>
       </form>
@@ -65,7 +66,7 @@ export function ForgotForm() {
       <h1 className="text-[32px] leading-tight">Reset your password</h1>
       <p className="mt-2 text-body">Enter your email and we&apos;ll send you a link. If you joined with Instagram or Google, there is no password: use that button instead.</p>
       <form className="mt-7 space-y-5" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
-        <Field id="email" label="Email"><Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field id="email" label="Email"><Input id="email" type="email" placeholder="you@company.com" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Button type="submit" className="w-full" loading={send.isPending}>Send reset link</Button>
       </form>
       <p className="mt-6 text-small"><Link href="/login" className={textLink}>Back to log in</Link></p>

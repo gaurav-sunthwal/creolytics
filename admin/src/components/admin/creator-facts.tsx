@@ -8,7 +8,6 @@ import { ago, day, full, num, pct, rate } from "@/lib/format";
 import type { Creator } from "@/types";
 import type { CollectionSettings, Entry } from "@/types/portal";
 
-/** Everything but the basics is missing on the in-browser demo data. */
 export type AnyCreator = Creator & Partial<Entry>;
 
 export const platformName = (p = "instagram") => (p === "youtube" ? "YouTube" : "Instagram");

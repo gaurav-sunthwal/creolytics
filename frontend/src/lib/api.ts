@@ -1,24 +1,14 @@
 import { signOut } from "firebase/auth";
-import { getSnapshot, setRole } from "@/lib/db";
-import { firebaseAuth, firebaseEnabled } from "@/lib/firebase";
+import { setRole } from "@/lib/session";
+import { firebaseAuth } from "@/lib/firebase";
 import type { Client, Settings } from "@/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
-/** True when a backend is configured. Without one the app keeps running on the in-browser demo data. */
-export const apiEnabled = !!API_URL;
-
-// Without Firebase settings (local demo only): signs in as the seeded dev user for the role picked on the demo
-// sign-in page. Production builds compile this to false.
-const DEV_AUTH = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_AUTH === "1";
 async function getToken(): Promise<string | undefined> {
-  if (firebaseEnabled) {
-    const auth = firebaseAuth();
-    await auth.authStateReady(); // On a fresh page load the saved sign-in takes a moment to come back.
-    return auth.currentUser?.getIdToken(); // Refreshed by Firebase before it expires.
-  }
-  const role = DEV_AUTH ? getSnapshot().role : null;
-  return role ? `dev:dev-${role}` : undefined;
+  const auth = firebaseAuth();
+  await auth.authStateReady(); // On a fresh page load the saved sign-in takes a moment to come back.
+  return auth.currentUser?.getIdToken(); // Refreshed by Firebase before it expires.
 }
 
 /** The sign-in behind a refused request is over, so the app must ask for a new one instead of failing on every page. */
@@ -33,6 +23,7 @@ type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; json?: un
 
 /** Calls the API. Throws an Error whose message is safe to show in a toast. */
 export async function api<T>(path: string, { method = "GET", json, query }: Options = {}): Promise<T> {
+  if (!API_URL) throw new Error("NEXT_PUBLIC_API_URL isn't set.");
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== "" && v !== false) params.set(k, String(v));
   const token = await getToken();
@@ -49,7 +40,7 @@ export async function api<T>(path: string, { method = "GET", json, query }: Opti
   } catch {
     throw new Error("Can't reach the server. Check your connection and try again.");
   }
-  if (res.status === 401 && firebaseEnabled) await endSession(token);
+  if (res.status === 401) await endSession(token);
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   // FastAPI puts our messages in `detail` as text; validation errors are a list, which isn't fit to show.

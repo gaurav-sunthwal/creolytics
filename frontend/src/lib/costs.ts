@@ -68,7 +68,7 @@ const item = (what: string, low: number, high = low): Item => ({ what, low, high
 
 /** What the bill looks like as the product grows. */
 export const stages: { name: string; who: string; items: Item[] }[] = [
-  { name: "Building and demo", who: "No paying clients, up to 1,000 visitors a day", items: [] },
+  { name: "Before the first paying client", who: "No paying clients, up to 1,000 visitors a day", items: [] },
   {
     name: "First paying clients",
     who: "Up to about 30 clients, 1,000 visitors a day",

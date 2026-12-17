@@ -8,7 +8,7 @@ import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
 import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { demoUsers } from "@/config/site";
+import { roles } from "@/config/site";
 import { useAction } from "@/hooks/use-action";
 import { toCsv } from "@/lib/csv";
 import { count, day } from "@/lib/format";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import type { AuditEvent } from "@/types";
 
 const PAGE = 30;
-const ROLES: Record<AuditEvent["role"], string> = { client: demoUsers.client.title, analyst: demoUsers.analyst.title, admin: demoUsers.admin.title, creator: "Creator", system: "System" };
+const ROLES: Record<AuditEvent["role"], string> = { client: roles.client.title, analyst: roles.analyst.title, admin: roles.admin.title, creator: "Creator", system: "System" };
 const PERIODS = [{ value: "1", label: "Last 24 hours" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }];
 const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
 

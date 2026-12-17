@@ -16,11 +16,11 @@ test("a website link keeps its own parameters", () => {
 });
 
 test("the message asks for the label, the rights and the price", () => {
-  const text = outreachMessage({ name: "Riddhi Malvankar", company: "Tara & Thread", product: { name: "a saree app", link: "shop.example", offer: "" }, category: "Fashion", link: "https://shop.example/?utm_content=r" });
-  for (const part of ["Hi Riddhi", "Tara & Thread", "a saree app", "Paid partnership", "our own ads", "price", "utm_content=r"]) assert.ok(text.includes(part), part);
+  const text = outreachMessage({ name: "Riddhi Malvankar", company: "Acme", product: { name: "a saree app", link: "shop.example", offer: "" }, category: "Fashion", link: "https://shop.example/?utm_content=r" });
+  for (const part of ["Hi Riddhi", "Acme", "a saree app", "Paid partnership", "our own ads", "price", "utm_content=r"]) assert.ok(text.includes(part), part);
 });
 
 test("a message to a manager talks about the creator", () => {
-  const text = outreachMessage({ name: "Ashish C", company: "Us", product: { name: "an app", link: "", offer: "" }, category: "Comedy", link: null, manager: "Kunal" });
+  const text = outreachMessage({ name: "Ashish C", company: "Us", product: { name: "an app", link: "", offer: "" }, category: "Comedy", link: null, manager: true });
   assert.ok(text.startsWith("Hi, I'm from Us, and I'd like to work with Ashish C.") && text.includes("Would Ashish make one reel showing how they use it?") && !/\byour (comedy|followers)/.test(text));
 });

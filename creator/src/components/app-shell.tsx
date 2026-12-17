@@ -30,39 +30,46 @@ const nav = [
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
-    <div className="flex h-full flex-col p-3">
-      <Link href="/home" aria-label="Home" onClick={onNavigate} className="focus-ring flex h-11 items-center rounded-lg px-2.5"><Logo /></Link>
-      <nav aria-label="Pages" className="mt-5 space-y-0.5">
+    <div className="flex min-h-full flex-col bg-white px-3 pt-4">
+      <Link href="/home" aria-label="Home" onClick={onNavigate} className="focus-ring flex h-12 items-center rounded-lg px-3"><Logo className="text-xl" /></Link>
+      <nav aria-label="Pages" className="mt-6 space-y-1">
         {nav.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
-            <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn("focus-ring touch-target flex min-h-10 items-center gap-3 rounded-full border border-transparent px-3 text-sm font-medium text-body transition-colors hover:text-foreground", active && "border-border bg-card text-primary hover:text-primary")}>
+            <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn("focus-ring touch-target flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-body transition-colors hover:bg-secondary hover:text-foreground", href === "/profile" && "mt-5", active && "bg-primary text-white hover:bg-primary hover:text-white")}>
               <Icon className="size-[18px]" strokeWidth={1.75} /> {label}
             </Link>
           );
         })}
       </nav>
+      <div aria-hidden className="mt-auto -mx-3 h-36 shrink-0 [@media(max-height:800px)]:hidden bg-[url(/backwaters.svg)] bg-cover bg-center opacity-80 mask-t-from-50% mask-b-from-90%" />
     </div>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const current = nav.find(item => item.href === pathname) ?? nav.find(item => item.href !== nav[0].href && pathname.startsWith(item.href + "/"));
   const [menu, setMenu] = useState(false);
   const { data: me } = useSession();
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh bg-secondary/30 print:bg-white">
       <a href="#content" className="sr-only z-50 rounded-lg bg-dark px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
-      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-60 shrink-0 overflow-y-auto border-r bg-subtle lg:block print:hidden"><SideNav /></aside>
+      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r bg-white lg:block print:hidden"><SideNav /></aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:px-6 print:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-white/95 px-2 backdrop-blur-md sm:px-6 lg:px-9 print:hidden">
           <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setMenu(true)}><Menu /></Button>
           <Link href="/home" aria-label="Home" className="focus-ring rounded-lg lg:hidden"><Logo /></Link>
+          <div className="mr-5 hidden shrink-0 items-center gap-3 text-sm lg:flex">
+            <span className="text-muted-foreground">Creator workspace</span>
+            {current && <><span aria-hidden className="text-border-strong">/</span><span className="font-medium">{current.label}</span></>}
+          </div>
           {me && <div className="ml-auto flex items-center gap-1 sm:gap-2"><Notifications /><UserMenu /></div>}
         </header>
-        <main id="content" className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10"><Gate>{children}</Gate></main>
+        <main id="content" className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 lg:px-9 lg:py-8"><Gate>{children}</Gate></main>
       </div>
       <Sheet open={menu} onOpenChange={setMenu}>
-        <SheetContent side="left" className="w-72 gap-0 bg-subtle">
+        <SheetContent side="left" className="w-72 gap-0 overflow-y-auto bg-white">
           <SheetTitle className="sr-only">Menu</SheetTitle><SheetDescription className="sr-only">Pages</SheetDescription>
           <SideNav onNavigate={() => setMenu(false)} />
         </SheetContent>

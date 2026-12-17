@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiEnabled } from "@/lib/api";
 import { toast } from "sonner";
 
 type Message = string | { title: string; description?: string };
@@ -14,8 +13,7 @@ export function useAction<Args extends unknown[], Result>(
     mutationFn: (args: Args) => fn(...args),
     onSuccess: (result, args) => {
       // Refetches only what is on screen; everything else is marked stale and reloads when it is next shown.
-      // The demo data refreshes itself through the provider instead.
-      if (apiEnabled) void queries.invalidateQueries();
+      void queries.invalidateQueries();
       const message = success?.(result, ...args);
       if (typeof message === "string") toast.success(message);
       else if (message) toast.success(message.title, { description: message.description });

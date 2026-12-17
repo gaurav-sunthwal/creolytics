@@ -30,15 +30,10 @@ def main() -> None:
     os.environ["DEV_AUTH"] = "1"
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
 
-    from sqlalchemy import text
-
     from app.db import engine
+    from app.seed import main as add_settings
 
-    with engine.connect() as db:
-        empty = not db.scalar(text("SELECT count(*) FROM settings"))
-    if empty:
-        settings = subprocess.run(["node", "--no-warnings", "scripts/seed-data.ts", "0"], check=True, capture_output=True).stdout
-        subprocess.run([sys.executable, "-m", "app.seed"], input=settings, check=True)
+    add_settings()
     if os.environ.get("TEST_ANALYST_EMAIL"):
         from scripts.create_test_staff import main as add_test_logins
 

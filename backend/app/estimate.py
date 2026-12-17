@@ -21,7 +21,7 @@ AFFILIATE = re.compile(r"\b(?:use|with) (?:my )?(?:code|coupon)\b|\baffiliate\b|
 GIFTED = re.compile(r"#gifted|\bgifted\b|\bbarter\b", re.I)
 
 
-def _tidy(n: float) -> int:
+def tidy(n: float) -> int:
     """Two significant figures: anything finer would look more exact than it is."""
     step = 10 ** (int(math.log10(n)) - 1)
     return round(n / step) * step
@@ -39,7 +39,7 @@ def _between(table: dict, followers: int) -> tuple[float, float]:
 
 def typical_rates(platform: str, followers: int) -> dict[str, dict]:
     base = _between(YOUTUBE if platform == "youtube" else REEL, followers)
-    return {k: {"min": _tidy(base[0] * SHARE_OF_REEL.get(k, 1)), "max": _tidy(base[1] * SHARE_OF_REEL.get(k, 1))} for k in KEYS[platform]}
+    return {k: {"min": tidy(base[0] * SHARE_OF_REEL.get(k, 1)), "max": tidy(base[1] * SHARE_OF_REEL.get(k, 1))} for k in KEYS[platform]}
 
 
 def fill_rates(c: Creator) -> None:
@@ -62,7 +62,7 @@ def sync_rates(c: Creator) -> None:
         r = (c.rate_card or {}).get(key)
         if r:
             middle = f"rate.{key}" in (c.estimated or []) and r["min"] and r["max"]
-            setattr(c, column, _tidy((r["min"] + r["max"]) / 2) if middle else r["min"] or r["max"] or 0)
+            setattr(c, column, tidy((r["min"] + r["max"]) / 2) if middle else r["min"] or r["max"] or 0)
         elif c.external_id:
             setattr(c, column, 0)
 

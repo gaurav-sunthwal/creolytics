@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, children, actions }: { title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="display text-[clamp(1.75rem,1.5rem+1vw,2.25rem)] leading-[1.1]">{title}</h1>
-        {children && <p className="mt-1 max-w-prose text-body">{children}</p>}
+    <div className="mb-7 flex flex-wrap items-center justify-between gap-5">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <h1 className="display text-[clamp(1.85rem,1.45rem+1.3vw,2.6rem)] leading-[1.1]">{title}</h1>
+        {children && <p className="mt-2 max-w-prose text-[15px] text-body">{children}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -22,11 +22,11 @@ export function Panel({ title, note, actions, className, children }: {
   title?: string; note?: string; actions?: React.ReactNode; className?: string; children?: React.ReactNode;
 }) {
   return (
-    <section className={cn("overflow-hidden rounded-2xl border bg-card", className)}>
+    <section className={cn("min-w-0 overflow-hidden rounded-2xl border bg-card", className)}>
       {title && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4">
           <div>
-            <h2 className="display text-[17px] leading-snug">{title}</h2>
+            <h2 className="display text-[19px] leading-snug">{title}</h2>
             {note && <p className="mt-0.5 text-small text-muted-foreground">{note}</p>}
           </div>
           {actions}
@@ -37,28 +37,31 @@ export function Panel({ title, note, actions, className, children }: {
   );
 }
 
-export function Stat({ label, value, note, suffix, children }: { label: string; value: number | string; note?: React.ReactNode; suffix?: string; children?: React.ReactNode }) {
+export function Stat({ label, value, note, suffix, children, icon: Icon, featured }: { featured?: boolean; icon?: LucideIcon; label: string; value: number | string; note?: React.ReactNode; suffix?: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border bg-card p-4 transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lift sm:p-5">
-      <dt className="text-small text-muted-foreground">{label}</dt>
-      <dd className="display mt-2 flex h-10 items-center text-[32px] leading-none">
+    <div className={cn("min-w-0 rounded-2xl border bg-card p-4 sm:p-5", featured && "border-transparent bg-primary text-white [&_dt]:text-white [&_dd]:text-white [&_[role=progressbar]]:bg-white/25 [&_[role=progressbar]>div]:bg-secondary")}>
+      <dt className="flex min-h-10 items-start justify-between gap-2 text-sm font-medium text-body xl:min-h-6">
+        {label}
+        {Icon && <Icon aria-hidden className="size-[18px] shrink-0 opacity-80 max-sm:hidden" strokeWidth={1.75} />}
+      </dt>
+      <dd className="display mt-1 flex min-h-10 items-center text-[clamp(1.55rem,2.6vw,2.2rem)] leading-none [overflow-wrap:anywhere]">
         {typeof value === "number" ? <NumberFlow value={value} locales="en-IN" suffix={suffix} /> : value}
       </dd>
-      {note && <dd className="mt-1 text-small text-muted-foreground">{note}</dd>}
+      {note && <dd className="mt-2 text-small text-muted-foreground">{note}</dd>}
       {children && <dd className="mt-2">{children}</dd>}
     </div>
   );
 }
 
-/** One bordered strip of numbers. */
+/** Two columns on small screens and four when the workspace has room. */
 export function Stats({ children }: { children: React.ReactNode }) {
-  return <dl className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{children}</dl>;
+  return <dl className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:max-lg:grid-cols-4 xl:grid-cols-4">{children}</dl>;
 }
 
 export function Meter({ value, max, label, tone = "primary" }: { value: number; max: number; label: string; tone?: "primary" | "danger" }) {
   const share = max ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-1.5 overflow-hidden rounded-full bg-muted">
+    <div role="progressbar" aria-label={label} aria-valuenow={Math.min(value, max)} aria-valuemin={0} aria-valuemax={max} className="h-2 overflow-hidden rounded-full bg-muted">
       <div className={cn("h-full origin-left rounded-full transition-[width] duration-700 ease-out", tone === "danger" ? "bg-destructive" : "bg-primary")} style={{ width: `${share}%` }} />
     </div>
   );

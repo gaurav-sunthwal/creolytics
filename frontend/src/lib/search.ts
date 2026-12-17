@@ -1,5 +1,5 @@
-import { CATEGORIES, CITIES, LANGUAGES } from "../data/mock/options.ts";
-import type { ClientCreator, Filters, Sort } from "../types/index.ts";
+import { CATEGORIES, CITIES, LANGUAGES } from "../config/options.ts";
+import type { Filters } from "../types/index.ts";
 
 export const noFilters: Filters = {
   q: "", category: "", city: "", tier: "", language: "", gender: "",
@@ -50,46 +50,3 @@ export function parseQuery(text: string): Partial<Filters> {
   return out;
 }
 
-const SORTS: Record<Sort, (a: ClientCreator, b: ClientCreator) => number> = {
-  // Good records first, with a nudge for recently checked and fast-growing creators.
-  relevance: (a, b) => weight(b) - weight(a),
-  followers: (a, b) => b.followers - a.followers,
-  engagement: (a, b) => (b.engagementRate ?? -1) - (a.engagementRate ?? -1),
-  quality: (a, b) => (b.qualityScore ?? -1) - (a.qualityScore ?? -1),
-  price: (a, b) => a.ratePerReel - b.ratePerReel,
-  newest: (a, b) => b.addedAt - a.addedAt,
-};
-// A creator with no score ranks as average, not as bad.
-const weight = (c: ClientCreator) => (c.qualityScore ?? 60) + c.lastVerifiedAt / 86_400_000 / 4 + (c.isRising ? 6 : 0);
-
-/** Typed words are matched only against what the client can already see, so search can't confirm a hidden handle. */
-export function searchCreators(creators: ClientCreator[], f: Filters, sort: Sort, now: number) {
-  const parsed = parseQuery(f.q);
-  const filters = { ...f, ...Object.fromEntries(Object.entries(parsed).filter(([k, v]) => k === "q" || v)) } as Filters;
-  const words = filters.q.toLowerCase().split(/[\s@._]+/).filter(Boolean);
-  // An unknown number never passes a filter on it.
-  const min = (value: number | null, limit: number | null) => limit === null || (value !== null && value >= limit);
-  const max = (value: number | null, limit: number | null) => limit === null || (value !== null && value <= limit);
-  return creators
-    .filter((c) => {
-      const text = [c.name, c.handle, c.category, c.city, ...c.languages].join(" ").toLowerCase().split(/[\s@._]+/);
-      return (
-        words.every((w) => text.some((t) => t.startsWith(w))) &&
-        (!filters.category || c.category === filters.category) &&
-        (!filters.city || c.city === filters.city) &&
-        (!filters.tier || c.tier === filters.tier) &&
-        (!filters.language || c.languages.includes(filters.language)) &&
-        (!filters.gender || c.gender === filters.gender) &&
-        min(c.followers, filters.minFollowers) && max(c.followers, filters.maxFollowers) &&
-        min(c.avgReelViews, filters.minViews) &&
-        min(c.engagementRate, filters.minEngagement) &&
-        max(c.fakeFollowerPct, filters.maxFake) &&
-        min(c.qualityScore, filters.minQuality) &&
-        min(c.ratePerReel, filters.minPrice) && max(c.ratePerReel, filters.maxPrice) &&
-        (!filters.clear || (c.fakeFollowerPct ?? 100) <= 15) &&
-        (!filters.rising || c.isRising) &&
-        (!filters.recent || now - c.lastVerifiedAt <= 30 * 86_400_000)
-      );
-    })
-    .sort(SORTS[sort]);
-}

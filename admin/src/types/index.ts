@@ -13,7 +13,6 @@ export type Creator = {
   id: string;
   name: string;
   handle: string;
-  /** Missing on the demo data, which is all Instagram. */
   platform?: string;
   category: string;
   city: string;
@@ -98,22 +97,6 @@ export type Settings = {
   permissions: Record<string, Record<Role, boolean>>;
 };
 
-export type State = {
-  creators: Creator[];
-  clients: Client[];
-  analysts: Analyst[];
-  members: Member[];
-  unlocks: Unlock[];
-  lists: Shortlist[];
-  requests: ListRequest[];
-  searches: SavedSearch[];
-  invoices: Invoice[];
-  audit: AuditEvent[];
-  settings: Settings;
-  /** When each role last opened its notifications. */
-  readAt: Record<Role, number>;
-};
-
 export type Filters = {
   q: string;
   category: string;
@@ -144,7 +127,5 @@ export type ClientCreator = Omit<Creator, "email" | "phone" | "notes" | "dmProof
 };
 
 export type Benchmark = { label: string; average: number; diffPct: number; sample: number };
+export type CreatorPatch = Partial<Omit<Creator, "id" | "status" | "addedAt">>;
 export type Notification = { id: string; at: number; title: string; text: string; href: string };
-export type Profile = Pick<Creator, "name" | "followers" | "posts" | "avgReelViews" | "engagementRate" | "fakeFollowerPct" | "qualityScore" | "followerGrowth30d" | "recentPosts">;
-/** Invented demo data, where every number is filled in. */
-export type SampleProfile = { [K in keyof Profile]: NonNullable<Profile[K]> };

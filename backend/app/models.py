@@ -254,6 +254,21 @@ class SavedLookup(Base):
     read_at: Mapped[datetime] = mapped_column(Now, index=True)
 
 
+class WebsiteMessage(Base):
+    """Sent from the contact or demo form on the website, by someone with no account."""
+
+    __tablename__ = "website_messages"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))  # contact | demo
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(320))
+    company: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    message: Mapped[str] = mapped_column(Text, default="", server_default="")
+    wanted: Mapped[str] = mapped_column(String(40), default="", server_default="")  # The day and time asked for, in Indian time.
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now(), index=True)
+    done_at: Mapped[datetime | None] = mapped_column(Now)
+
+
 class CreatorRequest(Base):
     """A client asked us to add this creator. It is answered once the creator is live, or closed with a reason."""
 

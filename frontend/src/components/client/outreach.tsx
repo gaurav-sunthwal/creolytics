@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/hooks/use-action";
+import { creatorService } from "@/lib/services/creators";
 import { outreachMessage, readProduct, saveProduct, trackedLink, type Product } from "@/lib/outreach";
 import type { ClientCreator } from "@/types";
 
@@ -28,8 +30,17 @@ function MessageDialog({ creator, company, onClose }: { creator: ClientCreator; 
   const text = edited ?? outreachMessage({ name: creator.name, company, product, category: creator.category, platform: creator.platform, link, manager: creator.manager });
   const set = (patch: Partial<Product>) => { const next = { ...product, ...patch }; setProduct(next); saveProduct(next); };
   const copy = (value: string, what: string) => navigator.clipboard.writeText(value).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the text and copy it."));
-  // Saved numbers are Indian mobiles, with or without +91.
-  const phone = creator.phone?.replace(/\D/g, "").slice(-10);
+  // The address is asked for only when it is used, and recorded like every other view.
+  const email = useAction(() => creatorService.contact(creator.id, "email"));
+  const phone = useAction(() => creatorService.contact(creator.id, "phone"));
+  const writeEmail = () => email.run([], ({ value }) => { window.location.href = `mailto:${value}?subject=${encodeURIComponent(`Working with ${company}`)}&body=${encodeURIComponent(text)}`; });
+  const writeWhatsApp = () => {
+    const tab = window.open("", "_blank"); // Opened before the request: browsers block a tab that opens later.
+    if (!tab) return void toast.error("Your browser blocked the WhatsApp tab. Allow pop-ups for this site and try again.");
+    tab.opener = null;
+    // Saved numbers are Indian mobiles, with or without +91.
+    phone.run([], ({ value }) => { tab.location.href = `https://wa.me/91${value.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(text)}`; }, () => tab.close());
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -51,8 +62,8 @@ function MessageDialog({ creator, company, onClose }: { creator: ClientCreator; 
         <Field id="p-text" label="Message" hint={edited === undefined ? undefined : "You changed this message, so the boxes above no longer update it."}><Textarea id="p-text" rows={12} value={text} onChange={(e) => setEdited(e.target.value)} /></Field>
         <div className="flex flex-wrap justify-end gap-2">
           {edited !== undefined && <Button variant="ghost" onClick={() => setEdited(undefined)}>Start again</Button>}
-          {phone?.length === 10 && <Button asChild variant="outline"><a href={`https://wa.me/91${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>}
-          {creator.email && <Button asChild variant="outline"><a href={`mailto:${creator.email}?subject=${encodeURIComponent(`Working with ${company}`)}&body=${encodeURIComponent(text)}`}><Mail /> Email</a></Button>}
+          {creator.contacts?.includes("phone") && <Button variant="outline" loading={phone.busy} onClick={writeWhatsApp}><MessageCircle /> WhatsApp</Button>}
+          {creator.contacts?.includes("email") && <Button variant="outline" loading={email.busy} onClick={writeEmail}><Mail /> Email</Button>}
           <Button onClick={() => copy(text, "Message")}><Copy /> Copy message</Button>
         </div>
       </DialogContent>

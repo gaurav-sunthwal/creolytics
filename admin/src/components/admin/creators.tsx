@@ -9,7 +9,6 @@ import { z } from "zod";
 import { CategorySelect, CreatorFacts, isIdle, platformName, type AnyCreator } from "@/components/admin/creator-facts";
 import { Contacts } from "@/components/admin/entry-review";
 import { CreatorLink } from "@/components/creator-link";
-import { apiEnabled } from "@/lib/api";
 import { portalService } from "@/lib/services/portal";
 import { Avatar } from "@/components/avatar";
 import { Chip, QualityBadge, StatusChip } from "@/components/badges";
@@ -23,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CITIES, CITY_INFO } from "@/data/mock/options";
+import { CITIES, CITY_INFO } from "@/config/options";
 import { useAction } from "@/hooks/use-action";
 import { ago, count, num, pct, rate } from "@/lib/format";
 import { adminService } from "@/lib/services/admin";
@@ -115,7 +114,7 @@ export function Creators() {
             <DialogHeader><DialogTitle>{viewing.name}</DialogTitle><DialogDescription>@{viewing.handle}. Added by {viewing.verifiedBy}, {ago(viewing.addedAt).toLowerCase()}</DialogDescription></DialogHeader>
             <CreatorFacts c={viewing} />
             {viewing.contacts && <Contacts e={{ id: viewing.id, contacts: viewing.contacts }} />}
-            {apiEnabled && viewing.status !== "rejected" && viewing.status !== "inactive" && <div className="rounded-lg border p-4"><p className="mb-1 font-medium">Ask the creator</p><CreatorLink c={viewing} make={portalService.link} /></div>}
+            {viewing.status !== "rejected" && viewing.status !== "inactive" && <div className="rounded-lg border p-4"><p className="mb-1 font-medium">Ask the creator</p><CreatorLink c={viewing} make={portalService.link} /></div>}
           </DialogContent>
         </Dialog>
       )}

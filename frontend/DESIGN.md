@@ -71,19 +71,20 @@ The app (client, analyst, admin) keeps the plain neutral ramp in `:root`; people
 
 ## 4. Landing page (in order)
 
-The layout follows modash.io, the client's reference: a poster hero, then the product full width. It uses our palette, and only real demo data: no logo strip, no testimonials, no invented stats.
+The layout follows modash.io, the client's reference. No logo strip, testimonials or invented stats. The previews use the few invented creators in `samples.ts`, and the page says they are examples. Never remove the table under the headline: the owner asked for it to stay.
 
-- **Poster type:** Anton (`poster` utility: uppercase, line-height 0.92). Use it only for the hero h1, section h2s and step numerals. Body copy and h3s stay in Schibsted.
-- **Hero colour:** `bg-hero`, the logo's forest green #2f594b, with linen text. The navbar stays light above it.
+- **Poster type:** Anton (`poster` utility) for section h2s, step numerals and the crowd sizes only. The hero h1, body copy and h3s stay in Schibsted.
 
-1. **Hero:** the poster h1 in two lines, with its words sliding up on load. Under it: subhead, a linen "Start free", an outline "Book a demo", and "10 free unlocks. No card needed." The hero ends in `PixelEdge`, two rows of rounded tiles that drift apart on scroll. It carries no icons. The closing deep panel opens with the same edge.
-2. **ScrollStage:** the full `HeroPreview` in a wide Kerala-photo panel. It tilts up as it scrolls in, and visitors can type into it.
-3. **City marquee** (in place of a logo strip): poster-type city names.
-4. **#profile "Real creators, one search away"** (from Heepsy): centred heading and a horizontal rail of six tall cards, one per niche (Fashion, Food, Fitness, Beauty, Tech, Travel). Each card plays a muted looping Mixkit stock clip (`public/videos/creators`, 600×800, 8s, still poster when reduced motion is on) and shows the category chip, an Instagram badge, the masked name, followers, engagement, quality and the reel rate. 
-5. **"Your creators post everywhere"** (from CreatorIQ): a grid of 10 platform marks in brand colours, from `brand-icons.ts` (Simple Icons, CC0) via `BrandIcon`. The copy names only what is true: records start from Instagram, and the look-up reads YouTube and X.
-6. **#features:** `StepsScroll`. Step text scrolls on the left past a filling rail. A sticky panel on the right swaps the step's visual and its tint. On mobile it stacks.
-7. **Audiences** (photo cards), then "Every kind of creator" counts, then **#security** on `deep`.
-8. **Free tools**, then **#pricing**, then the FAQ, then the `deep` closing panel with the creator marquee, then the footer.
+1. **Hero:** headline with its words sliding up, two buttons, then the app table (`HeroPreview`) in `ScrollStage`. It stands up as you scroll, types a search, sorts the matches and unlocks one.
+2. **City marquee.**
+3. **#profile:** a rail of looping niche clips.
+4. **"Your creators post everywhere":** `PlatformHub`.
+5. **#features:** `StepsScroll`. Each step has a small working piece of the product: a budget that slides up, the record check, a shortlist that adds up, an approval you can try.
+6. **#creators** on forest: `CreatorStory`, a phone that plays the creator's side once, from proving the account to being paid. Picking a step takes over.
+7. **"Pick the size of your crowd":** `AudienceDots`. One dot is 1,000 followers, true to scale.
+8. **Audiences** (photo cards), **#security** on `deep`, **free tools** with the live profile look-up, **#pricing**, FAQ, closing panel.
+
+Use `useStill` from `motion.tsx` when markup differs with motion off; `useReducedMotion` there breaks hydration.
 
 ## 5. App screens
 

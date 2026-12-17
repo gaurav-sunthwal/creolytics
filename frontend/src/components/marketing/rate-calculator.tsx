@@ -3,16 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import NumberFlow from "@number-flow/react";
-import { Lock } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { Field } from "@/components/field";
-import { samples } from "@/components/marketing/samples";
-import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATEGORIES } from "@/data/mock/options";
-import { estimateCampaign } from "@/lib/rates";
-import type { Tier } from "@/types";
+import { CATEGORIES } from "@/config/options";
+import { full } from "@/lib/format";
+import { toolService } from "@/lib/services/public";
 
 function Range({ label, range }: { label: string; range: [number, number] }) {
   return (
@@ -25,36 +23,45 @@ function Range({ label, range }: { label: string; range: [number, number] }) {
   );
 }
 
+const MIN = 10_000, MAX = 100_000_000; // The same limits as the API.
+
 export function RateCalculator() {
-  const [followers, setFollowers] = useState("80000");
-  const [views, setViews] = useState("35000");
+  const [followers, setFollowers] = useState("");
   const [category, setCategory] = useState("Fashion");
-  const [tier, setTier] = useState<Tier>("Metro");
-  const result = estimateCampaign(samples, { category, tier, followers: Number(followers), views: Number(views) });
+  const [error, setError] = useState("");
+  const { mutate, data, variables, isPending, error: failed } = useMutation({ mutationFn: (v: { category: string; followers: number }) => toolService.reelRate(v.category, v.followers) });
   return (
     <div className="grid overflow-hidden rounded-2xl border bg-card md:grid-cols-2">
-      <div className="space-y-5 p-6 sm:p-8">
-        <Field id="calc-followers" label="Followers"><Input id="calc-followers" type="number" min={1} inputMode="numeric" value={followers} onChange={(e) => setFollowers(e.target.value)} /></Field>
-        <Field id="calc-views" label="Average reel views" hint="Average the last 6 reels on the profile."><Input id="calc-views" type="number" min={1} inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value)} /></Field>
+      <form
+        noValidate className="space-y-5 p-6 sm:p-8"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Number(followers);
+          if (!Number.isInteger(n) || n < MIN || n > MAX) return setError("Enter a number from 10,000 to 10 crore.");
+          mutate({ category, followers: n });
+        }}
+      >
+        <Field id="calc-followers" label="Instagram followers" error={error}><Input id="calc-followers" type="number" min={MIN} max={MAX} inputMode="numeric" value={followers} aria-invalid={!!error} onChange={(e) => { setFollowers(e.target.value); setError(""); }} /></Field>
         <Field id="calc-category" label="Category">
           <Select value={category} onValueChange={setCategory}>
             <SelectTrigger id="calc-category" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent position="popper" className="max-h-72">{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <div><p className="mb-1.5 text-sm font-medium">City tier</p><Segmented label="City tier" value={tier} onChange={setTier} options={[{ value: "Metro", label: "Metro" }, { value: "Tier 2", label: "Tier 2" }]} className="flex [&_button]:min-h-9" /></div>
-      </div>
-      <div className="flex flex-col border-t bg-subtle p-6 sm:p-8 md:border-t-0 md:border-l">
-        {result ? (
+        <Button type="submit" className="w-full" loading={isPending}>Show the price range</Button>
+      </form>
+      <div className="flex flex-col border-t bg-subtle p-6 sm:p-8 md:border-t-0 md:border-l" aria-live="polite">
+        {failed ? <p className="text-destructive">{failed.message}</p> : data && variables ? (
           <>
-            <div className="divide-y" aria-live="polite"><Range label="One reel" range={result.reel} /><Range label="One story" range={result.story} /></div>
-            <div className="relative mt-6 overflow-hidden rounded-2xl border bg-card p-5">
-              <div aria-hidden className="space-y-2.5 blur-[5px] select-none"><p className="text-small">Cost per 1,000 views against the category</p><p className="h-2 w-4/5 rounded bg-primary" /><p className="h-2 w-3/5 rounded bg-[#a4a8b3]" /><p className="text-small">Three creators who charge less for the same reach</p></div>
-              <div className="absolute inset-0 flex items-center justify-center bg-card/60"><Button asChild size="sm" variant="dark"><Link href="/signup"><Lock /> Unlock full report</Link></Button></div>
-            </div>
+            <div className="divide-y"><Range label="One reel" range={data.reel} /><Range label="One story" range={data.story} /></div>
+            <p className="mt-6 text-small text-body">
+              {data.source === "creators"
+                ? `From the prices of ${data.count} ${variables.category.toLowerCase()} creators with a similar following. A story is taken as 30% of a reel.`
+                : `The usual range in India for ${full(variables.followers)} followers, from published rate cards. We don't have enough real prices from ${variables.category.toLowerCase()} creators this size yet, so the category doesn't change it.`}
+            </p>
           </>
-        ) : <p className="text-body" aria-live="polite">Enter followers and views above 0 to see a price range.</p>}
-        <p className="mt-auto pt-6 text-small text-muted-foreground">An estimate from this demo&apos;s sample creators. <Link href="/signup" className="focus-ring rounded font-medium text-primary hover:underline">See real rates from verified creators</Link></p>
+        ) : <p className="text-body">Enter a follower count to see a price range.</p>}
+        <p className="mt-auto pt-6 text-small text-muted-foreground">Views matter too: ask for the average of the last 6 reels. <Link href="/signup" className="focus-ring rounded font-medium text-primary hover:underline">Search creators and their prices</Link></p>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import { Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CITIES, GENDERS, LANGUAGES } from "@/data/mock/options";
+import { CITIES, GENDERS, LANGUAGES } from "@/config/options";
 import { useAction } from "@/hooks/use-action";
 import { ago, day, full, num, pct } from "@/lib/format";
 import { analystService } from "@/lib/services/analyst";

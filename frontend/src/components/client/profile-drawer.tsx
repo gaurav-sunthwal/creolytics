@@ -6,8 +6,8 @@ import { Check, ExternalLink, Flag, UserCheck } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { CreatorReport, Pair, ScoreCard, SharedAudience } from "@/components/client/report";
 import { Chip, Joined, LastVerified, QualityBadge, Rising } from "@/components/badges";
-import { Columns, Trend } from "@/components/charts";
-import { useSession } from "@/components/app-provider";
+import { Columns } from "@/components/charts";
+import { useClient } from "@/components/app-provider";
 import { OfferButton } from "@/components/client/offer";
 import { WriteToCreator } from "@/components/client/outreach";
 import { Contact, UnlockButton } from "@/components/client/unlock";
@@ -24,8 +24,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { day, inr, isEstimate, num, pct, rate } from "@/lib/format";
 import { costPerThousand } from "@/lib/plan";
-import { DEMO_CLIENT_ID } from "@/lib/store";
-import { growthSeries } from "@/lib/instagram";
 import { PLATFORMS } from "@/lib/social";
 import { creatorService } from "@/lib/services/creators";
 import { cn } from "@/lib/utils";
@@ -41,7 +39,7 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
   busy: boolean;
   listMenu: (creator: ClientCreator) => React.ReactNode;
 }) {
-  const company = useSession()?.data.clients.find((c) => c.id === DEMO_CLIENT_ID)?.company ?? "our company";
+  const company = useClient()?.company ?? "our company";
   const query = useQuery({ queryKey: ["creator", id], queryFn: () => creatorService.get(id) });
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
@@ -91,7 +89,6 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
                         {creator.engagementRate !== null && <div><h4 className="mb-2 font-medium">Engagement</h4><Pair format={pct} rows={[["This creator", creator.engagementRate], ["Same size", creator.usual.engagement]]} /></div>}
                       </div>
                     )}
-                    {creator.fakeFollowerPct !== null && <FollowerSplit fake={creator.fakeFollowerPct} />}
                   </div>
                 </section>
 
@@ -108,13 +105,6 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
                 <SharedAudience creator={creator} />
 
                 <CreatorReport creator={creator} />
-
-                {!creator.statsAt && <section className="rounded-xl border">
-                  <h3 className="p-5 pb-3 text-base">Followers, last 30 days</h3>
-                  {creator.followerGrowth30d === null ? <p className="px-5 pb-5 text-small text-muted-foreground">No follower history for this creator yet.</p> : (
-                    <Trend name="Followers" format={num} height={170} rows={growthSeries({ ...creator, followerGrowth30d: creator.followerGrowth30d }).map((p) => ({ label: p.day === 0 ? "Today" : `${p.day} days ago`, value: p.followers }))} />
-                  )}
-                </section>}
 
                 {!page && <RecentPosts creator={creator} />}
 
@@ -145,20 +135,6 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
         </div>
       </SheetContent>
     </Sheet>
-  );
-}
-
-export function FollowerSplit({ fake }: { fake: number }) {
-  const inactive = +(fake * 0.35).toFixed(1);
-  const parts = [["Real", 100 - fake, "bg-primary"], ["Suspicious", +(fake - inactive).toFixed(1), "bg-[#d4382a]"], ["Inactive", inactive, "bg-[#a4a8b3]"]] as const;
-  return (
-    <div>
-      <p className="text-small font-medium">{pct(fake)} of followers look fake or inactive</p>
-      <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>{parts.map(([k, v, color]) => <span key={k} className={color} style={{ width: `${v}%` }} />)}</div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {parts.map(([k, v, color]) => <li key={k} className="flex items-center gap-1.5"><span className={cn("size-2 rounded-full", color)} /> {k} <span className="font-mono text-foreground">{pct(v)}</span></li>)}
-      </ul>
-    </div>
   );
 }
 

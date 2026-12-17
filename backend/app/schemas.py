@@ -61,10 +61,9 @@ class ClientCreator(Out):
     shared: dict[str, Any] | None = None  # {at, audience, source} from the creator; source is "instagram" when Instagram gave it to us with their permission. Only after an unlock.
     analysis: dict[str, Any] | None = None  # The full report (app.score.build). Only after an unlock.
     unlocked: bool
-    email: str | None = None
-    phone: str | None = None
+    contacts: list[str] = []  # Which of email and phone are on file. Only after an unlock. The values come one at a time from POST /creators/{id}/contact.
     notes: str | None = None
-    manager: str | None = None  # Set after an unlock when the contact is the manager's, not the creator's.
+    manager: bool = False  # After an unlock: the contact is the manager's, not the creator's.
 
 
 class ClientOut(Out):
@@ -106,6 +105,11 @@ class CreatorDetail(Out):
     reported: bool
     benchmark: Benchmark | None
     similar: list[ClientCreator]
+
+
+class ContactValue(Out):
+    value: str
+    manager: str | None = None  # Whose contact it is, when it isn't the creator's own.
 
 
 class UnlockResult(Out):

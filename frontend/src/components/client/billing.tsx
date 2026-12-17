@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Receipt } from "lucide-react";
 import { usePlans } from "@/components/app-provider";
@@ -10,9 +11,9 @@ import { Empty, Loaded, Meter, PageHeader, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { rupees, topUps } from "@/config/site";
+import { rupees } from "@/config/site";
 import { useAction } from "@/hooks/use-action";
-import { count, day, full } from "@/lib/format";
+import { day, full } from "@/lib/format";
 import { billingService } from "@/lib/services/account";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +21,7 @@ export function Billing() {
   const query = useQuery({ queryKey: ["billing"], queryFn: billingService.summary });
   const plans = usePlans();
   const [choosing, setChoosing] = useState(false);
-  const buy = useAction(billingService.topUp, (_, credits) => ({ title: `${count(credits, "credit")} added`, description: "This is a demo, so no payment was taken." }));
-  const change = useAction(billingService.changePlan, (_, plan) => ({ title: `You're now on ${plan}`, description: "This is a demo, so no payment was taken." }));
+  const change = useAction(billingService.changePlan, (_, plan) => ({ title: `You're now on ${plan}` }));
   return (
     <>
       <PageHeader title="Billing" actions={<Button onClick={() => setChoosing(true)}>Change plan</Button>}>Your plan, credits and invoices.</PageHeader>
@@ -41,16 +41,7 @@ export function Billing() {
               </section>
               <Panel title="Credits used per day" note="Last 14 days"><Columns name="Credits" height={210} rows={usage.map((u) => ({ label: u.day, value: u.count }))} /></Panel>
             </div>
-            <Panel title="Top up" note="Extra credits never expire while your plan is active.">
-              <ul className="grid gap-4 p-5 pt-1 sm:grid-cols-3">
-                {topUps.map((t) => (
-                  <li key={t.credits} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-                    <div><p className="font-semibold"><span className="font-mono">{t.credits}</span> credits</p><p className="text-small text-muted-foreground">{t.note}</p><p className="mt-2 font-mono text-small">{rupees(t.price)}</p></div>
-                    <Button size="sm" variant="outline" loading={buy.busyWith?.[0] === t.credits} disabled={buy.busy} onClick={() => buy.run([t.credits, t.price])}>Buy</Button>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+            <p className="rounded-2xl border bg-card px-5 py-4 text-body">Need more credits? Online payment isn&apos;t open yet. <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link> and we&apos;ll add them.</p>
             <Panel title="Invoices">
               {invoices.length ? (
                 <div className="border-t">

@@ -82,7 +82,7 @@ Both ways read public numbers through `META_IG_USER_ID` and `META_ACCESS_TOKEN`,
 1. A fourth Vercel project with `creator/` as its root, the variables in `creator/README.md`, and the domain `creators.creolytics.in`.
 2. Add that address to Firebase's authorised domains. The API already accepts it (`CREATOR_URL`).
 3. Deploy the API: migration `0008` runs with it.
-4. Set `NEXT_PUBLIC_CREATORS_URL=https://creators.creolytics.in` on the brand site's project. "For creators" then shows in its menu and footer.
+4. The brand site links to https://creators.creolytics.in. Set `NEXT_PUBLIC_CREATORS_URL` on its project only to use another address.
 
 `lib/deals.ts` and `components/deal.tsx` are the same file in `frontend/` and `creator/`. Change both.
 

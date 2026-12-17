@@ -13,7 +13,7 @@ import { Empty, Loaded, PageHeader, Panel, Stat, Stats } from "@/components/page
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CITIES, LANGUAGES } from "@/data/mock/options";
+import { CITIES, LANGUAGES } from "@/config/options";
 import { inr, num, rate } from "@/lib/format";
 import { costPerThousand, planCampaign, usualViews, type Goal } from "@/lib/plan";
 import { noFilters } from "@/lib/search";

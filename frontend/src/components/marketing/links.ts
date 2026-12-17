@@ -26,14 +26,14 @@ export const features: [group: string, items: Feature[]][] = [
 ];
 export const toolLinks = [
   { href: "/free-tools/reel-rate-calculator", icon: Calculator, title: "Reel rate calculator", text: "What a reel and a story should cost, in rupees" },
-  { href: "/free-tools/engagement-calculator", icon: Percent, title: "Engagement calculator", text: "How a profile compares with others its size" },
-  { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "How much of an audience looks real" },
+  { href: "/free-tools/engagement-calculator", icon: Percent, title: "Engagement calculator", text: "How many followers react to a profile's posts" },
+  { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "Signs of bought or inactive followers" },
 ];
-const creators: [string, string][] = site.creatorsUrl ? [["For creators", site.creatorsUrl]] : [];
-export const plainLinks: [string, string][] = [["Pricing", "/pricing"], ["For agencies", "/agencies"], ...creators, ["FAQ", "/#faq"]];
+const creators: [string, string] = ["For creators", site.creatorsUrl];
+export const plainLinks: [string, string][] = [["Pricing", "/pricing"], ["For agencies", "/agencies"], creators, ["FAQ", "/#faq"]];
 
 export const footerLinks = [
-  ["Product", [["Discover", "/#features"], ["Creator profiles", "/#profile"], ["Security", "/#security"], ["Pricing", "/pricing"], ["For agencies", "/agencies"], ...creators]],
+  ["Product", [["Discover", "/#features"], ["Creator profiles", "/#profile"], ["Security", "/#security"], ["Pricing", "/pricing"], ["For agencies", "/agencies"], creators]],
   ["Free tools", [["All tools", "/free-tools"], ...toolLinks.map((t) => [t.title, t.href])]],
   ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], ["Architecture", "/architecture"], ["Running costs", "/costs"], ["Log in", "/login"]]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Photo credits", "/photo-credits"]]],

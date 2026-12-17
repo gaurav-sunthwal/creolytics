@@ -5,5 +5,6 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3003",
   /** The main site, for its privacy and terms pages and for brands who landed here. */
   main: process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? "https://www.creolytics.in",
-  supportEmail: "hello@creolytics.in",
+  /** The contact form on the main site. Admins read it under Messages. */
+  contact: "www.creolytics.in/contact",
 };

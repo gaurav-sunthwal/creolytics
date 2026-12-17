@@ -6,13 +6,13 @@ import { site } from "@/config/site";
 export const metadata: Metadata = { title: "Architecture", robots: { index: false } };
 
 const path = [
-  { icon: Globe, title: "Next.js frontend", text: "The analyst, client and admin screens in this demo. Hosted on Vercel." },
+  { icon: Globe, title: "Next.js frontend", text: "The analyst, client, creator and admin screens. Hosted on Vercel." },
   { icon: Server, title: "API on Render", text: "Handles sign-in, checks role, credits and rate limits, then writes the audit log. Masks contacts before they leave the server." },
   { icon: Database, title: "Neon Postgres", text: "All records, with row-level security so each role reads only its own rows. Pictures and backups go to Cloudflare R2." },
 ];
 const services = [
   { icon: RefreshCw, title: "Instagram data fetch service", text: "Fills in followers, posts, reel views and engagement. The official Graph API covers business and creator accounts for free. context.dev covers the rest." },
-  { icon: CreditCard, title: "Razorpay subscriptions", text: "Bills the monthly plan by card, UPI AutoPay or e-mandate. A successful payment adds the month's credits." },
+  { icon: CreditCard, title: "Razorpay subscriptions", text: "Not connected yet. Will bill the monthly plan by card, UPI AutoPay or e-mandate. A successful payment will add the month's credits." },
 ];
 
 const security = [
@@ -23,7 +23,7 @@ const security = [
   ["No bulk export", "There is no endpoint that returns the full database, for any role."],
   ["Rate limits", "Caps on searches and unlocks per account slow down anyone copying records."],
   ["Audit logs", "Every unlock, approval and edit is stored with who did it and when."],
-  ["Watermarking", "Company name and ID on every data view make a leaked screenshot traceable."],
+  ["Watermarking", "The viewer's name, number and user ID over every contact list make a leaked screenshot traceable."],
 ];
 
 function Node({ icon: Icon, title, text }: (typeof path)[number]) {
@@ -40,9 +40,9 @@ export default function Page() {
   return (
     <div className="wrap space-y-16 py-14 lg:space-y-24 lg:py-20">
       <section>
-        <h1 className="max-w-3xl text-display">How the real {site.name} will work</h1>
+        <h1 className="max-w-3xl text-display">How {site.name} works</h1>
         <p className="mt-3 max-w-2xl text-lg leading-[1.55] text-body">
-          This demo runs on sample data in your browser. The plan below replaces that with a real backend and keeps the same screens.
+          Every screen reads live records through one server. Nothing is kept in your browser except your sign-in.
         </p>
 
         <div className="mt-10 flex flex-col items-stretch gap-3 lg:flex-row">
@@ -60,7 +60,7 @@ export default function Page() {
           <div className="flex flex-col gap-3 md:flex-row">{services.map((n) => <Node key={n.title} {...n} />)}</div>
         </div>
         <p className="mt-4 max-w-prose text-sm text-muted-foreground">
-          To settle before launch: scraping can breach Instagram&apos;s terms, and storing creators&apos; phone numbers falls under India&apos;s data protection law (DPDP Act). Both need a legal review and recorded consent.
+          Still to settle: scraping can breach Instagram&apos;s terms, and storing creators&apos; phone numbers falls under India&apos;s data protection law (DPDP Act). Both need a legal review and recorded consent.
         </p>
       </section>
 

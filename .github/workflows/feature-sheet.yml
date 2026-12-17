@@ -1,0 +1,24 @@
+# Copies features.csv into the client's Google Sheet. The Sheet's side is docs/feature-sheet.gs.
+name: Update feature sheet
+on:
+  push:
+    branches: [main]
+    paths: [features.csv]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: feature-sheet
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHEET_URL: ${{ secrets.SHEET_URL }}
+      SHEET_KEY: ${{ secrets.SHEET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          # No -X POST: Google answers with a redirect that must be followed with GET.
+          reply=$(jq -n --rawfile csv features.csv '{key: env.SHEET_KEY, csv: $csv}' | curl -sSfL --max-time 120 -H 'Content-Type: application/json' --data-binary @- "$SHEET_URL")
+          # Google answers 200 even when the script refuses, so read the reply itself.
+          case "$reply" in "ok "*) echo "Sheet updated: $reply" ;; *) echo "::error::The Sheet wasn't updated: ${reply:0:200}"; exit 1 ;; esac

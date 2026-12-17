@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
-import { api, apiEnabled } from "@/lib/api";
+import { api } from "@/lib/api";
 import { count, day, num } from "@/lib/format";
 
 type Joined = {
@@ -29,8 +29,7 @@ const row = "flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py
 
 /** Creators who joined themselves, what brands ask for, and the deals someone reported. */
 export function Collaborations() {
-  const query = useQuery({ queryKey: ["collaborations"], queryFn: () => api<Overview>("/admin/collaborations"), enabled: apiEnabled });
-  if (!apiEnabled) return <><PageHeader title="Collaborations" /><Panel><Empty icon={Handshake} title="Not in the demo">This page works only with the API.</Empty></Panel></>;
+  const query = useQuery({ queryKey: ["collaborations"], queryFn: () => api<Overview>("/admin/collaborations") });
   return (
     <>
       <PageHeader title="Collaborations">Creators who joined themselves, and their work with brands.</PageHeader>

@@ -6,9 +6,10 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, exists, func, select
 
+from app import contacts as vault
 from app.auth import ClientMe, CurrentProfile, Db, load_settings
 from app.deals import mismatch
-from app.models import AuditEvent, Campaign, Client, Creator, CreatorAccount, CreatorRequest, Deal, DealMessage, ListRequest, Member, Order, Profile, Unlock
+from app.models import AuditEvent, Campaign, Client, Creator, CreatorAccount, CreatorRequest, Deal, DealMessage, ListRequest, Member, Order, Profile, Unlock, WebsiteMessage
 from app.rules import mask_name, peak_per_hour
 from app.schemas import ClientOut, MemberOut, Notification
 from app.views import IST, log, per_day
@@ -59,12 +60,17 @@ def account(me: ClientMe, db: Db):
 
 class CompanyIn(BaseModel):
     company: str = Field(min_length=1, max_length=200)
+    phone: str | None = Field(default=None, max_length=20)  # The signed-in person's own, for the watermark on their screens.
     type: Literal["Brand", "Agency"] | None = None  # Set at sign-up.
 
 
 @router.patch("/account", status_code=204)
 def rename(body: CompanyIn, me: ClientMe, db: Db, request: Request):
-    _, client = me
+    profile, client = me
+    if body.phone is not None:
+        if problem := vault.valid("phone", body.phone):
+            raise HTTPException(422, problem)
+        profile.phone = f"+91{vault.normalise('phone', body.phone)}"
     client.company = body.company.strip()
     if body.type:
         client.type = body.type
@@ -148,6 +154,8 @@ def notifications(profile: CurrentProfile, db: Db):
             items.append(Notification(id=r.id, at=r.at, title=f"{company} asked for a list", text=f"{r.list_name}, {len(r.creator_ids)} creators", href="/admin/approvals?tab=lists"))
         for c in db.scalars(select(Creator).where(Creator.status == "pending").order_by(Creator.added_at.desc()).limit(8)):
             items.append(Notification(id=c.id, at=c.added_at, title=f"{c.verified_by} added {c.name}", text="Waiting for your check.", href="/admin/approvals"))
+        for m in db.scalars(select(WebsiteMessage).where(WebsiteMessage.done_at.is_(None)).order_by(WebsiteMessage.at.desc()).limit(8)):
+            items.append(Notification(id=m.id, at=m.at, title=f"{m.name} {'asked for a demo' if m.kind == 'demo' else 'wrote to us'}", text=m.wanted or m.message[:120], href="/admin/messages"))
         for a in db.scalars(select(AuditEvent).where(AuditEvent.action.like("Alert: %"), AuditEvent.at >= now - timedelta(days=7)).order_by(AuditEvent.at.desc()).limit(8)):
             items.append(Notification(id=f"alert-{a.id}", at=a.at, title=a.action.removeprefix("Alert: "), text=a.detail, href="/admin/audit"))
         items += [Notification(id=c.id, at=c.last_active_at, title=f"{c.company} is flagged", text=f"{peak} unlocks in one hour.", href="/admin/clients") for c, peak in flagged_clients(db)]
