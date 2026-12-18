@@ -17,6 +17,8 @@ from app.models import ContactItem, Creator
 OWN = ("email", "phone", "whatsapp")
 TYPES = (*OWN, "manager_name", "manager_email", "manager_phone")
 SOURCES = ("creator", "agency", "bio", "other")
+# What a client can ask to see, and where it comes from: the creator's own first, then their manager's.
+CLIENT_FIELDS = {"email": ("email", "manager_email"), "phone": ("phone", "whatsapp", "manager_phone")}
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 
 
@@ -90,18 +92,18 @@ def _decrypt(item: ContactItem) -> str:
     return decrypt_value(item.creator_id, item.type, item.value_encrypted)
 
 
-def decrypt_contacts(db: Session, creator_ids: Iterable[str], *, actor: str, role: str, reason: str, ip: str = "") -> dict[str, dict[str, str]]:
+def decrypt_contacts(db: Session, creator_ids: Iterable[str], *, actor: str, role: str, reason: str, ip: str = "", actor_id: str | None = None, only: Iterable[str] = TYPES) -> dict[str, dict[str, str]]:
     """The one way to read contacts in full: {creator_id: {type: value}}. Every call is written to the audit log."""
     from app.views import audit  # views imports this module
 
-    ids = list(dict.fromkeys(creator_ids))
+    ids, only = list(dict.fromkeys(creator_ids)), list(only)
     out: dict[str, dict[str, str]] = {i: {} for i in ids}
     if not ids:
         return out
-    for item in db.scalars(select(ContactItem).where(ContactItem.creator_id.in_(ids))):
+    for item in db.scalars(select(ContactItem).where(ContactItem.creator_id.in_(ids), ContactItem.type.in_(only))):
         out[item.creator_id][item.type] = _decrypt(item)
     handles = dict(db.execute(select(Creator.id, Creator.handle).where(Creator.id.in_(ids))).all())
-    audit(db, actor, role, "Contacts decrypted", ", ".join(f"@{handles.get(i, i)}" for i in ids), ip=ip, meta={"reason": reason, "creators": ids})
+    audit(db, actor, role, "Contacts decrypted", ", ".join(f"@{handles.get(i, i)}" for i in ids) + f": {reason}", ip=ip, actor_id=actor_id, meta={"reason": reason, "creators": ids, "fields": only})
     return out
 
 

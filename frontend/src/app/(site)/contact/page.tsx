@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import { ContactForm } from "@/components/marketing/lead-forms";
 import { PageHero } from "@/components/marketing/page-hero";
 import { site } from "@/config/site";
@@ -13,7 +13,7 @@ export default function Page() {
         <PageHero title="Write to us">Ask about plans, report a wrong record, or ask us to remove your own details.</PageHero>
         <ul className="mt-10 space-y-5">
           {/* TODO add the real office address */}
-          {[[Mail, site.supportEmail], [Clock, "Monday to Friday, 10 am to 6 pm IST"], [MapPin, "India"]].map(([Icon, text]) => { const I = Icon as typeof Mail; return <li key={text as string} className="flex items-center gap-3.5"><I className="size-5 text-primary" strokeWidth={1.75} /> {text as string}</li>; })}
+          {[[Clock, "Monday to Friday, 10 am to 6 pm IST"], [MapPin, "India"]].map(([Icon, text]) => { const I = Icon as typeof Clock; return <li key={text as string} className="flex items-center gap-3.5"><I className="size-5 text-primary" strokeWidth={1.75} /> {text as string}</li>; })}
         </ul>
       </div>
       <ContactForm />

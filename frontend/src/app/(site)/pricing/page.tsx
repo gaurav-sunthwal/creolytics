@@ -7,7 +7,7 @@ import { features } from "@/components/marketing/links";
 import { PricingCards } from "@/components/marketing/pricing";
 import { Heading, Section } from "@/components/marketing/section";
 import { Soon } from "@/components/marketing/soon";
-import { plans, rupees, site, topUps } from "@/config/site";
+import { plans, site } from "@/config/site";
 import { full } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pricing", description: `${site.name} plans in rupees. Start free, and one credit unlocks one creator.`, alternates: { canonical: "/pricing" } };
@@ -27,8 +27,8 @@ const compare: [group: string, rows: { label: string; text?: string; soon?: bool
 
 const faqs: [string, string][] = [
   ["What does one credit buy?", "One creator: full name, handle, email, phone and the analyst's notes. The creator stays unlocked for your account, and you are never charged twice."],
-  ["Do unused credits roll over?", "Plan credits reset each month. Top-up credits stay until you use them, as long as your plan is active."],
-  ["Can I change plans?", "Yes, at any time from Billing. When you move up, the extra credits are added straight away."],
+  ["Do unused credits roll over?", "No. Plan credits reset each month."],
+  ["Can I change plans?", "Yes. Write to us from the contact page and we move you to the new plan."],
   ["What do I get for free?", "You get 10 unlocks. We don't ask for a card."],
   ["Do you give GST invoices?", "Yes. Add your company details in Settings and each invoice appears under Billing."],
 ];
@@ -40,12 +40,6 @@ export default function Page() {
   return (
     <>
       <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24"><PageHero center title="Simple plans, priced in rupees">Start free. Move up when you need more creators and bigger campaigns.</PageHero><h2 className="sr-only">Plans</h2><div className="mt-8"><PricingCards /></div></div>
-      {topUps.every((t) => t.price !== null) && <Section tone="subtle">
-        <Heading title="Need a few more credits?">Top up when a campaign gets bigger. No need to change plans.</Heading>
-        <ul className="mt-10 grid gap-5 sm:grid-cols-3">
-          {topUps.map((t) => <li key={t.credits} className="flex items-baseline justify-between gap-4 rounded-2xl border bg-card p-6"><div><p className="text-xl font-semibold tracking-[-0.03em]">{t.credits} credits</p><p className="mt-1 text-small text-muted-foreground">{t.note}</p></div><p className="font-mono">{rupees(t.price)}</p></li>)}
-        </ul>
-      </Section>}
       <Section id="compare" tone="subtle">
         <Heading title="Compare plans" />
         <div className="relative mt-10 overflow-x-auto rounded-xl border bg-card">

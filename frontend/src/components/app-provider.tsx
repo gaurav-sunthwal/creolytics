@@ -4,18 +4,16 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { plans } from "@/config/site";
-import { apiEnabled, getPlans } from "@/lib/api";
-import { getSnapshot, subscribe, type Snapshot } from "@/lib/db";
+import { getMe, getPlans } from "@/lib/api";
+import { getSession, subscribe, type Session } from "@/lib/session";
 
-const SessionContext = createContext<Snapshot | null>(null);
+const SessionContext = createContext<Session | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const session = useSyncExternalStore(subscribe, getSnapshot, () => null);
+  const session = useSyncExternalStore(subscribe, getSession, () => null);
   const [queries] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } } }),
   );
-  // Demo data: any change refreshes what is on screen. With the API, actions refresh through useAction instead.
-  useEffect(() => (apiEnabled ? undefined : subscribe(() => void queries.invalidateQueries())), [queries]);
   // A different person signed in: drop everything cached for the last one, so none of it shows even for a moment,
   // and refetch what is on screen. Skipped on first load, when the role only arrives from storage.
   const role = session?.role;
@@ -33,13 +31,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Null until the browser has loaded the saved demo state. */
+/** Null until the browser has read the saved sign-in. */
 export const useSession = () => useContext(SessionContext);
+
+/** The signed-in person. Undefined while it loads. */
+export const useMe = (enabled = true) => useQuery({ queryKey: ["me"], queryFn: getMe, enabled }).data;
+
+/** Their brand or agency. */
+export const useClient = (enabled = true) => useMe(enabled)?.client ?? undefined;
 
 /** Plans with any price or credit change an admin has saved. */
 export function usePlans() {
-  const session = useSession();
-  const { data } = useQuery({ queryKey: ["plans"], queryFn: getPlans, enabled: apiEnabled, staleTime: 5 * 60_000 });
-  const saved = apiEnabled ? data : session?.data.settings.plans;
-  return plans.map((p) => ({ ...p, ...saved?.find((x) => x.name === p.name) }));
+  const { data } = useQuery({ queryKey: ["plans"], queryFn: getPlans, staleTime: 5 * 60_000 });
+  return plans.map((p) => ({ ...p, ...data?.find((x) => x.name === p.name) }));
 }

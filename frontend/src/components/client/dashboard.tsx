@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Sparkles, TrendingUp } from "lucide-react";
+import { Coins, ListChecks, LockOpen, Search, Send, Sparkles, TrendingUp } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Chip, QualityBadge } from "@/components/badges";
 import { CreatorCard } from "@/components/client/creator-card";
@@ -21,29 +21,30 @@ export function ClientDashboard() {
       <Loaded query={query}>
         {(d) => (
           <>
-            <PageHeader title={`Welcome back, ${d.client.company}`} actions={<><Button asChild variant="outline"><Link href="/app/discover"><Search /> Find creators</Link></Button><Button asChild><Link href="/app/plan"><Sparkles /> Plan a campaign</Link></Button></>}>
-              {d.categories.length ? `You unlock mostly ${new Intl.ListFormat("en-IN").format(d.categories.slice(0, 3)).toLowerCase()} creators.` : "Start with your budget, and we suggest who to work with."}
+            <PageHeader title={`Welcome back, ${d.client.company}`} actions={<><Button asChild variant="outline" className="max-sm:px-3 max-sm:text-sm"><Link href="/app/discover"><Search /> Find creators</Link></Button><Button asChild className="max-sm:px-3 max-sm:text-sm"><Link href="/app/plan"><Sparkles /> Plan a campaign</Link></Button></>}>
+              {d.categories.length ? `You unlock mostly ${new Intl.ListFormat("en-IN").format(d.categories.slice(0, 3)).toLowerCase()} creators.` : "Set a campaign budget or explore creators by category."}
             </PageHeader>
             <Stats>
-              <Stat label="Credits left" value={d.client.credits}><Meter label="Credits left" value={d.client.credits} max={Math.max(d.planCredits, d.client.credits)} /></Stat>
-              <Stat label="Unlocked this month" value={d.unlockedThisMonth} note={<Link href="/app/unlocked" className="text-primary hover:underline">See them all</Link>} />
-              <Stat label="Active shortlists" value={d.lists} note={<Link href="/app/shortlists" className="text-primary hover:underline">Open shortlists</Link>} />
-              <Stat label="Pending requests" value={d.pending} note={d.pending ? "With our team now" : "Nothing waiting"} />
+              <Stat featured icon={Coins} label="Credits left" value={d.client.credits}><Meter label="Credits left" value={d.client.credits} max={Math.max(d.planCredits, d.client.credits)} /></Stat>
+              <Stat icon={LockOpen} label="Monthly unlocks" value={d.unlockedThisMonth} note={<Link href="/app/unlocked" className="text-primary hover:underline">See them all</Link>} />
+              <Stat icon={ListChecks} label="Active shortlists" value={d.lists} note={<Link href="/app/shortlists" className="text-primary hover:underline">Open shortlists</Link>} />
+              <Stat icon={Send} label="Requests pending" value={d.pending} note={d.pending ? "With our team now" : "Nothing waiting"} />
             </Stats>
-            <Panel title="Look up any profile" note="Public numbers from Instagram, YouTube and X. No credits used." className="mb-5"><ProfileSearch base="/app/lookup" className="p-5 pt-1" /></Panel>
+            <Panel title="Profile lookup" className="mb-5 xl:grid xl:grid-cols-[300px_1fr] xl:items-center" note="Check public metrics without using credits."><ProfileSearch base="/app/lookup" className="p-5 pt-1 xl:pt-5 max-[420px]:[&_button[role=combobox]]:w-full" /></Panel>
 
             <div className="grid items-start gap-5 xl:grid-cols-[1fr_380px]">
               <section>
-                <div className="mb-3 flex items-baseline justify-between"><h2 className="text-lg">New this week</h2><Link href="/app/discover?sort=newest" className="focus-ring rounded text-small font-medium text-primary hover:underline">See all {d.fresh.length} new</Link></div>
+                <div className="mb-3 flex items-baseline justify-between"><h2 className="text-lg">New this week</h2><Link href="/app/discover?sort=newest" className="focus-ring rounded text-small font-medium text-primary hover:underline">Browse all creators</Link></div>
                 {d.fresh.length ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     {d.fresh.slice(0, 4).map((c) => <CreatorCard key={c.id} creator={c} onOpen={openProfile} onUnlock={unlock} busy={unlockingId === c.id}>{listMenu([c.id])}</CreatorCard>)}
                   </div>
                 ) : (
-                  <Panel><Empty title="No new creators this week">New records appear here as soon as they are checked.</Empty></Panel>
+                  <Panel><Empty icon={Search} title="No new creators this week">New records appear here as soon as they are checked.</Empty></Panel>
                 )}
               </section>
               <Panel title="Rising creators" note="Growing fast, and still affordable" actions={<TrendingUp className="size-5 text-primary" strokeWidth={1.75} />}>
+                {!d.rising.length && <Empty icon={TrendingUp} title="No rising creators yet">Check back as new growth data comes in.</Empty>}
                 <ul className="divide-y border-t">
                   {d.rising.map((c) => (
                     <li key={c.id}>

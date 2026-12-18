@@ -6,8 +6,8 @@ import { FilterPill } from "@/components/filter-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { CATEGORIES, CITIES, GENDERS, LANGUAGES } from "@/data/mock/options";
-import { api, apiEnabled } from "@/lib/api";
+import { CITIES, GENDERS, LANGUAGES } from "@/config/options";
+import { api } from "@/lib/api";
 import { inrShort, num } from "@/lib/format";
 import type { Filters } from "@/types";
 
@@ -19,8 +19,8 @@ const steps = (values: number[], label: (n: number) => string) => values.map((n)
 
 /** The categories that have live creators. */
 export function useCategories(): string[] {
-  const { data } = useQuery({ queryKey: ["categories"], queryFn: () => api<string[]>("/creators/categories"), enabled: apiEnabled });
-  return data ?? (apiEnabled ? [] : CATEGORIES);
+  const { data } = useQuery({ queryKey: ["categories"], queryFn: () => api<string[]>("/creators/categories") });
+  return data ?? [];
 }
 
 /** The filters people reach for most, always visible. */
@@ -98,10 +98,9 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
             {number("maxPrice", "Reel price to (₹)", "50000")}
             {number("minViews", "Reel views from", "10000")}
             {number("minEngagement", "Engagement from (%)", "3")}
-            {!apiEnabled && number("maxFake", "Fake followers up to (%)", "15", 100)}
             {number("minQuality", "Score from", "70", 100)}
           </div>
-          {apiEnabled && toggle("joined", "Takes offers here", "Creators who joined themselves. You can send them an offer and agree a price here")}
+          {toggle("joined", "Takes offers here", "Creators who joined themselves. You can send them an offer and agree a price here")}
           {toggle("clear", "No warning signs", "No marks of bought followers, likes or views")}
           {toggle("rising", "Rising creators only", "Grew 8% or more in the last 30 days")}
           {toggle("recent", "Verified in the last 30 days", "Rates and contact checked recently")}

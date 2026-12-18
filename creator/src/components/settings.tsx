@@ -40,7 +40,7 @@ function Content({ home }: { home: Home }) {
           </div>
         </Panel>
       )}
-      <Panel title="Your login"><p className="px-5 pb-5 text-body">{me?.email ? `You log in with ${me.email}.` : "You log in with Instagram."} To change it, write to {site.supportEmail}.</p></Panel>
+      <Panel title="Your login"><p className="px-5 pb-5 text-body">{me?.email ? `You log in with ${me.email}.` : "You log in with Instagram."} To change it, write to us at {site.contact}.</p></Panel>
       <Leave />
     </div>
   );

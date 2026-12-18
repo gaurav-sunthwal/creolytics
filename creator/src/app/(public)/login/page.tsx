@@ -4,5 +4,5 @@ import { AuthForm } from "@/components/auth";
 export const metadata: Metadata = { title: "Log in" };
 
 export default function Page() {
-  return <div className="mx-auto max-w-md"><h1 className="mb-7 text-[32px] leading-tight">Log in</h1><AuthForm mode="login" /></div>;
+  return <div className="auth-card mx-auto w-full max-w-[470px]"><h1>Welcome back</h1><p className="mt-2 mb-7 text-body">Log in to your creator account.</p><AuthForm mode="login" /></div>;
 }

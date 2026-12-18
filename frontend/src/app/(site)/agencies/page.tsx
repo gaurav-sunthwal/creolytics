@@ -19,7 +19,7 @@ const points = [
   { icon: Layers, title: "A workspace for each brand", text: "Shortlists, notes and requests stay apart, so one client never sees another's plans." },
   { icon: UsersRound, title: "Shortlists in bulk", text: "Tick a whole page of results and add it to a campaign in one go." },
   { icon: Clock, title: "Priority approvals", text: "Agency requests go to the front of the review queue." },
-  { icon: FileCheck2, title: "Numbers your client can check", text: "Quality score, fake-follower % and the date each record was verified." },
+  { icon: FileCheck2, title: "Numbers your client can check", text: "Quality score, audience checks and the date each record was verified." },
   { icon: Headset, title: "Research on request", text: "Tell our analysts who is missing, and they add creators for your brief." },
 ];
 

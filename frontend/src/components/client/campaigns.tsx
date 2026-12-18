@@ -18,9 +18,9 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CITIES, LANGUAGES } from "@/data/mock/options";
+import { CITIES, LANGUAGES } from "@/config/options";
 import { useAction } from "@/hooks/use-action";
-import { api, apiEnabled } from "@/lib/api";
+import { api } from "@/lib/api";
 import { budget, price, readPrice, standing, toPost, type Campaign, type DealFull, type DealRow, type Deliverables } from "@/lib/deals";
 import { ago, count, day, num } from "@/lib/format";
 import type { ClientCreator } from "@/types";
@@ -28,14 +28,13 @@ import type { ClientCreator } from "@/types";
 export type OwnCampaign = Campaign & { deals: Partial<Record<DealRow["status"], number>>; waiting: number };
 type Row = DealRow & { creator: ClientCreator };
 
-export const useCampaigns = () => useQuery({ queryKey: ["campaigns"], queryFn: () => api<OwnCampaign[]>("/campaigns"), enabled: apiEnabled });
+export const useCampaigns = () => useQuery({ queryKey: ["campaigns"], queryFn: () => api<OwnCampaign[]>("/campaigns") });
 const STATUS: Record<Campaign["status"], [string, Tone]> = { open: ["Open to creators", "good"], private: ["Private", "accent"], closed: ["Closed", "grey"], ended: ["Past its last day", "grey"] };
 
 /** One page: the list, one campaign, its form, or one deal, picked by the address so links from notifications work. */
 export function Campaigns() {
   const params = useSearchParams();
   const deal = params.get("deal"), id = params.get("id");
-  if (!apiEnabled) return <><PageHeader title="Campaigns" /><Panel><Empty icon={Megaphone} title="Not in the demo">Campaigns need real creators on the other side, so they work only with the API.</Empty></Panel></>;
   if (deal) return <BrandDeal key={deal} id={deal} />;
   if (id === "new") return <CampaignForm />;
   return id ? <Detail key={id} id={id} editing={params.has("edit")} /> : <List />;

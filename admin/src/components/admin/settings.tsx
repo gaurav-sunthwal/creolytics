@@ -9,13 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { demoUsers } from "@/config/site";
+import { roles } from "@/config/site";
 import { useAction } from "@/hooks/use-action";
 import { adminService } from "@/lib/services/admin";
 import type { Role, Settings } from "@/types";
 import type { CollectionSettings } from "@/types/portal";
 
-const ROLES = Object.keys(demoUsers) as Role[];
+const ROLES = Object.keys(roles) as Role[];
 /** Checked by the app today. The rest are shown for reference until the backend enforces them. */
 const EDITABLE: [string, Role][] = [["Unlock creators", "client"], ["Export the audit log", "admin"]];
 
@@ -47,7 +47,7 @@ function SettingsForm({ saved }: { saved: Settings & Partial<CollectionSettings>
   );
   return (
     <form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (!badPlans && !badLimits && !badCollection) save.run([s]); }}>
-      <Panel title="Plans and credit prices" note="Leave a price empty to show the ₹[PRICE] placeholder.">
+      <Panel title="Plans and credit prices" note="Leave a price empty to show “Price on request”.">
         <div className="grid gap-4 p-5 pt-1 md:grid-cols-3">
           {s.plans.map((p, i) => (
             <fieldset key={p.name} className="space-y-4 rounded-lg border p-4 [&>legend+*]:clear-both">
@@ -72,12 +72,12 @@ function SettingsForm({ saved }: { saved: Settings & Partial<CollectionSettings>
       <Panel title="Roles" note="Greyed switches are fixed. The server will enforce them.">
         <div className="border-t">
           <Table>
-            <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Permission</TableHead>{ROLES.map((r) => <TableHead key={r} className="text-center">{demoUsers[r].title}</TableHead>)}</TableRow></TableHeader>
+            <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Permission</TableHead>{ROLES.map((r) => <TableHead key={r} className="text-center">{roles[r].title}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
-              {Object.entries(s.permissions).map(([name, roles]) => (
+              {Object.entries(s.permissions).map(([name, allowed]) => (
                 <TableRow key={name}>
                   <TableCell className="font-medium">{name}</TableCell>
-                  {ROLES.map((r) => <TableCell key={r} className="text-center"><Switch label={`${name}, ${demoUsers[r].title}`} checked={roles[r]} disabled={!EDITABLE.some(([n, role]) => n === name && role === r)} onChange={(on) => setS({ ...s, permissions: { ...s.permissions, [name]: { ...roles, [r]: on } } })} /></TableCell>)}
+                  {ROLES.map((r) => <TableCell key={r} className="text-center"><Switch label={`${name}, ${roles[r].title}`} checked={allowed[r]} disabled={!EDITABLE.some(([n, role]) => n === name && role === r)} onChange={(on) => setS({ ...s, permissions: { ...s.permissions, [name]: { ...allowed, [r]: on } } })} /></TableCell>)}
                 </TableRow>
               ))}
             </TableBody>
@@ -93,7 +93,6 @@ function SettingsForm({ saved }: { saved: Settings & Partial<CollectionSettings>
   );
 }
 
-/** The in-browser demo has no collection settings. */
 const hasCollection = (s: Settings & Partial<CollectionSettings>): s is Settings & CollectionSettings => !!s.categories;
 
 const toList = (text: string) => [...new Set(text.split("\n").map((x) => x.trim()).filter(Boolean))];

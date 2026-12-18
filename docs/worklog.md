@@ -1,5 +1,31 @@
 # Worklog
 
+## 2026-12-17: Landing page
+
+Brought back the app table under the headline, which the sample-data clean-up had removed, with six example rows in `samples.ts`.
+The four steps show working product pieces again. New: the creators' section with a phone that plays their side, and the crowd
+sizes drawn at one dot per 1,000 followers. The agency card became "Going regional". Local only, not live yet.
+
+## 2026-12-17: Contacts shown one at a time, and the viewer's watermark
+
+Client's request after the call. Unlocked creators no longer arrive with their email and phone: each has a View button that asks the server for that one value, hides
+the last one and is logged with user, creator, field and time. The watermark stays on the Unlocked and approved lists only (owner's decision; it was tried over the whole app) and names the signed-in person instead of the company.
+Sign-up asks for a mobile number; people who joined earlier can add it in Settings, and see their email in the watermark until then.
+Tests: `test_contact_reveal.py`, `reveal.test.ts`. No migration. Built locally, not live. **Deploy the API and the main site together:** the old site can't show contacts from the new API.
+
+## 2026-12-17: No sample data anywhere
+
+Owner's decision: nothing invented is shown in any app. The in-browser demo mode, its sample people, prices and companies, the demo sign-in and the starting sample rows are gone;
+every screen reads the API. Migration `0011` (`website_messages`).
+
+- Home page: the real profile look-up replaces the fake search. Niche videos are stock and say so.
+- Contact and demo forms save to the database; admins read them under Messages. No email is sent, and creolytics.in can't receive email yet, so the site shows no address.
+- Reel rate calculator: real creators' prices from 10 similar ones, the published range (`logic/estimates.md`) until then. The other two tools open the live look-up.
+- Fixed: signed-in clients could see a sample company's name on contacts and in outreach messages, its credits on Shortlists, and a made-up growth chart.
+- Removed the open `/api/instagram` routes: anyone could spend our look-up credits with them.
+
+**Still in the live database:** 8 sample companies, 5 sample analysts and 3 development logins. Not deleted without the owner's OK. Built locally, not live.
+
 ## 2026-12-17: Bulk offers, agreements and share of sales
 
 Three of the four "Soon" features now work, on top of campaigns (`creator-portal.md`, 26 to 28). Migration `0010`. Bulk offers keep the hourly unlock limit (Settings), so 50

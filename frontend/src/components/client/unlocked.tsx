@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { LockOpen, Search } from "lucide-react";
-import { useSession } from "@/components/app-provider";
 import { Avatar } from "@/components/avatar";
 import { Contact } from "@/components/client/unlock";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
@@ -16,11 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { count, num, rate, when } from "@/lib/format";
 import { creatorService } from "@/lib/services/creators";
-import { DEMO_CLIENT_ID } from "@/lib/store";
 
 export function Unlocked() {
   const query = useQuery({ queryKey: ["unlocked"], queryFn: creatorService.unlocked });
-  const company = useSession()?.data.clients.find((c) => c.id === DEMO_CLIENT_ID)?.company;
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(12);
   const { openProfile, listMenu, overlays } = useCreatorActions();
@@ -39,7 +36,7 @@ export function Unlocked() {
                 </div>
               )}
               {rows.length ? (
-                <Protected label={`${company} ${DEMO_CLIENT_ID}`}>
+                <Protected>
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent"><TableHead>Creator</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Followers</TableHead><TableHead className="text-right">Per reel</TableHead><TableHead>Contact</TableHead><TableHead>Unlocked</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>

@@ -13,11 +13,11 @@ export default function Page() {
       <div>
         <h1 className="max-w-xl text-h2">Paid work from Indian brands, at your price</h1>
         <p className="mt-5 max-w-lg text-lead text-body">Brands search Creolytics for Instagram creators by city, category, language and price. List yourself for free, so they find your real price and the right email.</p>
-        <ol className="mt-10 max-w-xl">
+        <ol className="mt-10 max-w-xl rounded-2xl bg-background/90 px-5">
           {steps.map(([title, text]) => <li key={title} className="border-t py-5"><h2 className="text-lg">{title}</h2><p className="mt-1 text-body">{text}</p></li>)}
         </ol>
       </div>
-      <section aria-labelledby="join" className="rounded-2xl border bg-card p-6 max-lg:row-start-2 sm:p-8">
+      <section aria-labelledby="join" className="auth-card max-lg:row-start-2">
         <h2 id="join" className="mb-6 text-2xl">Join free</h2>
         <AuthForm mode="signup" />
       </section>

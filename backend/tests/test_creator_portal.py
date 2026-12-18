@@ -83,7 +83,7 @@ def test_from_sign_up_to_discover(outside):  # noqa: F811
     call("PUT", "/creator/profile", uid, 422, **{**FORM, "about": "Mail me at me@x.com"})
     assert call("PUT", "/creator/profile", uid, **{**FORM, "email": f"{h}@mail.example"}) == {"state": "live"}
     found = call("GET", f"/creators/{row(h).id}", "cl")["creator"]
-    assert found["joined"] and found["priceConfirmed"] and found["ratePerReel"] == 20000 and found["email"] is None and h not in str(found)
+    assert found["joined"] and found["priceConfirmed"] and found["ratePerReel"] == 20000 and found["contacts"] == [] and h not in str(found)
     assert row(h).id in {c["id"] for c in call("GET", "/creators?joined=true&pageSize=100", "cl")["items"]}
     assert submit(h)["result"] == "duplicate"
 
@@ -255,7 +255,7 @@ def test_application_to_payment(outside):  # noqa: F811
     call("POST", f"/deals/{d}", "cl", 402, action="message", text="Hello")
     before = credits()
     call("POST", f"/deals/{d}", "cl", 204, action="counter", price=18000)
-    assert credits() == before - 1 and call("GET", f"/deals/{d}", "cl")["creator"]["email"] == f"{h}@mail.example"
+    assert credits() == before - 1 and call("POST", f"/creators/{cid}/contact", "cl", field="email")["value"] == f"{h}@mail.example"
     call("POST", f"/deals/{d}", "cl", 409, action="accept")  # It's the creator's turn.
     assert call("GET", f"/deals/{d}", uid)["brand"]["contact"] is None
     call("POST", f"/deals/{d}", uid, 204, action="accept")

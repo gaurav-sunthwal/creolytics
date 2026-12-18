@@ -9,6 +9,7 @@ import { Avatar } from "@/components/avatar";
 import { QualityBadge, StatusChip } from "@/components/badges";
 import { ease } from "@/components/motion";
 import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
+import { ContactValue } from "@/components/client/unlock";
 import { Protected } from "@/components/protected";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -97,7 +98,7 @@ function ApprovedList({ id }: { id: string }) {
             <PageHeader title={request.listName} actions={<StatusChip status="approved" />}>{count(creators.length, "creator")} for {request.campaign}, starting {day(request.startDate)}.</PageHeader>
             <p className="mb-5 flex items-start gap-2.5 rounded-2xl border bg-card px-5 py-3.5 text-small text-body"><ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> This list is licensed to {client.company}. Sharing is tracked.</p>
             <Panel>
-              <Protected label={`${client.company} ${client.id}`}>
+              <Protected>
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
@@ -114,8 +115,8 @@ function ApprovedList({ id }: { id: string }) {
                         <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
                         <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
                         <TableCell className="text-right font-mono text-small">{rate(c, "story")}</TableCell>
-                        <TableCell className="text-small">{c.email || "Not on file"}</TableCell>
-                        <TableCell className="font-mono text-small">{c.phone || "Not on file"}</TableCell>
+                        <TableCell className="text-small"><ContactValue creator={c} field="email" /></TableCell>
+                        <TableCell className="text-small"><ContactValue creator={c} field="phone" /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

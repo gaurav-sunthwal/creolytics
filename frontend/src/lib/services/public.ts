@@ -4,39 +4,18 @@ import {
 } from "firebase/auth";
 import { appRole } from "@/config/site";
 import { api, getMe } from "@/lib/api";
-import { setRole } from "@/lib/db";
+import { setRole } from "@/lib/session";
 import { firebaseAuth } from "@/lib/firebase";
-import { mockProfile } from "@/lib/instagram";
 import type { Role } from "@/types";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Free tools, forms and sign-in: everything that works without an account. */
+type ReelRate = { source: "creators" | "market"; count: number; reel: [number, number]; story: [number, number] };
 export const toolService = {
-  profile: async (handle: string) => {
-    await wait(1100);
-    return mockProfile(handle);
-  },
+  reelRate: (category: string, followers: number) => api<ReelRate>("/public/reel-rate", { query: { category, followers } }),
 };
 
-export const leadService = {
-  /** TODO connect to a CRM or inbox. Nothing is sent in this build. */
-  submit: async (_kind: "contact" | "demo", _fields: Record<string, string>) => wait(500),
-};
-
-export const authService = {
-  signIn: async (role: Role) => {
-    await wait(300);
-    setRole(role);
-  },
-  /** TODO create a real workspace. The demo opens the sample client instead. */
-  signUp: async (_fields: Record<string, string>) => {
-    await wait(500);
-    setRole("client");
-  },
-  resetPassword: async (_email: string) => wait(500),
-  signOut: () => setRole(null),
-};
+type Lead = { kind: "contact" | "demo"; name: string; email: string; company?: string; message: string; date?: string; time?: string };
+/** Admins read these under Messages. */
+export const leadService = { submit: (lead: Lead) => api<void>("/public/messages", { method: "POST", json: lead }) };
 
 const WRONG_PORTAL: Record<Role, string> = {
   client: "This account belongs to our team. Use the staff portal to sign in.",
@@ -79,7 +58,7 @@ async function enterPortal() {
   return me;
 }
 
-/** Real sign-in through Firebase. Used when the Firebase settings are present. */
+/** Sign-in through Firebase. */
 export const firebaseAuthService = {
   /** `newCompany`: a first sign-in that opened its own company, named after the person for now. Someone joining by invite must not rename their team's. */
   google: () =>
@@ -89,16 +68,16 @@ export const firebaseAuthService = {
       const own = [me.name, me.email, "New brand"].includes(me.client?.company ?? null);
       return { newCompany: !!getAdditionalUserInfo(signedIn)?.isNewUser && own };
     })()),
-  setCompany: (f: { type: "Brand" | "Agency"; company: string }) => api<void>("/account", { method: "PATCH", json: f }),
+  setCompany: (f: { type: "Brand" | "Agency"; company: string; phone: string }) => api<void>("/account", { method: "PATCH", json: f }),
   email: (email: string, password: string) => friendly(signInWithEmailAndPassword(firebaseAuth(), email, password).then(enterPortal)),
-  signUp: (f: { type: "Brand" | "Agency"; company: string; name: string; email: string; password: string }) =>
+  signUp: (f: { type: "Brand" | "Agency"; company: string; phone: string; name: string; email: string; password: string }) =>
     friendly((async () => {
       const { user } = await createUserWithEmailAndPassword(firebaseAuth(), f.email, f.password);
       await updateProfile(user, { displayName: f.name });
       await user.getIdToken(true); // A fresh token carries the name to the API.
       void sendEmailVerification(user).catch(() => undefined); // Signing up works without it; invites need it.
       const me = await enterPortal();
-      await firebaseAuthService.setCompany({ company: f.company, type: f.type });
+      await firebaseAuthService.setCompany({ company: f.company, type: f.type, phone: f.phone });
       return me;
     })()),
   // Always "sent": saying an address has no account would tell strangers who our customers are.

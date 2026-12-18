@@ -9,13 +9,10 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-/** True when real sign-in is set up. Without it the app keeps the demo sign-in. */
-export const firebaseEnabled = !!config.apiKey;
-
 let auth: Auth | null = null;
 
 /** Firebase Auth, started on first use in the browser. */
 export function firebaseAuth(): Auth {
-  if (!firebaseEnabled) throw new Error("Sign-in isn't set up.");
+  if (!config.apiKey) throw new Error("Sign-in isn't set up.");
   return (auth ??= getAuth(getApps()[0] ?? initializeApp(config)));
 }

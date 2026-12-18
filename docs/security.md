@@ -13,7 +13,12 @@ Hiding a button is never the control.
 - Masked values (`r••••@gmail.com`, `•••••••210`) are stored next to the ciphertext, so showing them needs no decryption.
   Only the last 3 phone digits are shown; the brief's `98•••••210` showed half the number.
 - **Only `decrypt_contacts()` reads contacts in full, and every call writes an audit event** (`Contacts decrypted`, with
-  who, why and which creators). Callers: an admin's reveal (one entry at a time) and a brand's unlocked creators.
+  who, why, which creators and which fields). Callers: an admin's reveal (one entry at a time) and a brand's View button.
+- **A brand gets one value per request** (`POST /creators/{id}/contact`), only for a creator it unlocked, at most 60 an hour per person. Every other
+  response only says which contacts exist. Emails, numbers and chat links inside bios, captions and analyst notes are covered (`public_contacts.hide`).
+  The app keeps one value on screen: showing another hides it (`frontend/src/lib/reveal.ts`). There is no bot protection yet.
+- The Unlocked and approved lists have a watermark with the viewer's name, mobile (email if they gave none) and user ID. The mobile is typed
+  at sign-up or in Settings and isn't verified by SMS; the user ID is what identifies the account for certain.
 - Analysts receive contacts only masked, and only for creators they added. They can type a replacement but never read one back. A masked value sent back in an admin edit is refused,
   so it can't overwrite the real one.
 - Contacts found in a public bio have the source `bio`. Clients can unlock them (owner's decision, 15 Dec 2026; `contacts.sellable`). **Check Meta's and YouTube's terms on
@@ -26,6 +31,12 @@ Hiding a button is never the control.
 are ignored).
 **To do before launch:** wrap `CONTACT_KEY` with GCP KMS (envelope encryption) and unwrap it at start-up in `contacts._key`.
 Losing `CONTACT_KEY` loses every contact, so keep an offline copy. Rotating it means re-encrypting `contact_items`.
+
+## Routes anyone can call
+
+- `POST /public/messages` saves a website form: at most 5 a day per email and 300 a day in total. Only admins can read them.
+- `GET /public/reel-rate` returns a price range, never a creator. Real prices are used only when at least 10 creators are behind the range.
+- `/profile/...` on the website spends a look-up credit, limited per hour on each server (`HOURLY_LIMIT`).
 
 ## The creator's public page
 

@@ -2,10 +2,13 @@
 
 import math
 import re
+from collections.abc import Collection
 from typing import Sequence
 
 from app import models
+from app.contacts import CLIENT_FIELDS
 from app.estimate import main_rate
+from app.public_contacts import hide
 from app.schemas import Benchmark, ClientCreator
 
 
@@ -29,10 +32,10 @@ def mask_handle(handle: str) -> str:
     return f"@{handle[:2]}••••••"
 
 
-def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool, notes: str | None = None, *, joined: bool = False) -> ClientCreator:
-    """The only way a creator leaves the API for a client. Contact fields are filled only after an unlock.
+def for_client(c: models.Creator, contact: Collection[str] | None, unlocked: bool, notes: str | None = None, *, joined: bool = False) -> ClientCreator:
+    """The only way a creator leaves the API for a client. It says which contacts exist, after an unlock, but never holds their values.
 
-    contact is the decrypted {type: value} from app.contacts.decrypt_contacts, passed only for unlocked creators.
+    contact is the types on file, such as ("email", "manager_name"), passed only for unlocked creators.
     """
     base = {f: getattr(c, f) for f in ClientCreator.model_fields if hasattr(c, f)}
     m = c.metrics or {}
@@ -47,18 +50,17 @@ def for_client(c: models.Creator, contact: dict[str, str] | None, unlocked: bool
     if not unlocked:
         return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle), "summary": hide_name(c.summary or "", c),
                                 "recent_posts": [{k: v for k, v in x.items() if k != "url"} for x in c.recent_posts]}, unlocked=False)  # A post link would give the creator away.
-    contact = contact or {}
-    through_manager = not any(contact.get(k) for k in ("email", "phone", "whatsapp")) and any(contact.get(k) for k in ("manager_email", "manager_phone"))
+    contact = contact or ()
+    through_manager = not any(k in contact for k in ("email", "phone", "whatsapp")) and any(k in contact for k in ("manager_email", "manager_phone"))
     return ClientCreator(
         **{**{k: v for k, v in base.items() if k != "shared"}, "handle": f"@{c.handle}"},
         shared={"at": shared["at"], "audience": shared["audience"], "source": shared.get("source")} if shared.get("audience") else None,
         analysis={**m["report"], "facts": m.get("facts") or {}, "postsPerWeek": m.get("postsPerWeek"), "watchers": (c.ai or {}).get("audience") or "", "cautions": (c.ai or {}).get("cautions") or [], "insights": (c.ai or {}).get("insights")} if m.get("report") else None,
         unlocked=True,
         avatar=(c.page or {}).get("avatar"),
-        email=contact.get("email") or contact.get("manager_email"),
-        phone=contact.get("phone") or contact.get("whatsapp") or contact.get("manager_phone"),
-        notes=notes,
-        manager=(contact.get("manager_name") or "Their manager") if through_manager else None,
+        contacts=[field for field, types in CLIENT_FIELDS.items() if any(t in contact for t in types)],
+        notes=hide(notes) if notes else notes,
+        manager=through_manager,
     )
 
 
@@ -69,16 +71,16 @@ def _tidy(n: float) -> int:
     return max(500, js_round(n / 500) * 500)
 
 
-def _real_rate(c: models.Creator) -> bool:
+def real_rate(c: models.Creator) -> bool:
     return bool(c.rate_per_reel) and f"rate.{main_rate(c)}" not in (c.estimated or [])
 
 
 def benchmark(same_category_live: Sequence[models.Creator], c: models.Creator) -> Benchmark | None:
     """How a creator's reel rate compares with live creators in the same category and follower band."""
     label, lo, hi = next(b for b in BANDS if c.followers < b[2])
-    if not _real_rate(c):  # Comparing an estimate with an average would say nothing.
+    if not real_rate(c):  # Comparing an estimate with an average would say nothing.
         return None
-    same_category_live = [x for x in same_category_live if _real_rate(x) and x.platform == c.platform]
+    same_category_live = [x for x in same_category_live if real_rate(x) and x.platform == c.platform]
     band = [x for x in same_category_live if lo <= x.followers < hi]
     if len(band) >= 3:
         avg = sum(x.rate_per_reel for x in band) / len(band)

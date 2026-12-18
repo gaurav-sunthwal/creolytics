@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { useStill } from "@/components/motion";
 import { cn } from "@/lib/utils";
 
 const COLS = 18;
@@ -12,7 +13,7 @@ const COLS = 18;
  */
 export function PixelEdge({ tile, className }: { tile: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const still = useReducedMotion();
+  const still = useStill();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const right = useTransform(scrollYProgress, [0, 1], still ? ["0%", "0%"] : ["-5%", "3%"]);
 

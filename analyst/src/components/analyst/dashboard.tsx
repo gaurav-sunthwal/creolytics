@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { PencilLine, Plus } from "lucide-react";
+import { BadgeCheck, CalendarCheck, CalendarDays, PencilLine, Percent, Plus } from "lucide-react";
 import { QuotaBoard } from "@/components/analyst/quota-board";
 import { Columns } from "@/components/charts";
 import { Loaded, Meter, PageHeader, Panel, Stat, Stats } from "@/components/page";
@@ -18,7 +18,7 @@ export function AnalystDashboard() {
   const board = useQuery({ queryKey: ["analyst-board", platform], queryFn: () => analystService.board(platform), placeholderData: keepPreviousData });
   return (
     <>
-      <PageHeader title="Home" actions={<Button asChild><Link href="/analyst/add"><Plus /> Add creator</Link></Button>}>Your own creators only.</PageHeader>
+      <PageHeader title="Your progress" actions={<Button asChild><Link href="/analyst/add"><Plus /> Add creator</Link></Button>}>Track your entries, approvals and collection targets.</PageHeader>
       <Loaded query={query}>
         {(d) => (
           <div className="space-y-5">
@@ -26,21 +26,21 @@ export function AnalystDashboard() {
               <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-5 py-4">
                 <PencilLine className="size-5 text-primary" strokeWidth={1.75} />
                 <p className="flex-1 basis-60"><span className="font-medium">{count(d.needsChanges, "creator")} sent back to you.</span> <span className="text-body">Fix what the admin marked and send it again.</span></p>
-                <Button asChild size="sm" variant="outline"><Link href="/analyst/changes">Open</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link href="/analyst/changes">Review changes</Link></Button>
               </div>
             )}
             <Stats>
-              <Stat label="Added today" value={d.today.added} note={`Target ${d.target.daily}`}><Meter label="Daily target" value={d.today.added} max={Math.max(d.target.daily, 1)} /></Stat>
-              <Stat label="Added this month" value={d.month.added} note={`Target ${d.target.monthly}`}><Meter label="Monthly target" value={d.month.added} max={Math.max(d.target.monthly, 1)} /></Stat>
-              <Stat label="Live" value={d.live} note={`${d.waiting} waiting for the admin, ${d.rejected} rejected`} />
-              <Stat label="Approval rate" value={d.approvalRate ?? "No data"} suffix={d.approvalRate === null ? undefined : "%"} note="Live out of live and rejected" />
+              <Stat featured icon={CalendarCheck} label="Added today" value={d.today.added} note={`Target ${d.target.daily}`}><Meter label="Daily target" value={d.today.added} max={Math.max(d.target.daily, 1)} /></Stat>
+              <Stat icon={CalendarDays} label="Added this month" value={d.month.added} note={`Target ${d.target.monthly}`}><Meter label="Monthly target" value={d.month.added} max={Math.max(d.target.monthly, 1)} /></Stat>
+              <Stat icon={BadgeCheck} label="Live" value={d.live} note={`${d.waiting} waiting for the admin, ${d.rejected} rejected`} />
+              <Stat icon={Percent} label="Approval rate" value={d.approvalRate ?? "No data"} suffix={d.approvalRate === null ? undefined : "%"} note="Of reviewed entries" />
             </Stats>
-            <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+            <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
               <Panel title="Added per day" note="Last 14 days"><Columns name="Added" rows={d.perDay.map((x) => ({ label: x.day, value: x.count }))} /></Panel>
-              <Panel title="Today">
-                <dl className="grid grid-cols-2 gap-4 p-5 pt-1">
-                  {([["Added", d.today.added], ["Admin will check", d.today.needsCheck], ["Already in database", d.today.duplicates], ["Refused", d.today.refused]] as const).map(([k, v]) => (
-                    <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono text-lg font-medium">{v}</dd></div>
+              <Panel title="Today’s entries">
+                <dl className="mx-5 divide-y border-t pb-3">
+                  {([["Added", d.today.added], ["Awaiting review", d.today.needsCheck], ["Already in database", d.today.duplicates], ["Refused", d.today.refused]] as const).map(([k, v]) => (
+                    <div key={k} className="flex items-center justify-between gap-3 py-3"><dt className="text-sm text-body">{k}</dt><dd className="text-lg font-medium tabular-nums">{v}</dd></div>
                   ))}
                 </dl>
               </Panel>

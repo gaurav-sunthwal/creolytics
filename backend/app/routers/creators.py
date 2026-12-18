@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session
 from app.auth import current_client, load_settings, require
 from app.db import get_db
 from app.models import AuditEvent, Client, Creator, CreatorAccount, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
-from app.contacts import decrypt_contacts, sellable
+from app.contacts import CLIENT_FIELDS, decrypt_contacts, masked, sellable
+from app.public_contacts import hide
 from app.rules import benchmark, for_client, unlock_blocker
-from app.schemas import CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
+from app.schemas import ContactValue, CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
+from app.views import client_ip
 
 router = APIRouter(prefix="/creators", tags=["creators"])
 Db = Annotated[Session, Depends(get_db)]
@@ -95,14 +97,11 @@ SORTS = {
 
 
 def _shown(db: Session, client_id: str, creators: list[Creator]):
-    """Masks a batch of creators for this client, loading contacts only for the ones it has unlocked."""
+    """Masks a batch of creators for this client. Contact values never come this way: see reveal_contact."""
     ids = [x.id for x in creators]
     unlocked = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client_id, Unlock.creator_id.in_(ids))))
     notes = dict(db.execute(select(CreatorContact.creator_id, CreatorContact.notes).where(CreatorContact.creator_id.in_(unlocked))).all()) if unlocked else {}
-    # Decrypts only what this client paid for, through the one logged function.
-    contacts = decrypt_contacts(db, unlocked, actor=client_id, role="client", reason="unlocked by client") if unlocked else {}
-    if unlocked:
-        db.commit()
+    contacts = masked(db, unlocked)
     joined = set(db.scalars(joined_creators(ids))) if ids else set()
     return [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id), joined=x.id in joined) for x in creators]
 
@@ -176,7 +175,9 @@ def get(creator_id: str, me: Me, db: Db):
     peers = list(db.scalars(select(Creator).where(Creator.status == "live", Creator.category == creator.category)))
     similar = sorted((x for x in peers if x.id != creator.id), key=lambda x: abs(_log(x.followers) - _log(creator.followers)))[:3]
     me_and_similar = _shown(db, client.id, [creator, *similar])
-    page = {k: creator.page[k] for k in ("bio", "posts")} if me_and_similar[0].unlocked and creator.page else None
+    page = None
+    if me_and_similar[0].unlocked and creator.page:
+        page = {"bio": hide(creator.page["bio"] or ""), "posts": [p | {"text": hide(p.get("text") or "")} for p in creator.page["posts"]]}
     return CreatorDetail(creator=me_and_similar[0], page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator), similar=me_and_similar[1:])
 
 
@@ -223,6 +224,38 @@ def unlock(creator_id: str, me: Me, db: Db, request: Request):
         db.rollback()
         raise HTTPException(409, "This creator is already unlocked or no longer listed.")
     return UnlockResult(name=creator.name, credits=credits)
+
+
+REVEALS_PER_HOUR = 60  # For one person. Enough for a day's outreach, too slow for copying the database.
+
+
+class ContactIn(BaseModel):
+    field: Literal["email", "phone"]
+
+
+@router.post("/{creator_id}/contact", response_model=ContactValue)
+def reveal_contact(creator_id: str, body: ContactIn, me: Me, db: Db, request: Request):
+    """One email or phone of one unlocked creator. The only route that gives a client a contact value, and each call is in the audit log."""
+    # shortcut: a plain hourly count per person, with no bot protection. Add a bot check and per-address limits when scraping is seen.
+    profile, client = me
+    if client.status == "suspended":
+        raise HTTPException(403, "Your account is suspended. Contact support to restore it.")
+    if not db.get(Unlock, (client.id, creator_id)):  # The same answer for a creator that doesn't exist.
+        raise HTTPException(403, "Unlock this creator to see their contact.")
+    hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    shown = db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.actor_id == profile.uid, AuditEvent.action == "Contacts decrypted", AuditEvent.at >= hour_ago))
+    if shown >= REVEALS_PER_HOUR:
+        raise HTTPException(429, f"You've viewed {REVEALS_PER_HOUR} contacts in the last hour. Try again later.")
+    types = CLIENT_FIELDS[body.field]
+    on_file = masked(db, [creator_id])[creator_id]
+    kind = next((t for t in types if t in on_file), None)
+    if not kind:
+        raise HTTPException(404, f"We don't have this creator's {body.field}.")
+    ask = [kind, "manager_name"] if kind.startswith("manager_") else [kind]
+    values = decrypt_contacts(db, [creator_id], actor=f"{profile.name or profile.email or profile.uid} ({client.company})"[:200], role="client", reason=f"{body.field} viewed by client",
+                              ip=client_ip(request), actor_id=profile.uid, only=ask)[creator_id]
+    db.commit()
+    return ContactValue(value=values[kind], manager=(values.get("manager_name") or "Their manager") if len(ask) > 1 else None)
 
 
 class ReportIn(BaseModel):

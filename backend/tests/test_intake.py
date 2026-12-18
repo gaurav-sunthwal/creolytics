@@ -344,10 +344,13 @@ def test_unlock_charges_only_when_there_is_a_contact(outside):
     cid, r = unlock("mail me: bio@mail.example")
     assert r.status_code == 200, r.text
     c = http.get(f"/creators/{cid}", headers=as_("cl")).json()["creator"]
-    assert (c["email"], c["manager"]) == ("bio@mail.example", None)
+    assert (c["contacts"], c["manager"]) == (["email"], False)
+    show = lambda: http.post(f"/creators/{cid}/contact", json={"field": "email"}, headers=as_("cl")).json()  # noqa: E731
+    assert show() == {"value": "bio@mail.example", "manager": None}
     cid, r = unlock(f"Managed by @{boss}")
     c = http.get(f"/creators/{cid}", headers=as_("cl")).json()["creator"]
-    assert (c["email"], c["manager"]) == ("hello@pixel.example", f"Pixel Talent (@{boss})")
+    assert (c["contacts"], c["manager"]) == (["email"], True)
+    assert show() == {"value": "hello@pixel.example", "manager": f"Pixel Talent (@{boss})"}
     assert credits() == before - 2
 
 

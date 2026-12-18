@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Check, CircleHelp, ExternalLink, TriangleAlert } from "lucide-react";
-import { useSession } from "@/components/app-provider";
+import { useClient } from "@/components/app-provider";
 import { Chip, LastVerified, type Tone } from "@/components/badges";
 import { Bars } from "@/components/charts";
 import { OfferButton } from "@/components/client/offer";
@@ -21,7 +21,6 @@ import { findings, lastDays, level, rangesFor } from "@/lib/insights";
 import { costPerThousand } from "@/lib/plan";
 import { creatorService } from "@/lib/services/creators";
 import { fromRecord, PLATFORMS, summarise } from "@/lib/social";
-import { DEMO_CLIENT_ID } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Analysis, ClientCreator, CreatorPublicPage, Insights } from "@/types";
 
@@ -64,7 +63,7 @@ const Chips = ({ items }: { items: string[] }) => <span className="flex flex-wra
 const filled = (rows: [string, string | string[]][]) => rows.filter(([, v]) => v.length).map(([k, v]): [string, React.ReactNode] => [k, typeof v === "string" ? v : <Chips key={k} items={v} />]);
 
 function Report({ c, a, page }: { c: ClientCreator; a: Analysis; page: CreatorPublicPage | null }) {
-  const company = useSession()?.data.clients.find((x) => x.id === DEMO_CLIENT_ID)?.company ?? "our company";
+  const company = useClient()?.company ?? "our company";
   const youtube = c.platform === "youtube";
   const site = youtube ? PLATFORMS.youtube : PLATFORMS.instagram;
   const word = youtube ? "video" : "reel";

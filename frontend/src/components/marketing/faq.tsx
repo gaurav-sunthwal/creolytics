@@ -2,12 +2,11 @@ import Link from "next/link";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { JsonLd } from "@/components/marketing/json-ld";
 import { Section } from "@/components/marketing/section";
-import { site } from "@/config/site";
 
 export const landingFaqs: [string, string][] = [
   ["Where does the data come from?", "Our own analysts. They look up public Instagram profiles, then message creators directly to ask for rates and contact details. Nothing is bought from a list."],
   ["How accurate is it?", "If a creator's category is unclear, or the account may belong to a brand, an admin checks it before you can see it. Each record shows the date it was last verified. Records older than 60 days go back to an analyst. If something is wrong, use Report incorrect data on the profile."],
-  ["How do you spot fake followers?", "We look at how followers, reel views and engagement fit together. The result is a fake-follower percentage and a quality score out of 100 on every creator. It is an estimate, so use it to compare creators."],
+  ["How do you spot fake followers?", "We look at how followers, reel views and engagement fit together. Each creator gets a list of checks that passed or failed, and Instagram creators get a score out of 100. These are signs, not proof, so use them to compare creators."],
   ["Can I download the database?", "No. No plan has a bulk download. You can view unlocked creators and approved lists inside the app at any time. This protects creators' contact details."],
   ["How long does a list approval take?", "Our team reviews list requests during working hours, usually within one working day. A clear campaign name and purpose speeds it up."],
   ["Which platforms do you cover?", "Instagram, for creators based in India. We would rather do one platform well before adding another."],
@@ -21,7 +20,7 @@ export function Faq({ items = landingFaqs, title = "Questions brands ask us", to
       <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }} />
       <div className="lg:sticky lg:top-28 lg:self-start">
         <h2 className="text-h2">{title}</h2>
-        <p className="mt-4 text-body">Can&apos;t find your answer? <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link> or email {site.supportEmail}.</p>
+        <p className="mt-4 text-body">Can&apos;t find your answer? <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link>.</p>
       </div>
       <Accordion type="single" collapsible className="border-y">
         {items.map(([q, a]) => (

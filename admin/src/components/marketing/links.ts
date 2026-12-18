@@ -2,14 +2,14 @@ import { BadgeCheck, Calculator, Percent, ScanSearch, Search, ShieldCheck, ListC
 
 export const productLinks = [
   { href: "/#features", icon: Search, title: "Discover", text: "Search by city, category, language and budget" },
-  { href: "/#profile", icon: BadgeCheck, title: "Creator profiles", text: "Quality score, real rates and fake-follower %" },
+  { href: "/#profile", icon: BadgeCheck, title: "Creator profiles", text: "Quality score, real rates and audience checks" },
   { href: "/#features", icon: ListChecks, title: "Shortlists", text: "Plan a campaign and see what it costs" },
   { href: "/#security", icon: ShieldCheck, title: "Security", text: "Approvals, watermarks and a full audit log" },
 ];
 export const toolLinks = [
   { href: "/free-tools/reel-rate-calculator", icon: Calculator, title: "Reel rate calculator", text: "What a reel and a story should cost, in rupees" },
   { href: "/free-tools/engagement-calculator", icon: Percent, title: "Engagement calculator", text: "How a profile compares with others its size" },
-  { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "How much of an audience looks real" },
+  { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "Signs of bought or inactive followers" },
 ];
 export const plainLinks = [["Pricing", "/pricing"], ["For agencies", "/agencies"], ["FAQ", "/#faq"]] as const;
 

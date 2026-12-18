@@ -23,7 +23,6 @@ function Sent({ title, text, onAgain }: { title: string; text: string; onAgain: 
     <motion.div role="status" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3, ease }} className="flex min-h-96 flex-col items-center justify-center rounded-2xl border bg-card p-8 text-center">
       <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", duration: 0.6, bounce: 0.4, delay: 0.1 }} className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success"><Check className="size-7" /></motion.span>
       <h2 className="mt-6 text-2xl">{title}</h2><p className="mt-2 max-w-sm text-body">{text}</p>
-      <p className="mt-2 text-small text-muted-foreground">This is a demo site, so nothing was sent.</p>
       <Button variant="outline" className="mt-6" onClick={onAgain}>Send another</Button>
     </motion.div>
   );
@@ -37,7 +36,7 @@ export function ContactForm() {
   const send = useAction(leadService.submit);
   if (sent) return <Sent title="Message received" text="We reply within one working day." onAgain={() => setSent(false)} />;
   return (
-    <form noValidate className="space-y-5 rounded-2xl border bg-card p-6 sm:p-8" onSubmit={handleSubmit((v) => send.run(["contact", v], () => { reset(); setSent(true); }))}>
+    <form noValidate className="space-y-5 rounded-2xl border bg-card p-6 sm:p-8" onSubmit={handleSubmit((v) => send.run([{ kind: "contact", ...v }], () => { reset(); setSent(true); }))}>
       <Field id="name" label="Name" error={errors.name?.message}><Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} /></Field>
       <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
       <Field id="message" label="Message" error={errors.message?.message}><Textarea id="message" className="min-h-36" aria-invalid={!!errors.message} {...register("message")} /></Field>
@@ -63,7 +62,7 @@ export function DemoForm() {
   const send = useAction(leadService.submit);
   if (booked) return <Sent title="Demo requested" text={`${day(`${booked.date}T00:00`)} at ${booked.time} IST. We'll confirm by email.`} onAgain={() => setBooked(undefined)} />;
   return (
-    <form noValidate className="grid gap-5 rounded-2xl border bg-card p-6 sm:grid-cols-2 sm:p-8" onSubmit={handleSubmit((v) => send.run(["demo", v], () => { reset(); setBooked(v); }))}>
+    <form noValidate className="grid gap-5 rounded-2xl border bg-card p-6 sm:grid-cols-2 sm:p-8" onSubmit={handleSubmit(({ brief, ...v }) => send.run([{ kind: "demo", message: brief, ...v }], () => { reset(); setBooked(v); }))}>
       <Field id="name" label="Name" error={errors.name?.message}><Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} /></Field>
       <Field id="company" label="Company" error={errors.company?.message}><Input id="company" autoComplete="organization" aria-invalid={!!errors.company} {...register("company")} /></Field>
       <Field id="email" label="Work email" error={errors.email?.message} className="sm:col-span-2"><Input id="email" type="email" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>

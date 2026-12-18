@@ -18,6 +18,13 @@ DOT = re.compile(r"\s*[\[({]\s*dot\s*[\])}]\s*", re.I)
 MOBILE = re.compile(r"(?<!\d)(?:\+?91[\s-]*|0)?([6-9](?:[\s-]?\d){9})(?!\d)")
 WHATSAPP = re.compile(r"(?:wa\.me/|whatsapp\.com/send/?\?phone=)\+?(?:91)?([6-9]\d{9})(?!\d)", re.I)
 MANAGER = re.compile(r"\b(?:managed|manager|management|mgmt|repped|represented|handled)\b(?:\s+(?:exclusively\s+)?by)?\s*[:\-–|]?\s*@([\w.]{2,30})", re.I)
+# Wider than the patterns above, because missing one shows it to a client who hasn't asked for it.
+HIDDEN = (
+    re.compile(r"(?:https?://)?(?:wa\.me|t\.me|(?:api\.|chat\.)?whatsapp\.com)/\S+", re.I),
+    re.compile(r"[\w.+-]+(?:@|\s*[\[({]\s*at\s*[\])}]\s*)[\w-]+(?:(?:\.|\s*[\[({]\s*dot\s*[\])}]\s*)[\w-]+)+", re.I),
+    MOBILE,
+    re.compile(r"\+\d(?:[\s().-]?\d){8,}"),
+)
 BUSINESS = re.compile(r"business|collab|brand|enquir|inquir|sponsor|work with|manag|promotion|contact", re.I)
 LINKS = {
     "instagram": re.compile(r"(?:https?://)?(?:www\.)?instagram\.com/[\w.]+", re.I),
@@ -37,6 +44,15 @@ def read(text: str) -> dict[str, str]:
     if m := MOBILE.search(text):
         found["phone"] = re.sub(r"\D", "", m.group(1))
     return {k: v for k, v in found.items() if not vault.valid(k, v)}
+
+
+def hide(text: str) -> str:
+    """Covers emails, phone numbers and chat links in text a client reads, so a bio can't skip the View button. The rest stays."""
+    plain = unicodedata.normalize("NFKC", text)
+    covered = plain
+    for pattern in HIDDEN:
+        covered = pattern.sub("••••", covered)
+    return text if covered == plain else covered
 
 
 def in_descriptions(p: PublicProfile) -> dict[str, str]:

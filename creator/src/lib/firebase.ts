@@ -9,7 +9,7 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-/** True when real sign-in is set up. Without it the app keeps the demo sign-in. */
+/** True when real sign-in is set up. Without it, only local work can sign in. */
 export const firebaseEnabled = !!config.apiKey;
 
 let auth: Auth | null = null;

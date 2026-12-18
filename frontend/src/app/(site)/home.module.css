@@ -1,0 +1,28 @@
+.scene {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 -155px;
+  height: 650px;
+  background: url(/backwaters.svg) center / 100% 100% no-repeat;
+}
+
+@media (max-width: 1000px) {
+  .scene {
+    height: 52vw;
+    bottom: -11vw;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .scene {
+      animation: recede linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 700px;
+    }
+  }
+}
+
+@keyframes recede {
+  to { transform: translateY(96px) scale(1.06); }
+}
