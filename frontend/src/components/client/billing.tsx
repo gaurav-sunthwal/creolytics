@@ -21,7 +21,7 @@ export function Billing() {
   const query = useQuery({ queryKey: ["billing"], queryFn: billingService.summary });
   const plans = usePlans();
   const [choosing, setChoosing] = useState(false);
-  const change = useAction(billingService.changePlan, (_, plan) => ({ title: `You're now on ${plan}` }));
+  const buy = useAction(billingService.buyPlan, (paid) => paid ? { title: `Paid. You're on ${paid.plan}`, description: `You now have ${full(paid.credits)} credits.` } : undefined);
   return (
     <>
       <PageHeader title="Billing" actions={<Button onClick={() => setChoosing(true)}>Change plan</Button>}>Your plan, credits and invoices.</PageHeader>
@@ -41,7 +41,7 @@ export function Billing() {
               </section>
               <Panel title="Credits used per day" note="Last 14 days"><Columns name="Credits" height={210} rows={usage.map((u) => ({ label: u.day, value: u.count }))} /></Panel>
             </div>
-            <p className="rounded-2xl border bg-card px-5 py-4 text-body">Need more credits? Online payment isn&apos;t open yet. <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link> and we&apos;ll add them.</p>
+            <p className="rounded-2xl border bg-card px-5 py-4 text-body">Need a different amount or an invoice in your company&apos;s name? <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link> and we&apos;ll add them.</p>
             <Panel title="Invoices">
               {invoices.length ? (
                 <div className="border-t">
@@ -59,7 +59,7 @@ export function Billing() {
             {choosing && (
               <Dialog open onOpenChange={setChoosing}>
                 <DialogContent className="sm:max-w-2xl">
-                  <DialogHeader><DialogTitle>Change plan</DialogTitle><DialogDescription>Moving up adds the extra credits straight away.</DialogDescription></DialogHeader>
+                  <DialogHeader><DialogTitle>Change plan</DialogTitle><DialogDescription>Pay by card, UPI or netbanking through Razorpay. The plan&apos;s credits are added as soon as the payment goes through.</DialogDescription></DialogHeader>
                   <ul className="grid gap-3 sm:grid-cols-3">
                     {plans.map((p) => {
                       const current = p.name === plan.name;
@@ -67,7 +67,7 @@ export function Billing() {
                         <li key={p.name} className={cn("flex flex-col rounded-xl border p-5", current && "border-primary")}>
                           <h3 className="text-base">{p.name}</h3><p className="mt-1 font-mono text-small">{rupees(p.price)}</p>
                           <p className="mt-3 mb-5 text-small text-body">{full(p.credits)} {p.price === 0 ? "credits to start" : "credits a month"}, {p.seats} seats</p>
-                          <Button size="sm" className="mt-auto" variant={current ? "outline" : "default"} disabled={current || change.busy} loading={change.busyWith?.[0] === p.name} onClick={() => change.run([p.name], () => setChoosing(false))}>{current ? "Current plan" : `Move to ${p.name}`}</Button>
+                          <Button size="sm" className="mt-auto" variant={current ? "outline" : "default"} disabled={!p.price || buy.busy} loading={buy.busyWith?.[0] === p.name} onClick={() => buy.run([p.name, () => setChoosing(false)])}>{!p.price ? (current ? "Current plan" : "Write to us to move") : current ? "Buy again" : `Pay ${rupees(p.price)}`}</Button>
                         </li>
                       );
                     })}

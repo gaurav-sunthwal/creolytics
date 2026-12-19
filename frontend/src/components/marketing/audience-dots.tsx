@@ -31,7 +31,7 @@ export function AudienceDots() {
   const [name, range, title, advice] = tiers[active];
   return (
     <section className="wrap py-20 lg:py-28">
-      <h2 className="mx-auto max-w-4xl text-center text-[clamp(2.5rem,5vw,4.75rem)] leading-none">Which creators fit your campaign?</h2>
+      <h2 className="reveal mx-auto max-w-4xl text-center text-[clamp(2.5rem,5vw,4.75rem)] leading-none">Which creators fit your campaign?</h2>
       <div role="group" aria-label="Creator size" className="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-1 sm:gap-2">
         {tiers.map(([tier], i) => (
           <button key={tier} aria-pressed={active === i} onClick={() => select(i)}

@@ -12,7 +12,7 @@ const path = [
 ];
 const services = [
   { icon: RefreshCw, title: "Instagram data fetch service", text: "Fills in followers, posts, reel views and engagement. The official Graph API covers business and creator accounts for free. context.dev covers the rest." },
-  { icon: CreditCard, title: "Razorpay subscriptions", text: "Not connected yet. Will bill the monthly plan by card, UPI AutoPay or e-mandate. A successful payment will add the month's credits." },
+  { icon: CreditCard, title: "Razorpay payments", text: "A brand pays for a plan by card, UPI or netbanking. The server checks every payment with Razorpay before adding the plan's credits. Automatic monthly renewal isn't set up yet." },
 ];
 
 const security = [

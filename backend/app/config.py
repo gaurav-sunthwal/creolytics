@@ -16,3 +16,7 @@ STAFF_IDLE_MINUTES = int(os.environ.get("STAFF_IDLE_MINUTES", "30"))
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:3000" if DEV_AUTH else "https://www.creolytics.in").rstrip("/")
 # The creator portal. Its /connect page is the redirect URL for Instagram Login, and Meta must have exactly the same address.
 CREATOR_URL = os.environ.get("CREATOR_URL", "http://localhost:3003" if DEV_AUTH else "https://creators.creolytics.in").rstrip("/")
+# Razorpay. Without all three, payments stay closed and the billing page says so.
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")

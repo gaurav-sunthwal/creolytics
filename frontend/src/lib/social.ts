@@ -57,6 +57,14 @@ export function cleanHandle(platform: Platform, input: string): string | null {
   return /^[\p{L}\p{N}._·-]{3,30}$/u.test(handle) ? handle : null;
 }
 
+/** LinkedIn profiles open externally. Only build links to a member's /in/ page. */
+export function linkedinProfileUrl(input: string) {
+  const text = input.trim();
+  const member = text.match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#]+)\/?(?:[?#].*)?$/i)?.[1];
+  const slug = member ? decode(member) : text.replace(/^@/, "");
+  return /^[\p{L}\p{N}][\p{L}\p{N}-]{0,99}$/u.test(slug) ? `https://www.linkedin.com/in/${encodeURIComponent(slug)}/` : null;
+}
+
 /** Reads a profile link from any supported site, or a bare handle on the chosen one. */
 export function parseProfile(input: string, platform: Platform): { platform: Platform; handle: string } | null {
   const text = input.trim();

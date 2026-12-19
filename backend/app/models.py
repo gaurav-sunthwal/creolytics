@@ -464,6 +464,7 @@ class Order(Base):
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
     payment_id: Mapped[str | None] = mapped_column(String(40), unique=True)
     item: Mapped[str] = mapped_column(String(200))
+    plan: Mapped[str | None] = mapped_column(String(20))  # The plan the client moves to once it's paid.
     credits: Mapped[int] = mapped_column(Integer)
     amount_paise: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(10), default="created")  # created | paid | failed

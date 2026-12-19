@@ -41,3 +41,9 @@ services:
         sync: false
       - key: CREATOR_URL  # https://creators.creolytics.in if unset.
         sync: false
+      - key: RAZORPAY_KEY_ID  # Payments stay closed until all three Razorpay values are set.
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET  # Webhook URL: https://api.creolytics.in/webhooks/razorpay
+        sync: false

@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { portraits } from "@/components/marketing/portraits";
 import type { Metadata } from "next";
 import { PageHero } from "@/components/marketing/page-hero";
 import { Photo } from "@/components/marketing/photo";
@@ -10,7 +12,7 @@ const link = "focus-ring rounded underline underline-offset-4 hover:text-primary
 export default function Page() {
   return (
     <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24">
-      <PageHero title="Photo credits">The photographs come from Wikimedia Commons. We resized and cropped them. The people and places shown have no connection with us.</PageHero>
+      <PageHero title="Photo credits">We cropped and resized photographs from Wikimedia Commons and Unsplash. Portraits illustrate fictional profiles. Names, rates and activity in the examples do not describe the people pictured or imply endorsement.</PageHero>
       <ul className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
         {(Object.keys(photos) as PhotoName[]).map((name) => {
           const p = photos[name];
@@ -22,6 +24,13 @@ export default function Page() {
             </li>
           );
         })}
+        {portraits.map(({ by, source, image }) => (
+          <li key={image}>
+            <Image src={image} alt="" width={360} height={270} unoptimized className="aspect-[4/3] w-full rounded-lg object-cover" />
+            <p className="mt-3 font-medium">{by}</p>
+            <p className="text-small text-body"><a href={source} className={link}>Original<span className="sr-only"> by {by}</span></a>, <a href="https://unsplash.com/license" className={link}>Unsplash Licence</a></p>
+          </li>
+        ))}
       </ul>
     </div>
   );
