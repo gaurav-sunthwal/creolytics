@@ -178,3 +178,8 @@ def test_first_requests_together_start_firebase_once(monkeypatch):
     monkeypatch.setattr(auth.fb_auth, "verify_id_token", lambda token, app: {"uid": token})
     with ThreadPoolExecutor(6) as pool:
         assert len(list(pool.map(auth._verify, "abcdef"))) == 6
+
+
+def test_new_brand_starts_with_free_credits():
+    me = http.get("/me", headers=as_(f"brand-{uuid.uuid4().hex[:8]}")).json()
+    assert me["client"]["credits"] == 10

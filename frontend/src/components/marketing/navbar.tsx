@@ -6,15 +6,18 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { NavigationMenu as Nav } from "radix-ui";
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "@/components/app-provider";
 import { Logo } from "@/components/brand";
 import { features, plainLinks, toolLinks } from "@/components/marketing/links";
 import { Photo } from "@/components/marketing/photo";
 import { Soon } from "@/components/marketing/soon";
 import { ease } from "@/components/motion";
 import { Button } from "@/components/ui/button";
-import { site } from "@/config/site";
+import { appRole, roles, site } from "@/config/site";
+import { firebaseAuthService } from "@/lib/services/public";
 
-const link = "focus-ring group inline-flex min-h-10 items-center gap-1 rounded-lg px-3.5 whitespace-nowrap text-[15px] font-medium text-body transition-colors hover:text-foreground data-[state=open]:text-foreground";
+const link = "site-link focus-ring group inline-flex min-h-10 items-center gap-1 rounded-lg px-3.5 whitespace-nowrap text-[15px] font-medium text-body transition-colors hover:text-foreground data-[state=open]:text-foreground";
 
 function FeaturesPanel() {
   return (
@@ -70,6 +73,10 @@ const CurrentLink = (props: { href: string; children: React.ReactNode }) => <Pla
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const session = useSession();
+  // Same query as the app's gate: a sign-in kept from another tab sets the role, which flips the buttons below.
+  useQuery({ queryKey: ["restore-sign-in"], queryFn: firebaseAuthService.restore, enabled: !!session && session.role !== appRole });
+  const signedIn = session?.role === appRole;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -93,18 +100,24 @@ export function Navbar() {
             {plainLinks.map(([label, href]) => <Nav.Item key={href}><Suspense fallback={<PlainLink href={href}>{label}</PlainLink>}><CurrentLink href={href}>{label}</CurrentLink></Suspense></Nav.Item>)}
           </Nav.List>
           <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3">
-            <Nav.Viewport className="relative h-(--radix-navigation-menu-viewport-height) w-(--radix-navigation-menu-viewport-width) origin-top overflow-hidden rounded-xl border bg-popover shadow-float transition-[width,height] duration-200 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95" />
+            <Nav.Viewport className="text-foreground relative h-(--radix-navigation-menu-viewport-height) w-(--radix-navigation-menu-viewport-width) origin-top overflow-hidden rounded-xl border bg-popover shadow-float transition-[width,height] duration-200 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95" />
           </div>
         </Nav.Root>
         <div className="flex items-center gap-2 justify-self-end">
-          <Link href="/login" className={`${link} max-sm:hidden`}>Log in</Link>
-          <Button asChild className="h-10 px-4.5 max-sm:hidden"><Link href="/signup">Start free</Link></Button>
+          {signedIn ? (
+            <Button asChild className="h-10 px-4.5 max-sm:hidden"><Link href={roles[appRole].path}>Go to dashboard</Link></Button>
+          ) : (
+            <>
+              <Link href="/login" className={`${link} max-sm:hidden`}>Log in</Link>
+              <Button asChild className="h-10 px-4.5 max-sm:hidden"><Link href="/signup">Start free</Link></Button>
+            </>
+          )}
           <Button variant="ghost" size="icon" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" className="-mr-2.5 lg:hidden" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
         </div>
       </div>
       <AnimatePresence>
         {open && (
-          <motion.nav id="mobile-menu" aria-label="Main" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.28, ease }} className="absolute inset-x-0 top-full overflow-hidden border-b bg-background lg:hidden">
+          <motion.nav id="mobile-menu" aria-label="Main" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.28, ease }} className="absolute inset-x-0 top-full overflow-hidden border-b bg-background text-foreground lg:hidden">
             {/* Any link closes the menu, including links to a section of the same page. */}
             <div className="wrap max-h-[calc(100dvh-68px)] overflow-y-auto py-4" onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
               <ul>
@@ -114,7 +127,11 @@ export function Navbar() {
               <ul>{features.flatMap(([, items]) => items).map(({ title, href, soon }) => <li key={title}><Link href={href} className="focus-ring flex min-h-11 items-center gap-2 rounded-lg font-medium">{title}{soon && <Soon />}</Link></li>)}</ul>
               <p className="mt-3 border-t pt-4 text-small text-muted-foreground">Free tools</p>
               <ul>{toolLinks.map(({ href, icon: Icon, title }) => <li key={href}><Link href={href} className="focus-ring flex min-h-12 items-center gap-3 rounded-lg font-medium"><Icon className="size-5 text-primary" strokeWidth={1.75} /> {title}</Link></li>)}</ul>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-5"><Button asChild variant="outline"><Link href="/login">Log in</Link></Button><Button asChild><Link href="/signup">Start free</Link></Button></div>
+              {signedIn ? (
+                <div className="mt-4 grid border-t pt-5"><Button asChild><Link href={roles[appRole].path}>Go to dashboard</Link></Button></div>
+              ) : (
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-5"><Button asChild variant="outline"><Link href="/login">Log in</Link></Button><Button asChild><Link href="/signup">Start free</Link></Button></div>
+              )}
             </div>
           </motion.nav>
         )}

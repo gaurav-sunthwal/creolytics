@@ -4,12 +4,11 @@ Read this before building or changing any UI. The client's rule: **the site must
 
 ## 1. Direction
 
-- **Product.** Indian brands and agencies find Instagram creators whose rates, follower quality and contacts two people on our team checked by hand.
-- **Character.** Patient, exact, a little warm. Like the heron in the logo: it stands still, watches, and picks one fish.
-- **World.** The Kerala backwaters at first light, grey-green mist on still water. This sets the marketing neutrals, the photo in the hero and the tone of the copy.
-- **Moments.** Only two places get rich colour and detail: the backwaters photo across the hero, and the live product demo rising out of it. Everything else stays quiet.
-- **Signature.** The two-person check: two overlapping initials (the analyst who collected a record, the admin who approved it). It appears wherever a record says it was verified (`CheckedBy` in `hero-preview.tsx`), and nowhere as decoration.
-- **Reference.** mixpanel.com for structure: generous space, pill buttons, the real product shown big, one dark section.
+- **Product.** Indian brands and agencies compare Instagram creators by industry, audience, engagement, reel views and rates. Analysts confirm quotes and contacts with creators.
+- **Character.** The heron mark, forest green and green-tinted neutrals carry through from the app. Keep controls familiar and figures easy to compare.
+- **Homepage.** Pair a deep forest opening and pale mint actions with portraits and a working white discovery table. Use warm linen behind the two reel examples, forest for the campaign walkthrough and sage beside the creator photograph.
+- **Verification.** Separate estimates from confirmed quotes. Use illustrative profiles in public demos and keep contact access inside the app.
+- **Reference.** mixpanel.com for structure and motion: generous space, pill buttons, the real product shown big, clear transitions and purposeful motion.
 
 ## 2. What we never do
 
@@ -19,9 +18,9 @@ These are the tells of generated pages. Don't add them back.
 - A pill badge above the hero headline, or floating chips around the product.
 - An uppercase tracked label above every heading. Headings stand alone.
 - The same rounded card with an icon tile repeated across a grid. Use hairline lists (`border-t` rows) for sets of points.
-- Fade-up on every section, hover-lift on cards, looping or bobbing motion, marquees, count-up stats.
-- A row of big numbers with small labels. Real counts go into sentences or typographic lists (see the cities section).
-- Arrows appended to link text, middle-dot meta strings, emoji anywhere.
+- Hover-lift on cards, bobbing motion, marquees, count-up stats. Limit continuous animation to the pausable creator and platform connections.
+- A row of big numbers with small labels. Real counts go into sentences or typographic lists.
+- Arrows appended to link text (main buttons carry `GoArrow` instead), middle-dot meta strings, emoji anywhere.
 - Unverifiable claims: ratings, logos, testimonials, "loved by". Use `₹[PRICE]` until real prices exist.
 
 ## 3. Tokens
@@ -43,7 +42,7 @@ These are the tells of generated pages. Don't add them back.
 |---|---|---|
 | `primary` | `#2F594B` forest | The one accent: primary buttons, links, selection, chart series |
 | `primary-hover` | `#244539` | Hover on primary |
-| `deep` | `#10241D` | The one dark section (Security) and the closing panel |
+| `deep` | `#10241D` | Dark panels and text on pale buttons |
 | `linen` | `#F3EFE6` | Behind the heron on dark |
 | `moss`, `sage`, `sand` | `#466D5B`, `#8FAA87`, `#D4C8AE` | Chart hover and app accents only. Never surface washes, never text on white |
 | status | success `#17643A`, warning `#8A5A00`, danger `#B42318` on soft tints | Meaning only |
@@ -51,13 +50,13 @@ These are the tells of generated pages. Don't add them back.
 The app (client, analyst, admin) keeps the plain neutral ramp in `:root`; people look at it for hours, so its surfaces stay grey and the content carries the colour.
 
 ### Type
-- **Marketing: Schibsted Grotesk** for everything (headlines and body), weights 400 and 500. A grotesk with newspaper roots: exact and a little warm.
+- **Marketing: Schibsted Grotesk** for headings and body, weights 400 and 500. Instrument Serif italic highlights selected words in homepage headings. A grotesk with newspaper roots: exact and a little warm.
 - **App:** Geist for the interface, Figtree for page titles, Geist Mono for figures in tables.
-- Sentence case everywhere. No italics for emphasis. Tracking −0.025em only on headings 28px and up; zero below 16px.
+- Sentence case everywhere. Tracking −0.025em only on headings 28px and up; zero below 16px.
 
 | Style | Size / line height |
 |---|---|
-| Hero headline | 40 → 64px / 1.04, at most 4 lines |
+| Hero headline | 31 → 102px / 1.04, two lines on the homepage |
 | Section heading (`text-h2`) | 34 → 52px / 1.02 |
 | Split-section heading | 28 → 36px |
 | Lead | 17–19px / 1.55 |
@@ -71,22 +70,20 @@ The app (client, analyst, admin) keeps the plain neutral ramp in `:root`; people
 
 ## 4. Landing page (in order)
 
-The layout follows modash.io, the client's reference. No logo strip, testimonials or invented stats. The previews use the few invented creators in `samples.ts`, and the page says they are examples. Never remove the table under the headline: the owner asked for it to stay.
+Keep the product visible on the first screen. Use credited portraits and fictional names and rates from `samples.ts`. Mark the workspace as sample data. Avoid partner logos without approval.
 
-- **Poster type:** Anton (`poster` utility) for section h2s, step numerals and the crowd sizes only. The hero h1, body copy and h3s stay in Schibsted.
-
-1. **Hero:** headline with its words sliding up, two buttons, then the app table (`HeroPreview`) in `ScrollStage`. It stands up as you scroll, types a search, sorts the matches and unlocks one.
-2. **City marquee.**
-3. **#profile:** a rail of looping niche clips.
-4. **"Your creators post everywhere":** `PlatformHub`.
-5. **#features:** `StepsScroll`. Each step has a small working piece of the product: a budget that slides up, the record check, a shortlist that adds up, an approval you can try.
-6. **#creators** on forest: `CreatorStory`, a phone that plays the creator's side once, from proving the account to being paid. Picking a step takes over.
-7. **"Pick the size of your crowd":** `AudienceDots`. One dot is 1,000 followers, true to scale.
-8. **Audiences** (photo cards), **#security** on `deep`, **free tools** with the live profile look-up, **#pricing**, FAQ, closing panel.
+1. **Hero and #profile.** Select a portrait to filter the discovery table. Visitors can type a name, choose a category and follower range, sort metrics, open a profile and compare a shortlist. Keep the first row visible at 1366 × 768 and 390 × 844.
+2. **#lookup.** Keep the four platform connections to the original colour heron. The three report sources are Instagram, YouTube and X. LinkedIn opens a member profile in a new tab. Choosing an icon updates the form without spending a lookup credit.
+3. **Campaign comparison.** Contrast the cost per thousand views, follower count and median views of two example creators. Use the same seven reels and prices as the table.
+4. **#features and #security.** Let the visitor explore budget filtering, analyst verification, contact approval and a Max deal. Keep contact data fictional and mask it until the visitor tries approval.
+5. **#creators.** Show a creator negotiating an offer and link to Creator Space.
+6. **#pricing, #faq and closing.** Keep plan pricing tied to configuration. Preserve links to the tools, comparison, signup and demo.
 
 Use `useStill` from `motion.tsx` when markup differs with motion off; `useReducedMotion` there breaks hydration.
 
 ## 5. App screens
+
+- **Client access.** Centre the forms on forest green, keep the unfiltered heron, and use the homepage type pairing. Keep the sign-up panel nearly square on laptops. Pair fields on wide displays and reflow them on phones. Let errors expand the card naturally.
 
 - **Shell:** 256px sidebar on `subtle`; logo, then a quiet sentence-case "{Role} workspace" label, then nav. The active item is a white pill with a hairline. The sidebar foot is a plain card with the heron and the demo-data note.
 - **Top bar:** 64px, translucent with blur. Client search is a rounded field on `subtle`.
@@ -99,16 +96,19 @@ Use `useStill` from `motion.tsx` when markup differs with motion off; `useReduce
 
 Motion either orchestrates one moment or answers what someone did.
 
-- **On load, once:** the hero photo, headline, text, buttons and demo rise in a short CSS stagger (`rise`, `[--d:Nms]`). No JavaScript needed, so the hero never waits on hydration.
-- **Product moments:** the demo types its search and unlocks a creator; the DM chat plays once when it comes into view. Both show what the product is about.
+- **On load, once:** the hero headline lines slide up out of their masks, then text, buttons and demo rise in a short CSS stagger (`rise`, `[--d:Nms]`, distance `[--rise:14px]`). No JavaScript needed, so the hero never waits on hydration.
+- **On scroll (as on Mixpanel):** section headings, their lead paragraphs and rows of cards rise into place with `reveal`, tied to the scroll in CSS. Stagger a row with `--i`. Browsers without scroll timelines simply show the content.
+- **Main buttons:** `GoArrow` after the label; its shaft draws in on hover.
+- **Workflow steps:** the active underline, connecting line, background colour and example change together when a visitor picks a step.
+- **Product moments:** highlights cycle through the categories. Hover or focus a portrait to preview its category. A moving stroke connects a new bookmark to the shortlist count. Draw trends as rows come into view. The comparison clips play once with pause controls.
 - **Answers to the user:** the heron nods when you point at the logo; tabs slide their indicator; menus fade; buttons change colour on hover and scale to 0.98 on press.
-- One easing curve, `cubic-bezier(0.22, 1, 0.36, 1)`. Animate colour, opacity and transform only.
+- One easing curve, `cubic-bezier(0.22, 1, 0.36, 1)`. Prefer colour, opacity and transform. Use SVG strokes for trends.
 - `prefers-reduced-motion` turns it all off (global CSS plus `MotionConfig reducedMotion="user"`).
 
 ## 7. Images
 
-- Real, credited photos from India only (`src/assets/photos`, credits at /photo-credits). No generated imagery, no stock illustrations, no 3D blobs.
-- Fade a photo into the page with a gradient in the page colour, never a hard rectangle on a different tone.
+- Real, credited photos from India only (`src/assets/photos` and `public/portraits`, credits at /photo-credits). No generated imagery, no stock illustrations, no 3D blobs.
+- Use circular crops for profiles. Keep the camera and the subject visible in the creator section.
 - Favicon set in `src/app` (`favicon.ico`, `icon.png`, `apple-icon.png`): the heron on a linen tile. Share image: `opengraph-image.tsx`.
 
 ## 8. Copy
@@ -120,7 +120,7 @@ Motion either orchestrates one moment or answers what someone did.
 
 ## 9. Responsive and accessibility
 
-- Mobile first; no horizontal scroll at 375px. On phones the hero photo becomes its own rounded block under the buttons, and the demo shows fewer columns.
+- Mobile first; no horizontal scroll at 375px. On phones five portraits form an arc above the title, and the demo shows fewer columns.
 - Real buttons, links and labels; visible focus rings; 44px touch targets; text at 4.5:1.
 
 ## 10. Before you ship a UI change

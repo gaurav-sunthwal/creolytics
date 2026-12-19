@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ProfileLoading, ProfileLookup } from "@/components/marketing/profile-lookup";
 import type { ReportAction } from "@/components/marketing/profile-report";
+import { PlatformLookup } from "@/components/marketing/platform-hub";
 import { ProfileSearch } from "@/components/marketing/profile-search";
 import { PageHeader } from "@/components/page";
 import { cleanHandle, decode, isPlatform } from "@/lib/social";
@@ -15,7 +16,7 @@ export function LookupPage(props: Props) {
 
 async function Content({ base, action, params }: Props) {
   const { profile } = await params;
-  if (!profile) return <div className="max-w-2xl"><PageHeader title="Look up a profile">See the public numbers of anyone on Instagram, YouTube or X, even if they aren&apos;t in the database.</PageHeader><ProfileSearch base={base} examples /></div>;
+  if (!profile) return <div><PageHeader title="Look up a profile">Read public metrics from Instagram, YouTube or X, or open a profile on LinkedIn.</PageHeader><PlatformLookup base={base} /></div>;
   const [platform, raw, ...rest] = profile;
   const handle = raw && !rest.length && isPlatform(platform) && cleanHandle(platform, decode(raw));
   if (!handle || !isPlatform(platform)) notFound();

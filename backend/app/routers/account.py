@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -5,14 +6,16 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, exists, func, select
+from starlette.concurrency import run_in_threadpool
 
-from app import contacts as vault
+from app import contacts as vault, payments
+from app.config import RAZORPAY_KEY_ID
 from app.auth import ClientMe, CurrentProfile, Db, load_settings
 from app.deals import mismatch
 from app.models import AuditEvent, Campaign, Client, Creator, CreatorAccount, CreatorRequest, Deal, DealMessage, ListRequest, Member, Order, Profile, Unlock, WebsiteMessage
 from app.rules import mask_name, peak_per_hour
 from app.schemas import ClientOut, MemberOut, Notification
-from app.views import IST, log, per_day
+from app.views import IST, alert, log, per_day
 
 router = APIRouter(tags=["account"])
 
@@ -46,9 +49,67 @@ def top_up(_: ClientMe):
     raise HTTPException(503, PAYMENTS_SOON)
 
 
-@router.post("/billing/plan", status_code=503)
-def change_plan(_: ClientMe):
-    raise HTTPException(503, PAYMENTS_SOON)
+class PlanIn(BaseModel):
+    plan: str = Field(max_length=20)
+
+
+@router.post("/billing/plan")
+def start_payment(body: PlanIn, me: ClientMe, db: Db, request: Request):
+    """Opens a Razorpay order for a plan. The price is read from settings here; the browser only names the plan."""
+    profile, client = me
+    if not payments.ready():
+        raise HTTPException(503, PAYMENTS_SOON)
+    plan = next((p for p in load_settings(db)["plans"] if p["name"] == body.plan), None)
+    if not plan or not plan.get("price"):
+        raise HTTPException(422, "Pick a paid plan. To move to Free, write to us.")
+    amount = round(plan["price"] * 100)
+    item = f"{plan['name']} plan, {plan['credits']:,} credits"
+    order = payments.call("POST", "/orders", {"amount": amount, "currency": "INR", "receipt": client.id[:40], "notes": {"client_id": client.id, "plan": plan["name"]}})
+    db.add(Order(id=order["id"], client_id=client.id, plan=plan["name"], item=item, credits=plan["credits"], amount_paise=amount))
+    log(db, client.company, "client", "Payment started", f"{item}, {order['id']}", request)
+    db.commit()
+    # The key id is public by design; the secret never leaves the server.
+    return {"orderId": order["id"], "keyId": RAZORPAY_KEY_ID, "amount": amount, "item": item, "name": profile.name, "email": profile.email, "phone": profile.phone}
+
+
+class PaidIn(BaseModel):
+    orderId: str = Field(max_length=40)
+    paymentId: str = Field(max_length=40, pattern=r"^pay_\w+$")
+    signature: str = Field(max_length=128)
+
+
+@router.post("/billing/verify")
+def verify_payment(body: PaidIn, me: ClientMe, db: Db, request: Request):
+    """Called by checkout on success. Checks the signature, then trusts only Razorpay's own record of the payment."""
+    _, client = me
+    if not payments.ready():
+        raise HTTPException(503, PAYMENTS_SOON)
+    order = db.get(Order, body.orderId)
+    if not order or order.client_id != client.id or not payments.payment_signed(body.orderId, body.paymentId, body.signature):
+        alert(db, "Payment check failed", f"{client.company} sent a payment that didn't check out: {body.orderId}, {body.paymentId}", request=request)
+        db.commit()
+        raise HTTPException(400, "We couldn't confirm this payment. If money left your account, write to us with the payment id.")
+    payment = payments.call("GET", f"/payments/{body.paymentId}")
+    if payment.get("order_id") != order.id:
+        raise HTTPException(400, "We couldn't confirm this payment. If money left your account, write to us with the payment id.")
+    payments.settle(db, payment)
+    if order.status != "paid":
+        raise HTTPException(409, "Your payment hasn't gone through yet. We'll add the credits as soon as it does.")
+    return {"plan": client.plan, "credits": client.credits}
+
+
+@router.post("/webhooks/razorpay")
+async def razorpay_webhook(request: Request, db: Db):
+    """Razorpay calls this after every payment, also when the person closed the tab. No sign-in: the signature is the proof."""
+    body = await request.body()
+    if not payments.ready() or not payments.webhook_signed(body, request.headers.get("x-razorpay-signature", "")):
+        raise HTTPException(400, "Bad signature.")
+    event = json.loads(body)
+    if event.get("event") in ("payment.authorized", "payment.captured", "payment.failed", "order.paid"):
+        payment = event["payload"]["payment"]["entity"]
+        # Sync database and HTTP calls: off the event loop. An error here answers 500, and Razorpay retries.
+        await run_in_threadpool(payments.settle, db, payment)
+    return {"ok": True}
 
 
 @router.get("/account")

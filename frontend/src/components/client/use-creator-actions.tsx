@@ -59,5 +59,5 @@ export function useCreatorActions() {
     </>
   );
 
-  return { unlock: (id: string) => unlock.run([id]), unlockingId, removeFromList: (listId: string, id: string) => remove.run([listId, id]), listMenu, openProfile: setOpenId, overlays };
+  return { unlock: (id: string) => unlock.run([id]), unlockingId, removeFromList: (listId: string, id: string) => remove.run([listId, id]), lists, listMenu, openProfile: setOpenId, overlays };
 }

@@ -98,7 +98,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-white/95 px-2 backdrop-blur-md sm:px-6 lg:px-9 print:hidden">
           <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setMenu(true)}><Menu /></Button>
-          <Link href="/" aria-label={`${site.name} home`} className="focus-ring rounded-lg lg:hidden max-[440px]:[&_span]:text-[0px]"><Logo /></Link>
+          <Link href="/" aria-label={`${site.name} home`} className="focus-ring shrink-0 rounded-lg md:mr-3 lg:hidden max-[500px]:[&_span]:text-[0px]"><Logo className="max-[500px]:gap-0" /></Link>
           <div className="mr-5 hidden shrink-0 items-center gap-3 text-sm xl:flex">
             <span className="text-muted-foreground">Client workspace</span>
             {current && <><span aria-hidden className="text-border-strong">/</span><span className="font-medium">{current.label}</span></>}
@@ -106,7 +106,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
           {role === "client" && <TopSearch />}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {session?.role === "client" && role === "client" && client && (
-              <Link href="/app/billing" data-testid="credits" className="focus-ring touch-target flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-small font-medium whitespace-nowrap text-primary transition-colors hover:bg-secondary-hover">
+              <Link href="/app/billing" data-testid="credits" className="focus-ring touch-target flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-small font-medium whitespace-nowrap text-primary transition-colors hover:bg-secondary-hover max-[400px]:px-2">
                 <Coins className="size-4" /> <NumberFlow value={client.credits} locales="en-IN" /> <span className="max-[359px]:sr-only">credits</span>
               </Link>
             )}

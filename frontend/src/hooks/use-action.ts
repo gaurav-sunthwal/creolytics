@@ -6,7 +6,7 @@ type Message = string | { title: string; description?: string };
 /** Runs a service call, reports the result as a toast and refreshes the data it changed. */
 export function useAction<Args extends unknown[], Result>(
   fn: (...args: Args) => Promise<Result>,
-  success?: (result: Result, ...args: Args) => Message,
+  success?: (result: Result, ...args: Args) => Message | undefined,
 ) {
   const queries = useQueryClient();
   const { mutate, isPending, variables } = useMutation({

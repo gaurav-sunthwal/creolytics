@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromInstagram, fromX, fromYouTube, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
+import { fromInstagram, fromX, fromYouTube, linkedinProfileUrl, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
 
 test("parseProfile reads links from each site and bare handles", () => {
   const is = (input: string, platform: string, handle: string) => assert.deepEqual(parseProfile(input, "instagram"), { platform, handle }, input);
@@ -14,6 +14,16 @@ test("parseProfile reads links from each site and bare handles", () => {
   for (const bad of ["", "two words", "https://evil.com/x.com/isro", "https://instagram.com/reel/Cx12/", "https://x.com/home", "https://youtube.com/watch?v=1", "../admin"])
     assert.equal(parseProfile(bad, "instagram"), null, bad);
   assert.equal(parseProfile("name.with.dots", "x"), null);
+});
+
+test("LinkedIn only opens member pages, separately from report lookups", () => {
+  for (const input of ["sample-creator", "@sample-creator", "https://www.linkedin.com/in/sample-creator/?ref=test", "in.linkedin.com/in/sample-creator"]) {
+    assert.equal(linkedinProfileUrl(input), "https://www.linkedin.com/in/sample-creator/");
+  }
+  for (const input of ["", "https://other.example/in/a", "linkedin.com/company/example", "linkedin.com/in/%2Ffoo", "linkedin.com/in/../", "linkedin.com/in/a/posts", "linkedin.com.example/in/abc"]) {
+    assert.equal(linkedinProfileUrl(input), null);
+  }
+  assert.equal(parseProfile("https://linkedin.com/in/sample-creator", "instagram"), null);
 });
 
 test("parseCount", () => {
