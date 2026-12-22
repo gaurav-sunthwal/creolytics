@@ -24,10 +24,12 @@ Usual values, with a straight line on a log scale between them:
 | 30,000 | 2.4% | 0.50 |
 | 3 lakh | 1.4% | 0.30 |
 | 30 lakh | 1.0% | 0.18 |
+| 3 crore | 0.71% | 0.11 |
 
 Reactions are our middle between two Indian samples that disagree: [Virev](https://virev.ai/blog/influencers-in-india) (1,538 creators: 3.28%, 1.92%, 1.16%) and
 [Qolab](https://qolab.in/blog/instagram-engagement-rate-benchmarks-india-2026) (1,319 creators: 1.47%, 0.8%, 0.85%). Views are Virev's median reel views divided by
-the middle of each size group; no source publishes that ratio. Only 37 creators above 10 lakh were measured, so big accounts are the least certain.
+the middle of each size group; no source publishes that ratio. The 3 crore row is not measured: it continues the 3 lakh to 30 lakh line one
+more step (reactions x0.71, views x0.6), so accounts above 30 lakh get the same checks instead of none. Only 37 creators above 10 lakh were measured, so big accounts are the least certain.
 **Replace both tables with our own medians once we have about 50 creators per size.** Then run `uv run python -m app.jobs recalculate`.
 
 ## Audience check

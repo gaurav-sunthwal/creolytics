@@ -14,3 +14,7 @@ test("plain-language searches become filters", () => {
 test("numbers use the Indian short form", () => {
   assert.deepEqual([950, 12_400, 99_999, 120_000, 1_500_000, 15_000_000].map(num), ["950", "12.4K", "1L", "1.2L", "15L", "1.5Cr"]);
 });
+
+test("the Pune food search becomes filters with nothing left over", () => {
+  assert.deepEqual(parseQuery("food creators in Pune under 1 lakh followers"), { category: "Food", city: "Pune", maxFollowers: 100_000, q: "" });
+});

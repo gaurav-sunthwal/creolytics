@@ -5,6 +5,7 @@ export const noFilters: Filters = {
   q: "", category: "", city: "", tier: "", language: "", gender: "",
   minFollowers: null, maxFollowers: null, minViews: null, minEngagement: null, maxFake: null, minQuality: null,
   minPrice: null, maxPrice: null, rising: false, recent: false, clear: false, joined: false,
+  platform: "", caption: "", bio: "", postedWithin: null, hasEmail: false, hasPhone: false, minGrowth: null, brand: "", noBrand: "", barter: false,
 };
 
 const CITY_ALIASES: Record<string, string> = { bangalore: "Bengaluru", bombay: "Mumbai", calcutta: "Kolkata", madras: "Chennai", cochin: "Kochi" };

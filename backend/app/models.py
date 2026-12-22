@@ -54,6 +54,7 @@ class Member(Base):
     email: Mapped[str] = mapped_column(String(320), index=True)  # Stored lower-case.
     role: Mapped[str] = mapped_column(String(10), default="Member")  # Owner | Member
     status: Mapped[str] = mapped_column(String(10), default="invited")  # active | invited
+    monthly_credits: Mapped[int | None] = mapped_column(Integer)  # Most credits this person may spend in a calendar month. Null: no limit.
 
 
 class Analyst(Base):
@@ -142,6 +143,8 @@ class Creator(Base):
     # Fields filled with an estimate that nobody has corrected yet: city, state, gender, paymentTypes, collabs, rate.reel ...
     estimated: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     stats_at: Mapped[datetime | None] = mapped_column(Now, index=True)  # When the platform last answered.
+    refresh_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # In a row. Each one doubles the wait, up to 14 days.
+    refresh_tried_at: Mapped[datetime | None] = mapped_column(Now)
     # What the creator told us on their own link: {at, rates: {reel: 25000}, audience: {women, men, ages: {"18-24": 40}, cities: [{name, pct}]}}.
     shared: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
     # Their public page as of stats_at: {avatar, bio, posts: [...]}. It names the creator, so clients get it only after an unlock.
@@ -234,6 +237,25 @@ class CreatorSnapshot(Base):
     engagement_rate: Mapped[float | None] = mapped_column(Float)
     media_count: Mapped[int | None] = mapped_column(Integer)
     posts: Mapped[list[Json] | None] = mapped_column(JSONB)  # Recent posts as Business Discovery returned them.
+
+
+class Benchmark(Base):
+    """What is usual for creators of one size, per platform and category ("All" for every category). Rebuilt weekly by app.jobs
+    benchmarks from live creators' measured numbers, and only where at least 30 creators have the number (app.metrics.MIN_SAMPLE)."""
+
+    __tablename__ = "benchmarks"
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    category: Mapped[str] = mapped_column(String(40), primary_key=True)
+    size: Mapped[str] = mapped_column(String(10), primary_key=True)  # app.metrics.SIZES
+    metric: Mapped[str] = mapped_column(String(30), primary_key=True)  # engagement | median_views | views_per_follower | comments_per_like
+    p5: Mapped[float] = mapped_column(Float)
+    p10: Mapped[float] = mapped_column(Float)
+    p25: Mapped[float] = mapped_column(Float)
+    p50: Mapped[float] = mapped_column(Float)
+    p75: Mapped[float] = mapped_column(Float)
+    p95: Mapped[float] = mapped_column(Float)
+    sample_size: Mapped[int] = mapped_column(Integer)
+    calculated_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
 
 class LookupReading(Base):
@@ -332,6 +354,7 @@ class Campaign(Base):
     apply_by: Mapped[date] = mapped_column(Date)
     go_live: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(10), index=True)  # open | private | closed
+    competitors: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")  # Brand handles; a recent post for one is a clash.
     closed_reason: Mapped[str | None] = mapped_column(String(300))  # Set when an admin closed it.
     created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
@@ -428,6 +451,7 @@ class Shortlist(Base):
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    campaign_id: Mapped[str | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"), index=True)  # A list made for one campaign.
 
 
 class ShortlistItem(Base):
@@ -482,6 +506,7 @@ class Order(Base):
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
+    __table_args__ = (Index("ix_audit_events_action_actor", "action", "actor_id", "at"),)  # Credits each person spent this month.
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     at: Mapped[datetime] = mapped_column(Now, server_default=func.now(), index=True)
     actor: Mapped[str] = mapped_column(String(200))
@@ -511,3 +536,66 @@ class Settings(Base):
     __tablename__ = "settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     data: Mapped[Json] = mapped_column(JSONB)
+
+
+class TrackingLink(Base):
+    """One short link per creator in a campaign. The brand approves the destination by setting it."""
+
+    __tablename__ = "tracking_links"
+    code: Mapped[str] = mapped_column(String(16), primary_key=True)
+    deal_id: Mapped[str] = mapped_column(ForeignKey("deals.id"), unique=True)
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"), index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
+    destination: Mapped[str] = mapped_column(String(1000))  # http or https only.
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class LinkClick(Base):
+    """A visit through a tracked link. visitor is a hash with a salt that changes daily: we never keep the IP address."""
+
+    __tablename__ = "link_clicks"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(ForeignKey("tracking_links.code"), index=True)
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+    visitor: Mapped[str] = mapped_column(String(32))
+    is_bot: Mapped[bool] = mapped_column(default=False)
+    device: Mapped[str] = mapped_column(String(10), default="")
+
+
+class Conversion(Base):
+    """An order the brand reported against a tracked link."""
+
+    __tablename__ = "conversions"
+    __table_args__ = (UniqueConstraint("code", "order_ref"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(ForeignKey("tracking_links.code"), index=True)
+    order_ref: Mapped[str] = mapped_column(String(100))
+    value: Mapped[int] = mapped_column(Integer)  # Rupees.
+    occurred_at: Mapped[datetime] = mapped_column(Now)
+    is_returned: Mapped[bool] = mapped_column(default=False)
+
+
+class ReportShare(Base):
+    """A read-only link to one campaign's report. Only the token's hash is kept."""
+
+    __tablename__ = "report_shares"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"), index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"))
+    expires_at: Mapped[datetime] = mapped_column(Now)
+    created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class CreatorNote(Base):
+    """A brand's own record of a creator: tags, who looks after them, a rating, their own fields and a note. Only that brand sees it."""
+
+    __tablename__ = "creator_notes"
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("creators.id"), primary_key=True)
+    tags: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    owner: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    rating: Mapped[int | None] = mapped_column(Integer)  # 1 to 5.
+    fields: Mapped[Json] = mapped_column(JSONB, default=dict, server_default="{}")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    updated_by: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    updated_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())

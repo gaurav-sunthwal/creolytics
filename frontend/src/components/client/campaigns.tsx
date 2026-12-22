@@ -9,6 +9,8 @@ import { Avatar } from "@/components/avatar";
 import { Chip, QualityBadge, type Tone } from "@/components/badges";
 import { useCategories } from "@/components/client/filters";
 import { BulkOffer } from "@/components/client/bulk-offer";
+import { CampaignPlanner } from "@/components/client/campaign-planner";
+import { CampaignReport } from "@/components/client/campaign-report";
 import { Contact } from "@/components/client/unlock";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Brief, DealThread } from "@/components/deal";
@@ -135,6 +137,7 @@ function Detail({ id, editing }: { id: string; editing: boolean }) {
                 <div className="space-y-4 px-5 pb-5"><Brief campaign={c} /><div><p className="text-small text-muted-foreground">Who can apply</p><p className="mt-0.5">{fits.length ? fits.join(". ") : "Any creator"}</p></div></div>
               </Panel>
             </div>
+            <div className="mt-5 space-y-5"><CampaignPlanner campaignId={c.id} /><CampaignReport campaignId={c.id} /></div>
           </>
         );
       }}

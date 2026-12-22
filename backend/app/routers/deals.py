@@ -195,10 +195,10 @@ def _say(db: Db, d: Deal, side: str, text: str = "", event: str | None = None) -
     setattr(d, f"{side}_seen_at", now)
 
 
-def _unlocked(db: Db, client: Client, creator: Creator, request: Request) -> None:
+def _unlocked(db: Db, client: Client, creator: Creator, request: Request, by: Profile) -> None:
     """One credit, the first time this brand deals with this creator."""
     if not has_access(db, client.id, creator.id):
-        charge(db, client, creator, request)
+        charge(db, client, creator, request, by)
 
 
 def _commit(db: Db, message: str) -> None:
@@ -211,7 +211,7 @@ def _commit(db: Db, message: str) -> None:
 
 @router.post("/campaigns/{campaign_id}/offers")
 def offer(campaign_id: str, body: OfferIn, me: ClientMe, db: Db, request: Request):
-    _, client = me
+    profile, client = me
     c = _own_campaign(db, client, campaign_id)
     if client.status != "active":
         raise HTTPException(403, "Your account is under review, so you can't send offers right now.")
@@ -221,7 +221,7 @@ def offer(campaign_id: str, body: OfferIn, me: ClientMe, db: Db, request: Reques
     if not creator or creator.status != "live" or not db.scalar(joined_creators([creator.id])):
         raise HTTPException(409, "This creator doesn't take offers here. Unlock them and write to them yourself.")
     d = _start(db, c, creator, "brand", _price(c, body.price), body.note)
-    _unlocked(db, client, creator, request)
+    _unlocked(db, client, creator, request, profile)
     log(db, client.company, "client", "Offer sent", f"@{creator.handle} in {c.title}", request)
     _commit(db, "This offer was already sent.")
     return {"id": d.id}
@@ -257,7 +257,7 @@ class BulkIn(In):
 @router.post("/campaigns/{campaign_id}/offers/bulk")
 def offer_many(campaign_id: str, body: BulkIn, me: ClientMe, db: Db, request: Request):
     """The same offer to many. All of them go, or none does: nobody should have to work out who was charged for."""
-    _, client = me
+    profile, client = me
     c = _own_campaign(db, client, campaign_id)
     if client.status != "active":
         raise HTTPException(403, "Your account is under review, so you can't send offers right now.")
@@ -281,7 +281,7 @@ def offer_many(campaign_id: str, body: BulkIn, me: ClientMe, db: Db, request: Re
         raise HTTPException(403, f"You can open {limit} new creators an hour, and you have {max(0, limit - used)} left. Pick fewer, or send the rest later.")
     for creator in creators:
         _start(db, c, creator, "brand", price, body.note)
-        _unlocked(db, client, creator, request)
+        _unlocked(db, client, creator, request, profile)
     log(db, client.company, "client", "Offers sent", f"{len(creators)} creators in {c.title}", request)
     _commit(db, "One of these creators just got an offer in another tab. Nothing was sent. Try again.")
     return {"sent": len(creators), "skipped": len(ids) - len(creators)}
@@ -441,7 +441,7 @@ def move(deal_id: str, body: MoveIn, profile: CurrentProfile, db: Db, request: R
     if side == "brand" and client.status == "suspended":
         raise HTTPException(403, "Your account is suspended. Contact support to restore it.")
     if side == "brand" and body.action in ("accept", "counter"):
-        _unlocked(db, client, creator, request)
+        _unlocked(db, client, creator, request, profile)
     elif side == "brand" and body.action == "message" and not has_access(db, client.id, creator.id):
         raise HTTPException(402, "Accept or offer another price first. That uses 1 credit and opens their full profile.")
 

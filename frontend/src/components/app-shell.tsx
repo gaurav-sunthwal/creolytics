@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { full } from "@/lib/format";
 
 import {
-  AtSign, Coins, MessageCircle, LayoutDashboard, ListChecks, Lock, LockOpen, Megaphone, Menu, Search, Send,
+  AtSign, ChartColumn, Coins, MessageCircle, LayoutDashboard, ListChecks, Lock, LockOpen, Megaphone, Menu, Search, Send,
   Settings, Sparkles, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,6 +37,7 @@ const groups: { label: string; items: [string, string, LucideIcon][] }[] = [
     ["/app/shortlists", "Shortlists", ListChecks],
     ["/app/requests", "List requests", Send],
     ["/app/campaigns", "Campaigns", Megaphone],
+    ["/app/insights", "Reports and trends", ChartColumn],
   ] },
   { label: "Account", items: [
     ["/app/billing", "Billing", Coins],

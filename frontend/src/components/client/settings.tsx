@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useMe } from "@/components/app-provider";
 import { Avatar } from "@/components/avatar";
+import { TeamCredits } from "@/components/client/team-credits";
 import { Chip } from "@/components/badges";
 import { Field } from "@/components/field";
 import { Loaded, PageHeader, Panel } from "@/components/page";
@@ -30,6 +31,7 @@ export function ClientSettings() {
           <div className="grid items-start gap-5 xl:grid-cols-2">
             <Profile key={`${client.company} ${me?.phone}`} client={client} phone={me?.phone ?? ""} />
             <Team client={client} members={members} />
+            <TeamCredits />
           </div>
         )}
       </Loaded>

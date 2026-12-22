@@ -7,7 +7,7 @@ import { CreatorCard } from "@/components/client/creator-card";
 import { UnlockButton } from "@/components/client/unlock";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { num, pct, rate } from "@/lib/format";
+import { num, pct, rate, typicalViews } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientCreator } from "@/types";
 
@@ -43,7 +43,7 @@ function Rows({ example, creators, onOpen, onUnlock, unlockingId, selected, onSe
           )}
           <TableHead className="w-[35%]">Creator</TableHead>
           <TableHead className="text-right @max-[46rem]:hidden">Followers</TableHead>
-          <TableHead className="text-right @max-[51rem]:hidden">Avg. views</TableHead>
+          <TableHead className="text-right @max-[51rem]:hidden" title="Median views of recent videos">Median views</TableHead>
           <TableHead className="text-right @max-[57rem]:hidden">Engagement</TableHead>
           <TableHead className={cn("text-right", extra)}>Score</TableHead>
           <TableHead className="text-right">Per video</TableHead>
@@ -66,7 +66,7 @@ function Rows({ example, creators, onOpen, onUnlock, unlockingId, selected, onSe
               </button>
             </TableCell>
             <TableCell className={cn(figure, "@max-[46rem]:hidden")}>{num(c.followers)}</TableCell>
-            <TableCell className={cn(figure, "@max-[51rem]:hidden")}>{num(c.avgReelViews)}</TableCell>
+            <TableCell className={cn(figure, "@max-[51rem]:hidden")}>{typicalViews(c)}</TableCell>
             <TableCell className={cn(figure, "@max-[57rem]:hidden")}>{pct(c.engagementRate)}</TableCell>
             <TableCell className={cn("text-right", extra)}><QualityBadge score={c.qualityScore} /></TableCell>
             <TableCell className={figure}>{rate(c)}</TableCell>

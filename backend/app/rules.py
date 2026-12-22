@@ -22,6 +22,37 @@ def mask_name(name: str) -> str:
     return f"{first} {rest[-1][0]}." if rest else f"{first[:3]}•••"  # A one-word name is often the handle itself.
 
 
+# One table for search, filters and saved records: the words people type, or older records hold, and the
+# category on the admin's list they mean. Keys are lower case.
+CATEGORY_SYNONYMS = {
+    "food": "Food & cooking", "cooking": "Food & cooking", "foodie": "Food & cooking", "recipes": "Food & cooking",
+    "beauty": "Beauty & skincare", "skincare": "Beauty & skincare", "makeup": "Beauty & skincare",
+    "tech": "Tech & gadgets", "technology": "Tech & gadgets", "gadgets": "Tech & gadgets",
+    "fitness": "Fitness & health", "gym": "Fitness & health", "health": "Fitness & health",
+    "finance": "Personal finance & business", "money": "Personal finance & business", "business": "Personal finance & business",
+    "education": "Education & career", "career": "Education & career",
+    "comedy": "Comedy & entertainment", "entertainment": "Comedy & entertainment", "funny": "Comedy & entertainment",
+    "parenting": "Parenting & family", "parents": "Parenting & family", "family": "Parenting & family",
+    "lifestyle": "Lifestyle & vlogs", "vlogs": "Lifestyle & vlogs",
+    "music": "Music & dance", "dance": "Music & dance",
+    "art": "Art, design & DIY", "design": "Art, design & DIY", "diy": "Art, design & DIY",
+    "home": "Home & décor", "decor": "Home & décor", "home & decor": "Home & décor",
+    "spirituality": "Spirituality & wellness", "wellness": "Spirituality & wellness",
+    "books": "Books & literature", "auto": "Automobile", "cars": "Automobile",
+}
+
+
+def canonical_category(name: str) -> str:
+    """The admin's name for a category, or the name as given if no synonym is known."""
+    return CATEGORY_SYNONYMS.get(name.strip().lower(), name.strip())
+
+
+def category_names(name: str) -> set[str]:
+    """Every lower-case name that means the same category, for matching saved records."""
+    canon = canonical_category(name)
+    return {canon.lower(), *(k for k, v in CATEGORY_SYNONYMS.items() if v == canon)}
+
+
 def hide_name(text: str, c: models.Creator) -> str:
     """Takes the creator's name and handle out of text a client may read before unlocking."""
     words = sorted({c.name, c.handle, *(w for w in c.name.split() if len(w) > 2)} - {""}, key=len, reverse=True)
@@ -39,7 +70,7 @@ def for_client(c: models.Creator, contact: Collection[str] | None, unlocked: boo
     """
     base = {f: getattr(c, f) for f in ClientCreator.model_fields if hasattr(c, f)}
     m = c.metrics or {}
-    base |= {"median_views": m.get("medianViews"), "ad_views": m.get("adViews"), "normal_views": m.get("normalViews"), "brands": [x["brand"] for x in c.collabs or []],
+    base |= {"median_views": m.get("medianViews"), "view_range": m.get("viewRange"), "ad_views": m.get("adViews"), "normal_views": m.get("normalViews"), "brands": [x["brand"] for x in c.collabs or []],
              "score_parts": m.get("parts") or [], "audience": m.get("audience"), "best_for": (c.ai or {}).get("bestFor") or []}
     if (r := m.get("report") or {}).get("usualViews"):
         base["usual"] = {"views": r["usualViews"], "engagement": r["usualEngagement"]}

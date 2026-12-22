@@ -3,7 +3,13 @@ import { parseQuery } from "@/lib/search";
 import { api } from "@/lib/api";
 import type { Benchmark, Client, ClientCreator, ContactField, CreatorPublicPage, Filters, SavedSearch, Sort, Unlock } from "@/types";
 
-export type Detail = { mediaKit: Kit | null; creator: ClientCreator; page: CreatorPublicPage | null; reported: boolean; benchmark: Benchmark | null; similar: ClientCreator[] };
+type Band = { p25: number; p50: number; p75: number; sample_size: number; category: string; size: string };
+export type Detail = {
+  mediaKit: Kit | null; creator: ClientCreator; page: CreatorPublicPage | null; reported: boolean; benchmark: Benchmark | null; similar: ClientCreator[];
+  keyNumbers?: { rows: { key: string; label: string; value: number | null; benchmark: Band | null }[]; strengths: string[]; concerns: string[] } | null;
+  signs?: { kind: string; text: string; url?: string }[];
+  newScore?: { score: number | null; reason?: string; capped?: boolean; parts: { key: string; weight: number; points: number | null }[] } | null;
+};
 type Dashboard = { client: Client; planCredits: number; unlockedThisMonth: number; lists: number; pending: number; fresh: ClientCreator[]; rising: ClientCreator[]; categories: string[] };
 
 /** Typed words become checklist filters. Use leftover words for public name and handle matching. */
@@ -17,7 +23,7 @@ const id = encodeURIComponent;
 
 /** What a signed-in client can do with creators. */
 export const creatorService = {
-  search: (filters: Filters, sort: Sort, page: number, pageSize: number) => api<{ total: number; items: ClientCreator[] }>("/creators", { query: toQuery(filters, sort, page, pageSize) }),
+  search: (filters: Filters, sort: Sort, page: number, pageSize: number) => api<{ total: number; items: ClientCreator[]; widen?: { field: keyof Filters; total: number } | null }>("/creators", { query: toQuery(filters, sort, page, pageSize) }),
   get: (creatorId: string) => api<Detail>(`/creators/${id(creatorId)}`),
   unlocked: () => api<(ClientCreator & { unlockedAt: number; via: Unlock["via"] })[]>("/creators/unlocked"),
   dashboard: () => api<Dashboard>("/creators/dashboard"),

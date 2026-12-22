@@ -40,6 +40,12 @@ def test_accounts_too_big_to_compare_get_no_warning(monkeypatch):
     assert "daily" not in checks["No sudden follower jumps"]["text"]
 
 
+def test_accounts_above_30_lakh_are_checked(monkeypatch):
+    monkeypatch.setenv("LOOKUP_KEY", "k")
+    checks = {c["label"]: c["ok"] for c in look(new(), 6_000_000, likes=20_000).json()["checks"]}
+    assert checks["Followers react"] is not None and checks["Followers watch"] is not None
+
+
 def test_youtube_and_x_get_history_but_no_checks(monkeypatch):
     monkeypatch.setenv("LOOKUP_KEY", "k")
     h = new()
