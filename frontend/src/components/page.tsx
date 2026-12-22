@@ -8,12 +8,12 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, children, actions }: { title: React.ReactNode; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-center justify-between gap-5">
-      <div className="min-w-0 [overflow-wrap:anywhere]">
-        <h1 className="display text-[clamp(1.85rem,1.45rem+1.3vw,2.6rem)] leading-[1.1]">{title}</h1>
-        {children && <p className="mt-2 max-w-prose text-[15px] text-body">{children}</p>}
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0 flex-1 basis-80 [overflow-wrap:anywhere]">
+        <h1 className="display text-[clamp(1.75rem,1.4rem+1vw,2.125rem)] leading-tight">{title}</h1>
+        {children && <p className="mt-1 max-w-prose text-sm leading-relaxed text-body">{children}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
@@ -25,7 +25,7 @@ export function Panel({ title, note, actions, className, children }: {
     <section className={cn("min-w-0 overflow-hidden rounded-2xl border bg-card", className)}>
       {title && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4">
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <h2 className="display text-[19px] leading-snug">{title}</h2>
             {note && <p className="mt-0.5 text-small text-muted-foreground">{note}</p>}
           </div>

@@ -65,7 +65,7 @@ function BulkForm({ campaign: c, onSent }: { campaign: Campaign; onSent: () => v
                       <input type="checkbox" className="focus-ring size-4.5 shrink-0 rounded accent-primary" checked={picked.includes(x.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, x.id] : picked.filter((i) => i !== x.id))} />
                       <Avatar name={x.name} src={x.avatar} />
                       <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.name}</span><span className="block truncate text-small text-muted-foreground">{[x.category, x.city, `${num(x.followers)} followers`].filter(Boolean).join(", ")}{c.pay === "commission" && share && ". Open to a share of sales"}</span></span>
-                      {paid && x.ratePerReel > 0 && !isEstimate(x) && <span className="text-small whitespace-nowrap text-body max-sm:hidden">{inr(x.ratePerReel)} a reel</span>}
+                      {paid && x.ratePerReel != null && x.ratePerReel > 0 && !isEstimate(x) && <span className="text-small whitespace-nowrap text-body max-sm:hidden">{inr(x.ratePerReel)} a reel</span>}
                       <span className="max-sm:hidden"><QualityBadge score={x.qualityScore} /></span>
                     </label>
                   </li>

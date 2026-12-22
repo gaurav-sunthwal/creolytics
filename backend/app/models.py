@@ -77,6 +77,8 @@ class Creator(Base):
     """Public numbers only. Contact details are encrypted in ContactItem, so a query here can never leak them."""
 
     __tablename__ = "creators"
+    # Optional published fields only. Fetch on detail reads, never in discovery batches.
+    media_kit: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     # One record per handle and per platform account on each platform. A handle can change; external_id can't.
     __table_args__ = (
         Index("uq_creators_handle", "platform", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected' AND handle <> ''")),
@@ -282,18 +284,24 @@ class CreatorRequest(Base):
 
 
 class CreatorAccount(Base):
-    """A creator's own login, and the Instagram account they have proved is theirs. Design: docs/creator-portal.md."""
+    """A creator's login and one account they have proved is theirs: a row per platform, so one login can run Instagram and YouTube.
+
+    Design: docs/creator-portal.md. ig_user_id and ig_scoped_id are Instagram's; channel_id is YouTube's. token is that platform's own login.
+    """
 
     __tablename__ = "creator_accounts"
+    media_kit: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
     uid: Mapped[str] = mapped_column(ForeignKey("profiles.uid"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True, default="instagram", server_default="instagram")
+    channel_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # The same id as Creator.external_id.
     creator_id: Mapped[str | None] = mapped_column(ForeignKey("creators.id"), unique=True)  # Null until they pass the checks.
     handle: Mapped[str] = mapped_column(String(100), default="", server_default="")
     ig_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # The same id as Creator.external_id.
     ig_scoped_id: Mapped[str | None] = mapped_column(String(64), index=True)  # The id Meta uses for them in its callbacks to our app.
-    proof: Mapped[str | None] = mapped_column(String(10))  # instagram | bio
+    proof: Mapped[str | None] = mapped_column(String(10))  # instagram | google | bio (a code in the bio or channel description)
     verified_at: Mapped[datetime | None] = mapped_column(Now)
     code: Mapped[str | None] = mapped_column(String(20))  # To put in their bio. Cleared once seen.
-    token: Mapped[str | None] = mapped_column(Text)  # Instagram access token, encrypted with app.contacts.
+    token: Mapped[str | None] = mapped_column(Text)  # Instagram access token or Google refresh token, encrypted with app.contacts.
     token_expires_at: Mapped[datetime | None] = mapped_column(Now)
     audience_at: Mapped[datetime | None] = mapped_column(Now)
     problem: Mapped[str | None] = mapped_column(String(300))  # Why they aren't listed, in words for them.

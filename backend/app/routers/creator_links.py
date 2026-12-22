@@ -126,6 +126,8 @@ def save_shared(db: Db, c: Creator, *, rates: dict[str, int], audience: dict, co
             raise HTTPException(422, why)
     now = datetime.now(timezone.utc)
     before = c.shared or {}
+    if before.get("source") in ("instagram", "youtube") and source != before.get("source"):
+        audience = {}  # A manual share link cannot replace provider-reported demographics.
     c.shared = {**before, "at": now.isoformat(), "rates": {**before.get("rates", {}), **rates}, **({"audience": audience, "source": source} if audience else {"audience": before.get("audience", {})})}
     c.rate_card = {**(c.rate_card or {}), **{k: {"min": v, "max": v} for k, v in rates.items()}}
     c.estimated = [k for k in c.estimated or [] if k.removeprefix("rate.") not in rates]

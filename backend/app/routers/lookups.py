@@ -31,8 +31,8 @@ class PostIn(BaseModel):
 
 
 class LookupIn(BaseModel):
-    platform: Literal["instagram", "youtube", "x"]
-    handle: str = Field(min_length=1, max_length=60)
+    platform: Literal["instagram", "youtube", "x", "linkedin"]
+    handle: str = Field(min_length=1, max_length=100)
     followers: int = Field(ge=1, le=10**12)
     follows: Count | None
     readAt: AwareDatetime
@@ -58,7 +58,7 @@ def saved(platform: str, handle: str, db: Db):
 
 
 @router.put("/lookups/{platform}/{handle}", status_code=204, dependencies=[Depends(_our_site)])
-def save(platform: Literal["instagram", "youtube", "x"], handle: Annotated[str, Path(max_length=60)], body: SavedIn, db: Db):
+def save(platform: Literal["instagram", "youtube", "x", "linkedin"], handle: Annotated[str, Path(max_length=100)], body: SavedIn, db: Db):
     row = insert(SavedLookup).values(platform=platform, handle=handle.lower(), result=body.result, read_at=body.readAt)
     db.execute(row.on_conflict_do_update(index_elements=["platform", "handle"], set_={"result": row.excluded.result, "read_at": row.excluded.read_at}))
     db.commit()

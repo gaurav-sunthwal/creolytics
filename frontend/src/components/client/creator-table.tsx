@@ -1,17 +1,19 @@
 "use client";
 
+import type { ExampleListing } from "@/lib/discover-demo";
 import { Avatar } from "@/components/avatar";
-import { AudienceChip, QualityBadge, Rising } from "@/components/badges";
+import { QualityBadge, Rising } from "@/components/badges";
 import { CreatorCard } from "@/components/client/creator-card";
 import { UnlockButton } from "@/components/client/unlock";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ago, num, pct, rate } from "@/lib/format";
+import { num, pct, rate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientCreator } from "@/types";
 
 type Props = {
   creators: ClientCreator[];
+  example?: ExampleListing;
   onOpen: (creatorId: string) => void;
   onUnlock: (creatorId: string) => void;
   unlockingId?: string;
@@ -22,10 +24,10 @@ type Props = {
 
 const figure = "text-right font-mono text-small";
 // Left out of narrow tables. The profile still shows them.
-const extra = "@max-4xl:hidden";
+const extra = "@max-[63rem]:hidden";
 
 /** Creator rows as a client sees them. Contact details open in the profile, so the table stays easy to scan. */
-function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, actions }: Props) {
+function Rows({ example, creators, onOpen, onUnlock, unlockingId, selected, onSelect, actions }: Props) {
   const all = creators.length > 0 && creators.every((c) => selected?.includes(c.id));
   return (
     <Table>
@@ -33,53 +35,47 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
         <TableRow className="hover:bg-transparent">
           {selected && onSelect && (
             <TableHead className="w-10">
-              <Checkbox label="Select every creator on this page" checked={all} onChange={() => {
+              {creators.length > 0 && <Checkbox label="Select every creator on this page" checked={all} onChange={() => {
                 const ids = creators.map((c) => c.id);
                 onSelect(all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])]);
-              }} />
+              }} />}
             </TableHead>
           )}
-          <TableHead>Creator</TableHead>
-          <TableHead className={extra}>Category</TableHead>
-          <TableHead className="text-right @max-3xl:hidden">Followers</TableHead>
-          <TableHead className={cn("text-right", extra)}>Views</TableHead>
-          <TableHead className={cn("text-right", extra)}>Eng.</TableHead>
-          <TableHead className="text-right">Score</TableHead>
-          <TableHead className={extra}>Audience</TableHead>
+          <TableHead className="w-[35%]">Creator</TableHead>
+          <TableHead className="text-right @max-[46rem]:hidden">Followers</TableHead>
+          <TableHead className="text-right @max-[51rem]:hidden">Avg. views</TableHead>
+          <TableHead className="text-right @max-[57rem]:hidden">Engagement</TableHead>
+          <TableHead className={cn("text-right", extra)}>Score</TableHead>
           <TableHead className="text-right">Per video</TableHead>
-          <TableHead className={extra}>Updated</TableHead>
-          <TableHead className="sticky right-0 bg-card"><span className="sr-only">Actions</span></TableHead>
+          <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {creators.map((c) => (
+        {(example ? [example, ...creators] : creators).map((c) => (
           <TableRow key={c.id} data-testid="creator-row" data-state={selected?.includes(c.id) ? "selected" : undefined} className="bg-card data-[state=selected]:bg-secondary/50">
             {selected && onSelect && (
-              <TableCell><Checkbox label={`Select ${c.name}`} checked={selected.includes(c.id)} onChange={() => onSelect(selected.includes(c.id) ? selected.filter((id) => id !== c.id) : [...selected, c.id])} /></TableCell>
+              <TableCell>{!("example" in c) && <Checkbox label={`Select ${c.name}`} checked={selected.includes(c.id)} onChange={() => onSelect(selected.includes(c.id) ? selected.filter((id) => id !== c.id) : [...selected, c.id])} />}</TableCell>
             )}
             <TableCell>
-              <button onClick={() => onOpen(c.id)} className="focus-ring group flex min-h-11 items-center gap-3 rounded-lg text-left">
+              <button onClick={() => onOpen(c.id)} className="focus-ring group flex min-h-11 w-full min-w-32 items-center [contain:inline-size] gap-3 rounded-lg text-left">
                 <Avatar name={c.name} src={c.avatar} />
-                <span>
-                  <span className="flex items-center gap-2 font-medium group-hover:text-primary">{c.name} {c.isRising && <span title="Rising: growing fast"><Rising compact /></span>}</span>
-                  <span className="block text-small text-muted-foreground"><span className="hidden @max-4xl:inline">{c.category}, </span>{c.unlocked ? c.handle : c.city}</span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 font-medium group-hover:text-primary"><span className="truncate">{c.name}</span> {!("example" in c) && !!c.also?.length && <span className="text-xs text-primary">IG + YouTube</span>} {c.isRising && <span title="Rising: growing fast"><Rising compact /></span>}</span>
+                  <span className="block truncate text-small text-muted-foreground">{[c.category, c.city, c.handle].filter(Boolean).join(" / ")}</span>
                 </span>
               </button>
             </TableCell>
-            <TableCell className={extra}>{c.category}</TableCell>
-            <TableCell className={cn(figure, "@max-3xl:hidden")}>{num(c.followers)}</TableCell>
-            <TableCell className={cn(figure, extra)}>{num(c.avgReelViews)}</TableCell>
-            <TableCell className={cn(figure, extra)}>{pct(c.engagementRate)}</TableCell>
-            <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
-            <TableCell className={extra}>{c.audience ? <AudienceChip short audience={c.audience} /> : <span className="text-small text-muted-foreground">{c.fakeFollowerPct === null ? "Not checked" : `${pct(c.fakeFollowerPct)} fake`}</span>}</TableCell>
+            <TableCell className={cn(figure, "@max-[46rem]:hidden")}>{num(c.followers)}</TableCell>
+            <TableCell className={cn(figure, "@max-[51rem]:hidden")}>{num(c.avgReelViews)}</TableCell>
+            <TableCell className={cn(figure, "@max-[57rem]:hidden")}>{pct(c.engagementRate)}</TableCell>
+            <TableCell className={cn("text-right", extra)}><QualityBadge score={c.qualityScore} /></TableCell>
             <TableCell className={figure}>{rate(c)}</TableCell>
-            <TableCell className={cn("text-small text-muted-foreground", extra)}>{ago(c.lastVerifiedAt)}</TableCell>
-            <TableCell className="sticky right-0 bg-inherit pl-4 before:absolute before:inset-y-0 before:-left-5 before:w-5 before:bg-inherit before:[mask-image:linear-gradient(to_right,transparent,black)]">
+            <TableCell className="w-px">
               <span className="flex items-center justify-end gap-1">
-                {c.unlocked
+                {"example" in c ? <Button size="sm" variant="outline" onClick={() => onOpen(c.id)}>View sample</Button> : c.unlocked
                   ? <Button size="sm" variant="outline" onClick={() => onOpen(c.id)}>View contact</Button>
                   : <UnlockButton busy={unlockingId === c.id} onClick={() => onUnlock(c.id)} />}
-                {actions?.(c)}
+                {!("example" in c) && actions?.(c)}
               </span>
             </TableCell>
           </TableRow>
@@ -93,20 +89,26 @@ function Rows({ creators, onOpen, onUnlock, unlockingId, selected, onSelect, act
 export function CreatorTable(props: Props) {
   const { creators, onOpen, onUnlock, unlockingId, actions } = props;
   return (
-    <>
-      <div className="max-sm:hidden"><Rows {...props} /></div>
-      <div className="space-y-3 bg-subtle p-3 sm:hidden">
-        {creators.map((c) => <CreatorCard key={c.id} creator={c} onOpen={onOpen} onUnlock={onUnlock} busy={unlockingId === c.id}>{actions?.(c)}</CreatorCard>)}
+    <div className="@container">
+      <div className="@max-[40rem]:hidden"><Rows {...props} /></div>
+      <div className="space-y-3 bg-subtle p-3 @min-[40rem]:hidden">
+        {props.example && <CreatorCard creator={props.example} onOpen={onOpen} onUnlock={onUnlock} />}
+        {creators.map((c) => <CreatorCard key={c.id} creator={c} onOpen={onOpen} onUnlock={onUnlock} busy={unlockingId === c.id}>{props.selected && props.onSelect ? (
+          <Checkbox label={`Select ${c.name}`} checked={props.selected.includes(c.id)} onChange={() => {
+            const ids = props.selected ?? [];
+            props.onSelect?.(ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id]);
+          }} />
+        ) : actions?.(c)}</CreatorCard>)}
       </div>
-    </>
+    </div>
   );
 }
 
 export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className="-m-2 flex cursor-pointer p-2">
+    <label className="-m-2 flex cursor-pointer p-2 pointer-coarse:-m-3 pointer-coarse:p-3">
       <span className="sr-only">{label}</span>
-      <input type="checkbox" checked={checked} onChange={onChange} className="focus-ring size-4 cursor-pointer rounded accent-primary" />
+      <input type="checkbox" checked={checked} onChange={onChange} className="focus-ring size-4 cursor-pointer rounded accent-primary pointer-coarse:size-5" />
     </label>
   );
 }

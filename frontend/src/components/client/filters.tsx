@@ -25,13 +25,13 @@ export function useCategories(): string[] {
 
 /** The filters people reach for most, always visible. */
 export function QuickFilters({ f, set }: { f: Filters; set: Set }) {
-  const categories = useCategories();
+  const categories = [...new Set([...useCategories(), "Food"])].sort();
   return (
     <>
       <FilterPill label="Category" value={f.category} options={categories} onChange={(category) => set({ category })} />
       <FilterPill label="City" value={f.city} options={CITIES} onChange={(city) => set({ city })} />
       <FilterPill label="Language" value={f.language} options={LANGUAGES} onChange={(language) => set({ language })} />
-      <FilterPill label="Price" value={f.maxPrice?.toString() ?? ""} options={withCurrent(f.maxPrice, steps([5e3, 1e4, 25e3, 5e4, 1e5], (n) => `Under ${inrShort(n)}`), (n) => `Under ${inrShort(n)}`)} onChange={(v) => set({ maxPrice: asNumber(v) })} />
+      <FilterPill label="Unlocked price" value={f.maxPrice?.toString() ?? ""} options={withCurrent(f.maxPrice, steps([5e3, 1e4, 25e3, 5e4, 1e5], (n) => `Under ${inrShort(n)}`), (n) => `Under ${inrShort(n)}`)} onChange={(v) => set({ maxPrice: asNumber(v) })} />
       <FilterPill label="Score" value={f.minQuality?.toString() ?? ""} options={withCurrent(f.minQuality, steps([60, 70, 80, 90], (n) => `${n} or higher`), (n) => `${n} or higher`)} onChange={(v) => set({ minQuality: asNumber(v) })} />
     </>
   );
@@ -49,7 +49,7 @@ export function activeFilters(f: Filters): { label: string; clear: Partial<Filte
   add(f.gender, f.gender, { gender: "" });
   add(f.minFollowers, `${num(f.minFollowers ?? 0)}+ followers`, { minFollowers: null });
   add(f.maxFollowers, `Under ${num(f.maxFollowers ?? 0)} followers`, { maxFollowers: null });
-  add(f.minViews, `${num(f.minViews ?? 0)}+ reel views`, { minViews: null });
+  add(f.minViews, `${num(f.minViews ?? 0)}+ video views`, { minViews: null });
   add(f.minEngagement, `${f.minEngagement}%+ engagement`, { minEngagement: null });
   add(f.maxFake, `Under ${f.maxFake}% fake`, { maxFake: null });
   add(f.minPrice, `From ${inrShort(f.minPrice ?? 0)}`, { minPrice: null });
@@ -94,9 +94,9 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
           <div className="grid grid-cols-2 gap-4">
             {number("minFollowers", "Followers from", "5000")}
             {number("maxFollowers", "Followers to", "200000")}
-            {number("minPrice", "Reel price from (₹)", "1500")}
-            {number("maxPrice", "Reel price to (₹)", "50000")}
-            {number("minViews", "Reel views from", "10000")}
+            {number("minPrice", "Video price from (₹)", "1500")}
+            {number("maxPrice", "Video price to (₹)", "50000")}
+            {number("minViews", "Video views from", "10000")}
             {number("minEngagement", "Engagement from (%)", "3")}
             {number("minQuality", "Score from", "70", 100)}
           </div>

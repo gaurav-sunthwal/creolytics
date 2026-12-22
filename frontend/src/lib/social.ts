@@ -5,6 +5,7 @@ export const PLATFORMS = {
   instagram: { label: "Instagram", url: "https://www.instagram.com/", followers: "Followers", posts: "Posts", example: "@natgeo" },
   youtube: { label: "YouTube", url: "https://www.youtube.com/@", followers: "Subscribers", posts: "Videos", example: "@sanjeevkapoorkhazana" },
   x: { label: "X", url: "https://x.com/", followers: "Followers", posts: "Posts", example: "@isro" },
+  linkedin: { label: "LinkedIn", url: "https://www.linkedin.com/in/", followers: "Followers", posts: "Posts", example: "@satyanadella" },
 } as const;
 export type Platform = keyof typeof PLATFORMS;
 export const isPlatform = (s: string): s is Platform => Object.hasOwn(PLATFORMS, s);
@@ -54,15 +55,8 @@ export function cleanHandle(platform: Platform, input: string): string | null {
   const handle = input.trim().replace(/^@/, "").toLowerCase();
   if (platform === "instagram") return parseHandle(`@${handle}`);
   if (platform === "x") return /^[a-z0-9_]{1,15}$/.test(handle) && !X_PAGES.includes(handle) ? handle : null;
+  if (platform === "linkedin") return /^[\p{L}\p{N}][\p{L}\p{N}-]{2,99}$/u.test(handle) ? handle : null;
   return /^[\p{L}\p{N}._·-]{3,30}$/u.test(handle) ? handle : null;
-}
-
-/** LinkedIn profiles open externally. Only build links to a member's /in/ page. */
-export function linkedinProfileUrl(input: string) {
-  const text = input.trim();
-  const member = text.match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#]+)\/?(?:[?#].*)?$/i)?.[1];
-  const slug = member ? decode(member) : text.replace(/^@/, "");
-  return /^[\p{L}\p{N}][\p{L}\p{N}-]{0,99}$/u.test(slug) ? `https://www.linkedin.com/in/${encodeURIComponent(slug)}/` : null;
 }
 
 /** Reads a profile link from any supported site, or a bare handle on the chosen one. */
@@ -77,6 +71,10 @@ export function parseProfile(input: string, platform: Platform): { platform: Pla
   if (youtube) return link("youtube", decode(youtube[1]));
   const x = text.match(new RegExp(`${host}(?:x|twitter)\\.com\\/([^/?#\\s]+)`, "i"));
   if (x) return link("x", x[1]);
+  // Only a member's /in/ page: company and school pages are not people.
+  const linkedin = text.match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#\s]+)\/?(?:[?#].*)?$/i);
+  if (linkedin) return link("linkedin", decode(linkedin[1]));
+  if (/linkedin\.com/i.test(text)) return null;
   if (text.includes("/")) return link("instagram", parseHandle(text) ?? undefined);
   return link(platform, text);
 }
@@ -104,7 +102,7 @@ const mentionsIn = (text: string) => unique([...text.matchAll(/(?<![\w.])@([\w.]
 
 /** Other accounts this creator links to from their own page, at most one per site. */
 function linkedAccounts(own: Platform, text: string) {
-  const urls = text.match(/(?:https?:\/\/)?(?:www\.)?(?:instagram|youtube|twitter|x)\.com\/[^\s)"]+/gi) ?? [];
+  const urls = text.match(/(?:https?:\/\/)?(?:www\.)?(?:instagram|youtube|twitter|x|linkedin)\.com\/[^\s)"]+/gi) ?? [];
   const found = new Map<Platform, string>();
   for (const url of urls) {
     const hit = parseProfile(url, own);
@@ -223,6 +221,38 @@ export function fromX(md: string, handle: string): SocialProfile | null {
     followers: parseCount(followers), following: parseCount(head.match(/\[([\d.,]+[KMB]?) Following\]/i)?.[1]), posts: parseCount(head.match(/^([\d.,]+[KMB]?) posts?$/m)?.[1]),
     location: words.length > 1 ? plain(words.at(-1)!) : null, joined: head.match(/\[Joined ([^\]]+)\]/)?.[1] ?? null,
     links: site ? [{ url: site.match(/\((.+)\)/)![1], label: plain(site) }] : [], linked: linkedAccounts("x", lines.map(plain).join(" ")), recent: posts,
+  };
+}
+
+/** context.dev turns a public LinkedIn profile into Markdown. Null when that shape is missing, as on LinkedIn's sign-in wall. */
+// shortcut: like fromX, this reads the page text. If LinkedIn changes its page, the visitor sees "couldn't read", so watch for that.
+export function fromLinkedIn(md: string, handle: string, picture?: string): SocialProfile | null {
+  const start = md.search(/^# /m);
+  if (start < 0) return null;
+  const top = md.slice(start).split(/^## (?:About|Activity|Experience)$/m)[0];
+  const name = top.match(/^# (.+)$/m)![1].trim();
+  const section = (title: string) => md.split(new RegExp(`^## ${title}$`, "m"))[1]?.split(/^## /m)[0] ?? "";
+  const bio = plain(section("About"));
+  const site = top.match(/\(https:\/\/www\.linkedin\.com\/redir\/redirect\?url=([^&)]+)[^)]*topcard-website\)/)?.[1];
+  const posts = section("Activity").split(/^- \[/m).slice(1).flatMap((block): SocialPost[] => {
+    // Only their own posts. Reposts and likes are other people's work.
+    const own = block.match(/\[[^\]]+ (?:shared|posted) this\]\((https:\/\/www\.linkedin\.com\/posts\/[^)]+)\)/);
+    if (!own) return [];
+    const text = plain(block.slice(block.indexOf(own[0]) + own[0].length).split("\n").map((l) => l.trim()).find(Boolean) ?? "");
+    const age = block.match(/^ ?(\d+(?:h|d|w|mo|y))$/m)?.[1];
+    // LinkedIn leaves a count out when it is zero.
+    const likes = parseCount(block.match(/\[([\d,]+)\]\([^)]*social-actions-reactions\)/)?.[1]) ?? 0;
+    const comments = parseCount(block.match(/\[([\d,]+) Comments?\]\([^)]*social-actions-comments\)/)?.[1]) ?? 0;
+    return [{
+      url: own[1], text, kind: "Text", thumb: null, when: age ? `${age} ago` : "", at: null, pinned: false, counted: !age?.endsWith("y"),
+      views: null, likes, comments, shares: null, tags: tagsIn(text), mentions: mentionsIn(text),
+    }];
+  });
+  return {
+    platform: "linkedin", handle, name, bio, avatar: picture?.includes("profile-displayphoto") ? picture : null, verified: false,
+    followers: parseCount(top.match(/^([\d.,]+[KMB]?) followers?\b/im)?.[1]), following: null, posts: null,
+    location: top.match(/^### (.+?)(?: Contact Info)?$/m)?.[1].trim() ?? null, joined: null,
+    links: site ? webLinks([decode(site)]) : [], linked: linkedAccounts("linkedin", bio), recent: [...new Map(posts.map((x) => [x.url, x])).values()],
   };
 }
 

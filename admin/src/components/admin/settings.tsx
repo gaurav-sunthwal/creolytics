@@ -39,7 +39,7 @@ function SettingsForm({ saved }: { saved: Settings & Partial<CollectionSettings>
   const badPlans = s.plans.some((p) => !Number.isInteger(p.credits) || p.credits < 1 || (p.price !== null && !(p.price >= 0)));
   const badLimits = [s.flagPerHour, s.blockPerHour, s.reverifyDays].some((n) => !whole(n, 1)) || s.blockPerHour < s.flagPerHour;
   const c = hasCollection(s) ? s : undefined;
-  const badCollection = !!c && (!c.categories.length || c.categories.some((x) => x.length > 40) || [c.maxIdleDays, c.linksPerDay].some((n) => !whole(n, 1))
+  const badCollection = !!c && (!c.categories.length || c.categories.some((x) => x.length > 40) || !whole(c.maxIdleDays, 0) || !whole(c.linksPerDay, 1)
     || [c.defaultQuota, ...Object.values(c.minFollowers), ...Object.values(c.quotas).flatMap((q) => Object.values(q))].some((n) => !whole(n, 0)) || Object.values(c.llm).some((n) => !(n >= 0)) || !!c.templates?.some((t) => !t.title.trim() || !t.body.trim()));
   const plan = (i: number, patch: Partial<Settings["plans"][number]>) => setS({ ...s, plans: s.plans.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const limit = (key: "flagPerHour" | "blockPerHour" | "reverifyDays", label: string, hint: string) => (
@@ -113,7 +113,7 @@ function CollectionPanels({ c, set, bad }: { c: CollectionSettings; set: (patch:
       <Panel title="Adding creators" note="Checked for every link an analyst submits.">
         <div className="grid gap-5 p-5 pt-1 md:grid-cols-3">
           {PLATFORMS.map(([id, label]) => <div key={id}>{number(`min-${id}`, `Minimum on ${label}`, c.minFollowers[id], (n) => set({ minFollowers: { ...c.minFollowers, [id]: n } }), id === "youtube" ? "Subscribers" : "Followers")}</div>)}
-          {number("maxIdleDays", "Must have posted within", c.maxIdleDays, (maxIdleDays) => set({ maxIdleDays }), "Days")}
+          {number("maxIdleDays", "Must have posted within (0 = off)", c.maxIdleDays, (maxIdleDays) => set({ maxIdleDays }), "Days")}
           {number("linksPerDay", "Links per analyst a day", c.linksPerDay, (linksPerDay) => set({ linksPerDay }), "Duplicates and refused links count too")}
         </div>
         <div className="flex items-center justify-between gap-4 border-t px-5 py-4">

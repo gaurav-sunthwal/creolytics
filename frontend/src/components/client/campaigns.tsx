@@ -25,10 +25,9 @@ import { budget, price, readPrice, standing, toPost, type Campaign, type DealFul
 import { ago, count, day, num } from "@/lib/format";
 import type { ClientCreator } from "@/types";
 
-export type OwnCampaign = Campaign & { deals: Partial<Record<DealRow["status"], number>>; waiting: number };
-type Row = DealRow & { creator: ClientCreator };
+import { useCampaigns, type OwnCampaign } from "./use-campaigns";
 
-export const useCampaigns = () => useQuery({ queryKey: ["campaigns"], queryFn: () => api<OwnCampaign[]>("/campaigns") });
+type Row = DealRow & { creator: ClientCreator };
 const STATUS: Record<Campaign["status"], [string, Tone]> = { open: ["Open to creators", "good"], private: ["Private", "accent"], closed: ["Closed", "grey"], ended: ["Past its last day", "grey"] };
 
 /** One page: the list, one campaign, its form, or one deal, picked by the address so links from notifications work. */
@@ -45,13 +44,31 @@ const Back = ({ href, children }: { href: string; children: React.ReactNode }) =
 );
 
 function List() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const value = params.get("filter");
+  const filter = value === "waiting" || value === "active" || value === "closed" ? value : "all";
+  const setFilter = (v: string) => router.replace(v === "all" ? "/app/campaigns" : `/app/campaigns?filter=${v}`, { scroll: false });
+  const query = useCampaigns();
   const add = <Button asChild><Link href="/app/campaigns?id=new"><Plus /> New campaign</Link></Button>;
   return (
     <>
-      <PageHeader title="Campaigns" actions={add}>Say what you need once. Creators who fit can apply, and you can send offers to the ones you like.</PageHeader>
-      <Loaded query={useCampaigns()}>
-        {(rows) => (
-          <Panel>
+      <PageHeader title="Campaigns" actions={query.data?.length ? add : undefined}>Manage briefs, applications and creator offers.</PageHeader>
+      <Loaded query={query}>
+        {(all) => {
+          if (!all.length) return <Panel><Empty icon={Megaphone} title="No campaigns yet" action={add}>Post a brief for free. Accepting an application or sending an offer may use a credit.</Empty></Panel>;
+          const rows = all.filter(c => {
+            if (filter === "waiting") return c.waiting > 0;
+            const ended = c.status === "closed" || c.status === "ended";
+            return filter === "all" || (filter === "closed" ? ended : !ended);
+          });
+          return <Panel>
+            <div className="border-b px-3 py-3 sm:px-5">
+              <Segmented label="Show campaigns" value={filter} onChange={setFilter} className="max-w-full flex-wrap" options={[
+                { value: "all", label: "All" }, { value: "waiting", label: "Needs reply" },
+                { value: "active", label: "Active" }, { value: "closed", label: "Closed" },
+              ]} />
+            </div>
             {rows.length ? (
               <ul className="divide-y">
                 {rows.map((c) => {
@@ -59,16 +76,16 @@ function List() {
                   return (
                     <li key={c.id}>
                       <Link href={`/app/campaigns?id=${c.id}`} className="focus-ring flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-subtle">
-                        <span className="min-w-0 flex-1 basis-64"><span className="block truncate font-medium">{c.title}</span><span className="block text-small text-muted-foreground">{toPost(c.deliverables)}, {budget(c)}</span></span>
+                        <span className="min-w-0 flex-1 basis-64"><span className="block truncate font-medium">{c.title}</span><span className="block text-small text-muted-foreground">{toPost(c.deliverables)}, {budget(c)}</span><span className="text-small text-muted-foreground">Apply by {day(c.applyBy)}</span></span>
                         <span className="flex flex-wrap items-center gap-3 text-small">{c.waiting > 0 && <Chip tone="warn">{c.waiting} waiting for you</Chip>}<span className="text-body">{count(total, "creator")}</span><Chip tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Chip></span>
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-            ) : <Empty icon={Megaphone} title="No campaigns yet" action={add}>Posting one is free. You use a credit only when you accept a creator or send them an offer.</Empty>}
-          </Panel>
-        )}
+            ) : <Empty title={filter === "waiting" ? "No replies needed" : "No campaigns in this view"} action={<Button variant="outline" onClick={() => setFilter("all")}>Show all campaigns</Button>} />}
+          </Panel>;
+        }}
       </Loaded>
     </>
   );
@@ -89,10 +106,13 @@ function Detail({ id, editing }: { id: string; editing: boolean }) {
         return (
           <>
             <Back href="/app/campaigns">Campaigns</Back>
-            <PageHeader title={c.title} actions={!c.closedReason && <><Button asChild variant="outline"><Link href={`/app/campaigns?id=${id}&edit`}>{reopen ? "Open again" : "Change"}</Link></Button>{c.status !== "closed" && <Button variant="ghost" loading={close.busy} onClick={() => close.run([])}>Close</Button>}</>} />
+            <PageHeader title={c.title} actions={!c.closedReason && <><Button asChild variant="outline"><Link href={`/app/campaigns?id=${id}&edit`}>{reopen ? "Open again" : "Edit brief"}</Link></Button>{c.status !== "closed" && <Button variant="ghost" loading={close.busy} onClick={() => close.run([])}>Close</Button>}</>} />
             {c.closedReason && <p className="mb-5 rounded-2xl bg-warning-soft px-5 py-4 text-warning">Our team closed this campaign: {c.closedReason}</p>}
             <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[1fr_340px]">
-              <Panel title="Creators" actions={c.status !== "closed" && <BulkOffer campaign={c} />}>
+              <Panel title="Creators" actions={<div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm"><Link href={`/app/messages?campaign=${c.id}`}>Messages</Link></Button>
+                {c.status !== "closed" && <BulkOffer campaign={c} />}
+              </div>}>
                 <Loaded query={deals}>
                   {(rows) => rows.length ? (
                     <ul className="divide-y border-t">
@@ -100,7 +120,7 @@ function Detail({ id, editing }: { id: string; editing: boolean }) {
                         const s = standing(d, "brand");
                         return (
                           <li key={d.id}>
-                            <Link href={`/app/campaigns?deal=${d.id}`} className="focus-ring flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-4 transition-colors hover:bg-subtle">
+                            <Link href={`/app/messages?deal=${d.id}`} className="focus-ring flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-4 transition-colors hover:bg-subtle">
                               <span className="flex min-w-0 flex-1 basis-60 items-center gap-3"><Avatar name={d.creator.name} src={d.creator.avatar} /><span className="min-w-0"><span className="block truncate font-medium">{d.creator.name}</span><span className="block truncate text-small text-muted-foreground">{[d.creator.city, `${num(d.creator.followers)} followers`].filter(Boolean).join(", ")}</span></span></span>
                               <span className="flex flex-wrap items-center gap-3">{d.unread && <Chip tone="accent">New</Chip>}<QualityBadge score={d.creator.qualityScore} /><span className="font-mono text-sm">{price(d)}</span><Chip tone={s.tone}>{s.label}</Chip></span>
                             </Link>
@@ -135,7 +155,10 @@ function BrandDeal({ id }: { id: string }) {
               <Back href={`/app/campaigns?id=${d.campaign.id}`}>{d.campaign.title}</Back>
               <PageHeader title={c.name}>{[c.category, c.city, `${num(c.followers)} followers`].filter(Boolean).join(", ")}</PageHeader>
               <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[1fr_340px]">
-                <DealThread key={d.posts.length} deal={d} side="brand" cost={d.cost} them={c.unlocked ? c.name : "The creator"} />
+                <div className="space-y-4">
+                  <Button asChild className="print:hidden"><Link href={`/app/messages?deal=${d.id}`}>Open conversation</Link></Button>
+                  <DealThread key={d.posts.length} deal={d} side="brand" cost={d.cost} />
+                </div>
                 <div className="space-y-5 print:hidden">
                   <Panel title="The creator">
                     <div className="space-y-4 px-5 pb-5">
@@ -206,9 +229,9 @@ function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
   return (
     <div className="max-w-3xl">
       <Back href={back}>{c ? c.title : "Campaigns"}</Back>
-      <PageHeader title={c ? "Change the campaign" : "New campaign"} />
+      <PageHeader title={c ? "Edit campaign" : "New campaign"}>Set deliverables, payment and dates. Choose who can see the brief before posting.</PageHeader>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.run([], (r) => router.push(`/app/campaigns?id=${r.id}`)); }}>
-        <Panel title="What you need">
+        <Panel title="Brief and deliverables">
           <div className="space-y-5 px-5 pb-5">
             <Field id="title" label="Title"><Input id="title" required minLength={3} maxLength={100} placeholder="Summer kurta launch" value={f.title} onChange={(e) => set({ title: e.target.value })} /></Field>
             <Field id="brief" label="What should creators know?" hint="The product, what to show and say, and what to avoid. Leave out emails, phone numbers and links."><Textarea id="brief" required minLength={20} maxLength={3000} rows={6} value={f.brief} onChange={(e) => set({ brief: e.target.value })} /></Field>
@@ -219,7 +242,7 @@ function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
             </fieldset>
           </div>
         </Panel>
-        <Panel title="What they get">
+        <Panel title="Creator payment">
           <div className="space-y-5 px-5 pb-5">
             <Segmented label="How you pay" value={f.pay} onChange={(pay) => set({ pay })} options={[{ value: "paid", label: "Money" }, { value: "barter", label: "Free product" }, { value: "commission", label: "Share of sales" }]} />
             {f.pay === "paid" ? (
@@ -235,13 +258,19 @@ function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
             ) : <p className="text-body">The creator keeps the product. Say in the brief what it is and what it&apos;s worth.</p>}
           </div>
         </Panel>
-        <Panel title="When">
+        <Panel title="Deadlines">
           <div className="grid gap-5 px-5 pb-5 sm:grid-cols-2">
             <Field id="by" label="Last day to apply"><Input id="by" type="date" required value={f.applyBy} onChange={(e) => set({ applyBy: e.target.value })} /></Field>
             <Field id="live" label="Post by, if it matters"><Input id="live" type="date" min={f.applyBy || undefined} value={f.goLive} onChange={(e) => set({ goLive: e.target.value })} /></Field>
           </div>
         </Panel>
-        <Panel title="Who fits">
+        <details className="rounded-2xl border bg-card" open={!!c}>
+          <summary className="focus-ring cursor-pointer rounded-2xl p-5 font-medium">
+            Creator requirements
+            <span className="mt-1 block text-small font-normal text-body">
+              {[...f.categories, ...f.cities, ...f.languages, f.minFollowers && `From ${f.minFollowers} followers`, f.maxFollowers && `Up to ${f.maxFollowers} followers`].filter(Boolean).join(", ") || "Optional. All categories, cities, languages and audience sizes."}
+            </span>
+          </summary>
           <div className="space-y-5 px-5 pb-5">
             <Picks legend="Categories" hint="Pick none for any." options={categories} value={f.categories} onChange={(v) => set({ categories: v })} />
             <Picks legend="Cities" hint="Pick none for all of India." options={CITIES} value={f.cities} onChange={(v) => set({ cities: v })} />
@@ -251,10 +280,10 @@ function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
               <Field id="to" label="Followers to"><Input id="to" type="number" inputMode="numeric" min={0} placeholder="200000" value={f.maxFollowers} onChange={(e) => set({ maxFollowers: e.target.value })} /></Field>
             </div>
           </div>
-        </Panel>
-        <Panel title="Who sees it">
+        </details>
+        <Panel title="Visibility">
           <div className="space-y-3 px-5 pb-5">
-            <Segmented label="Who sees it" value={f.status} onChange={(status) => set({ status })} options={[{ value: "open", label: "Creators who fit" }, { value: "private", label: "Only who I ask" }]} />
+            <Segmented label="Who sees it" value={f.status} onChange={(status) => set({ status })} options={[{ value: "open", label: "Creators who fit" }, { value: "private", label: "Invite only" }]} />
             <p className="text-small text-body">{f.status === "open" ? "They see your company name and this brief, and can apply with their price. You need at least 1 credit to post an open campaign. Posting doesn't use it." : "Nobody sees it until you send them an offer."}</p>
           </div>
         </Panel>

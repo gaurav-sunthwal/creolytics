@@ -33,8 +33,8 @@ class ClientCreator(Out):
     fake_follower_pct: float | None
     quality_score: int | None
     follower_growth_30d: float | None = Field(alias="followerGrowth30d")  # to_camel would give "followerGrowth30D"
-    rate_per_reel: int
-    rate_per_story: int
+    rate_per_reel: int | None
+    rate_per_story: int | None
     is_rising: bool
     recent_posts: list[dict[str, Any]]
     verified_by: str
@@ -53,16 +53,19 @@ class ClientCreator(Out):
     score_parts: list[dict[str, Any]] = []  # [{key, points}], points null when not known.
     audience: str | None = None  # clear | check | careful
     best_for: list[str] = []  # Kinds of product that fit, from the AI.
-    avatar: str | None = None  # Their picture. Only after an unlock: a face names them.
+    avatar: str | None = None
+    bio: str | None = None  # Public platform text with contact details removed.
     usual: dict[str, Any] | None = None  # {views, engagement} that is usual for creators this size.
     joined: bool = False  # They run their own profile here, so they can get an offer.
     price_confirmed: bool = False  # The creator gave us this price themselves.
+    confirmed_rates: dict[str, int] | None = None
     audience_shared: bool = False
     shared: dict[str, Any] | None = None  # {at, audience, source} from the creator; source is "instagram" when Instagram gave it to us with their permission. Only after an unlock.
     analysis: dict[str, Any] | None = None  # The full report (app.score.build). Only after an unlock.
     unlocked: bool
     contacts: list[str] = []  # Which of email and phone are on file. Only after an unlock. The values come one at a time from POST /creators/{id}/contact.
     notes: str | None = None
+    also: list["ClientCreator"] = []  # The same person's other platform, live, on one login. Its numbers open when either one is unlocked.
     manager: bool = False  # After an unlock: the contact is the manager's, not the creator's.
 
 
@@ -100,6 +103,7 @@ class CreatorPage(Out):
 
 
 class CreatorDetail(Out):
+    media_kit: dict[str, Any] | None = None
     creator: ClientCreator
     page: dict[str, Any] | None = None  # {bio, posts}: their public page. Only after an unlock.
     reported: bool

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { motion } from "motion/react";
 import { ease, useStill } from "@/components/motion";
 import Link from "next/link";
@@ -12,9 +13,11 @@ import { GoArrow } from "@/components/marketing/go-arrow";
 import { costPerThousand, medianViews, tableSamples, type Sample } from "@/components/marketing/samples";
 import { Button } from "@/components/ui/button";
 import { ViewTrend } from "@/components/view-trend";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { full, inr, num, pct } from "@/lib/format";
+import { useExampleCredit } from "@/hooks/use-example-credit";
+import { inr, num, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const FullDemo = dynamic(() => import("@/components/client/demo-profile").then(m => m.SampleDrawer));
 
 const columns = {
   "Followers": (c: Sample) => c.followers,
@@ -53,44 +56,29 @@ function Thumbnail({ creator }: { creator: Sample }) {
 }
 
 function Profile({ creator, saved, toggle }: { creator: Sample; saved: boolean; toggle: () => void }) {
-  const views = medianViews(creator);
-  const still = useStill();
+  const [open, setOpen] = useState(false);
+  const action = <Button onClick={toggle} variant={saved ? "outline" : "default"}>{saved ? <Check /> : <Bookmark />}{saved ? "Remove from shortlist" : "Add to shortlist"}</Button>;
   return (
-    <Dialog>
-      <DialogTrigger className="focus-ring flex min-h-11 items-center gap-2 sm:gap-3 rounded-lg text-left hover:text-primary hover:underline">
+    <>
+      <button aria-haspopup="dialog" onClick={() => setOpen(true)} className="focus-ring flex min-h-11 items-center gap-2 sm:gap-3 rounded-lg text-left hover:text-primary hover:underline">
         <Thumbnail creator={creator} />
         <span>{creator.name}<span className="block text-xs font-normal text-body sm:hidden">{creator.category}, {num(creator.followers)}</span></span>
-      </DialogTrigger>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto max-sm:p-4">
-        <DialogHeader>
-          <Image alt="" width={80} height={80} unoptimized src={`/portraits/${creator.id}.webp`} className="mb-1 rounded-full max-sm:mx-auto" />
-          <DialogTitle>{creator.name}</DialogTitle>
-          <DialogDescription>Sample {creator.category.toLowerCase()} profile from {creator.city}. Figures are illustrative.</DialogDescription>
-        </DialogHeader>
-        <dl className="divide-y">
-          {[["Followers", full(creator.followers)], ["Engagement", pct(creator.engagement)], ["Median reel views", full(views)], ["Rate per reel", inr(creator.price)], ["Cost per 1,000 views", inr(costPerThousand(creator))]].map(([k, v]) => (
-            <div key={k} className="flex justify-between py-2"><dt className="text-body">{k}</dt><dd className="font-medium">{v}</dd></div>
-          ))}
-        </dl>
-        <div>
-          <p className="font-medium">Views on the last seven reels</p>
-          <ol className="mt-4 flex justify-between gap-1 max-[375px]:text-[10px]">{creator.reels.map((v, i) => (
-            <li key={i} className="flex h-24 flex-1 flex-col items-center justify-end gap-1 text-xs max-[375px]:text-[10px]">
-              <motion.span className="w-full origin-bottom rounded-t bg-primary" style={{ height: `${72 * v / Math.max(...creator.reels)}%` }}
-                initial={still ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ ease, duration: .6, delay: .1 + i * .055 }} />{num(v)}
-            </li>
-          ))}</ol>
-        </div>
-        <p className="text-sm text-body">Example quote confirmed by the creator {creator.days} days ago. Cost per 1,000 views uses past performance. Actual reach will vary.</p>
-        <Button onClick={toggle} variant={saved ? "outline" : "default"}>{saved ? <Check /> : <Bookmark />}{saved ? "Remove from shortlist" : "Add to shortlist"}</Button>
-      </DialogContent>
-    </Dialog>
+      </button>
+      {open && <FullDemo creator={creator} actions={action} onClose={() => setOpen(false)} />}
+    </>
   );
+}
+
+function SamplePrice({ c, shortlist }: { c: Sample; shortlist: boolean }) {
+  const { unlocked } = useExampleCredit(c.id);
+  return <>
+    <td className="text-right font-medium">{unlocked ? inr(c.price) : "Locked"}{shortlist && unlocked && <span className="block text-xs text-body min-[880px]:hidden">{inr(costPerThousand(c))}/1K views</span>}</td>
+    {shortlist && <td className="text-right max-[880px]:hidden">{unlocked ? inr(costPerThousand(c)) : "Locked"}</td>}
+  </>;
 }
 
 export function HeroPreview() {
   const still = useStill();
-  const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [followers, setFollowers] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
@@ -100,7 +88,7 @@ export function HeroPreview() {
   const [trail, setTrail] = useState<{ id: string; d: string }>();
   const [sort, setSort] = useState<SortOrder>();
   const range = ranges.find(r => r.label === followers);
-  const matches = tableSamples.filter(c => (c.name + " " + c.category).toLowerCase().includes(query.trim().toLowerCase()) && (!category || category === c.category) && (!range || (c.followers >= range.min && c.followers <= range.max)));
+  const matches = tableSamples.filter(c => (!category || category === c.category) && (!range || (c.followers >= range.min && c.followers <= range.max)));
   const rows = shortlist ? tableSamples.filter(c => saved.includes(c.id)) : matches;
   // Both branches above create a fresh list. Never reorder the shared samples.
   if (sort) {
@@ -142,7 +130,6 @@ export function HeroPreview() {
   }
   function browse(value: string) {
     setSort(undefined);
-    setQuery("");
     setFollowers("");
     selectCategory(value);
     document.getElementById("profile")?.scrollIntoView({ block: "start" });
@@ -181,13 +168,12 @@ export function HeroPreview() {
               <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-xs text-body max-[355px]:text-[11px] sm:text-sm"><span className="size-2 rounded-full bg-[#53a478]" />Sample data</span>
             </div>
             {!shortlist && <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-6 sm:py-4">
-              <label className="relative mr-auto flex h-11 w-full items-center gap-2 rounded-full border bg-subtle/60 px-4 text-body focus-within:ring-2 focus-within:ring-ring sm:w-auto sm:max-w-[440px] sm:flex-1">
-                <Search size={17} />
-                <input type="search" aria-label="Search sample creators" placeholder="Search name or category" className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground sm:text-sm" value={query} onChange={e => setQuery(e.target.value)} />
-              </label>
+              <Link href="/login" className="focus-ring relative mr-auto flex h-11 w-full items-center gap-2 rounded-full border bg-subtle/60 px-4 text-body hover:border-primary/40 sm:w-auto sm:max-w-[440px] sm:flex-1">
+                <Search size={17} /><span className="text-muted-foreground sm:text-sm">Search name or category</span><span className="sr-only"> (log in to search)</span>
+              </Link>
               <Filter label="Category" value={category} options={categories} onChange={selectCategory} />
               <Filter label="Followers" value={followers} options={ranges.map(r => r.label)} onChange={setFollowers} />
-              {(query || category || followers || sort) && <button className="focus-ring min-h-11 px-1 text-sm text-primary hover:underline" onClick={() => browse("")}>Reset</button>}
+              {(category || followers || sort) && <button className="focus-ring min-h-11 px-1 text-sm text-primary hover:underline" onClick={() => browse("")}>Reset</button>}
             </div>}
             <table className="w-full text-left text-sm max-[350px]:text-[13px] max-[350px]:[&_td]:px-1 max-[350px]:[&_th]:px-1">
               <caption className="sr-only">Sample Instagram creators. Select a name for details or bookmark creators to compare.</caption>
@@ -214,8 +200,7 @@ export function HeroPreview() {
                       <td className="text-right max-[880px]:hidden">{num(medianViews(c))}</td>
                       <td className="text-right max-[1120px]:hidden"><ViewTrend views={c.reels} /></td>
                       <td className="text-right max-md:hidden">{pct(c.engagement)}</td>
-                      <td className="text-right font-medium">{inr(c.price)}{shortlist && <span className="block text-xs text-body min-[880px]:hidden">{inr(costPerThousand(c))}/1K views</span>}</td>
-                      {shortlist && <td className="text-right max-[880px]:hidden">{inr(costPerThousand(c))}</td>}
+                      <SamplePrice c={c} shortlist={shortlist} />
                       <td className="pr-2! text-right sm:pr-4!">
                         <Button variant="ghost" size="icon" className="text-primary" aria-label={`Shortlist ${c.name}`} aria-pressed={picked} onClick={event => toggle(c.id, event.currentTarget)}><motion.span key={String(picked)} initial={still || !picked ? false : { scale: .5, rotate: -18 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 13 }}><Bookmark className={cn("size-[18px]", picked && "fill-current")} /></motion.span></Button>
                       </td>

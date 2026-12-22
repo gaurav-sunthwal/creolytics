@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Settings, Coins } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,6 +33,10 @@ export function UserMenu({ role }: { role: Role }) {
         <ChevronDown className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 p-1.5">
+        {role === "client" && <>
+          <DropdownMenuItem className="py-2" onSelect={() => router.push("/app/settings")}><Settings /> Account and team</DropdownMenuItem>
+          <DropdownMenuItem className="py-2" onSelect={() => router.push("/app/billing")}><Coins /> Billing and credits</DropdownMenuItem>
+        </>}
         <DropdownMenuItem className="py-2" onSelect={() => void logOut()}><LogOut /> Log out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

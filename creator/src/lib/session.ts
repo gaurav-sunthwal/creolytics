@@ -4,8 +4,9 @@ import {
 } from "firebase/auth";
 import { api, ApiError, devLogin, signedIn } from "@/lib/api";
 import { firebaseAuth, firebaseEnabled } from "@/lib/firebase";
+import { setPlatform, type Platform } from "@/lib/platform";
 
-export type Me = { uid: string; email: string | null; name: string | null };
+export type Me = { uid: string; email: string | null; name: string | null; preferred?: Platform | null };
 
 // The first answer after a quiet spell can be slow (the API sleeps), and reading Instagram and sorting the account take a while too.
 export const SLOW = 60_000;
@@ -28,7 +29,9 @@ const FRIENDLY: Record<string, string> = {
 async function enter(work?: Promise<unknown>): Promise<Me> {
   try {
     await work;
-    return await api<Me>("/creator/join", { method: "POST", timeout: SLOW });
+    const me = await api<Me>("/creator/join", { method: "POST", timeout: SLOW });
+    if (me.preferred) setPlatform(me.preferred);
+    return me;
   } catch (e) {
     const code = (e as { code?: string }).code;
     if (e instanceof ApiError && e.status === 403) await signOut(); // A brand's or our team's login: it can't stay signed in here.
@@ -56,26 +59,50 @@ export const signUp = (name: string, email: string, password: string) =>
 // Always "sent": saying an address has no account would tell strangers who uses Creolytics.
 export const resetPassword = (email: string) => sendPasswordResetEmail(firebaseAuth(), email).catch(() => undefined);
 
-// Instagram ------------------------------------------------------------------------------------------------------------
+// Instagram and Google (for YouTube) ---------------------------------------------------------------------------------
 
-const STATE_KEY = "instagram-state";
+type Site = "instagram" | "youtube";
+const stateKey = (site: Site) => `${site}-state`;
 
-/** Sends the browser to Instagram. It comes back to /connect. */
-export function openInstagram(url: string) {
+/** Sends the browser to Instagram, or to Google for a YouTube channel. Both come back to /connect. */
+function open(site: Site, url: string) {
   const state = crypto.randomUUID();
-  sessionStorage.setItem(STATE_KEY, state);
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Instagram's own page, not ours
+  sessionStorage.setItem(stateKey(site), state);
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Instagram's or Google's own page, not ours
   location.assign(`${url}&state=${state}`);
 }
+export const openInstagram = (url: string) => open("instagram", url);
+export const openYouTube = (url: string) => open("youtube", url);
 
-/** Finishes on /connect. Adds Instagram to the login someone has, or signs them in with it. */
-export async function finishInstagram(params: URLSearchParams): Promise<void> {
-  if (params.get("error")) throw new Error("You didn't give permission on Instagram, so nothing was connected.");
-  const code = params.get("code"), state = sessionStorage.getItem(STATE_KEY);
-  // Without this, someone else's link could connect their Instagram account to your login.
-  if (!code || !state || params.get("state") !== state) throw new Error("This link has expired. Start again.");
-  sessionStorage.removeItem(STATE_KEY);
-  if (await signedIn()) return api("/creator/instagram/connect", { method: "POST", json: { code }, timeout: SLOW });
-  const { token } = await api<{ token: string }>("/creator/instagram/login", { method: "POST", json: { code }, timeout: SLOW });
-  await enter(signInWithCustomToken(firebaseAuth(), token));
+/** Which one this return is from, by the state we gave it. Null when neither: an old or a stranger's link. */
+export function returning(params: URLSearchParams): Site | null {
+  const state = params.get("state");
+  return (["youtube", "instagram"] as const).find((site) => state && sessionStorage.getItem(stateKey(site)) === state) ?? null;
+}
+
+export type InstagramPick = { ticket: string; accounts: { id: string; handle: string; name: string; picture: string }[] };
+
+/** Finishes on /connect. YouTube connects straight away; for Instagram it returns the accounts Facebook shared, to pick one. */
+export async function finishConnect(params: URLSearchParams): Promise<{ site: Site; pick?: InstagramPick }> {
+  // Without a state we made, someone else's link could connect their account to your login.
+  const site = returning(params), code = params.get("code");
+  if (params.get("error")) throw new Error("You didn't give permission, so nothing was connected.");
+  if (!site || !code) throw new Error("This link has expired. Start again.");
+  sessionStorage.removeItem(stateKey(site));
+  setPlatform(site);
+  if (site === "youtube") {
+    if (!(await signedIn())) throw new Error("Log in first, then connect your channel.");
+    await api(`/creator/youtube/connect?platform=youtube`, { method: "POST", json: { code }, timeout: SLOW });
+    return { site };
+  }
+  return { site, pick: await api<InstagramPick>("/creator/instagram/accounts", { method: "POST", json: { code }, timeout: SLOW }) };
+}
+
+/** Connects the Instagram account picked to the login someone has, or signs them in with it. */
+export async function chooseInstagram(ticket: string, id: string) {
+  if (await signedIn()) await api("/creator/instagram/connect?platform=instagram", { method: "POST", json: { ticket, id }, timeout: SLOW });
+  else {
+    const { token } = await api<{ token: string }>("/creator/instagram/login", { method: "POST", json: { ticket, id }, timeout: SLOW });
+    await enter(signInWithCustomToken(firebaseAuth(), token));
+  }
 }

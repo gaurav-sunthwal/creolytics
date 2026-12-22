@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 export function Billing() {
   const query = useQuery({ queryKey: ["billing"], queryFn: billingService.summary });
   const plans = usePlans();
-  const [choosing, setChoosing] = useState(false);
+  // Opened from the pricing page's "Get started". Billing first renders on the client, after sign-in is known.
+  const [choosing, setChoosing] = useState(() => typeof window !== "undefined" && new URLSearchParams(location.search).has("plan"));
   const buy = useAction(billingService.buyPlan, (paid) => paid ? { title: `Paid. You're on ${paid.plan}`, description: `You now have ${full(paid.credits)} credits.` } : undefined);
   return (
     <>
@@ -28,20 +29,19 @@ export function Billing() {
       <Loaded query={query}>
         {({ client, plan, used, usage, invoices }) => (
           <div className="space-y-5">
-            <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+            <div className="grid gap-5 md:grid-cols-[minmax(270px,1fr)_1.6fr]">
               <section className="flex flex-col rounded-2xl border bg-card p-6">
-                <div className="flex items-center justify-between"><h2 className="text-base">{plan.name} plan</h2><Chip tone="good" icon={Check}>Active</Chip></div>
-                <p className="mt-3"><span className="text-[28px] font-semibold tracking-[-0.03em]">{rupees(plan.price)}</span>{plan.price !== 0 && <span className="text-muted-foreground"> a month</span>}</p>
-                <p className="mt-1 text-small text-body">{full(plan.credits)} credits and {client.seats} seats</p>
+                <div className="flex items-center justify-between"><h2 className="text-base">{plan.name} plan</h2><Chip tone={client.status === "active" ? "good" : "warn"} className="capitalize">{client.status}</Chip></div>
+                <p className="mt-4 flex items-baseline gap-2 text-body"><span className="display text-4xl text-foreground">{full(client.credits)}</span> credits left</p>
+                <p className="mt-2 text-small text-body">{plan.price ? `${rupees(plan.price)} per month, ` : ""}{full(plan.credits)} plan credits and {client.seats} {client.seats === 1 ? "seat" : "seats"}</p>
                 <div className="mt-auto pt-8">
                   <div className="mb-2 flex justify-between text-small"><span className="text-muted-foreground">Credits used</span><span className="font-mono">{used} of {full(used + client.credits)}</span></div>
                   <Meter label="Credits used" value={used} max={used + client.credits} />
-                  <p className="mt-3"><span className="font-mono text-lg font-medium">{full(client.credits)}</span> <span className="text-body">credits left</span></p>
+                  <p className="mt-3 text-small text-body">One credit unlocks a creator’s rates, insights and contact details.</p>
                 </div>
               </section>
               <Panel title="Credits used per day" note="Last 14 days"><Columns name="Credits" height={210} rows={usage.map((u) => ({ label: u.day, value: u.count }))} /></Panel>
             </div>
-            <p className="rounded-2xl border bg-card px-5 py-4 text-body">Need a different amount or an invoice in your company&apos;s name? <Link href="/contact" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">Write to us</Link> and we&apos;ll add them.</p>
             <Panel title="Invoices">
               {invoices.length ? (
                 <div className="border-t">
@@ -56,6 +56,7 @@ export function Billing() {
                 </div>
               ) : <Empty icon={Receipt} title="No invoices yet" />}
             </Panel>
+            <p className="text-sm text-body">Need a company invoice or a custom credit amount? <Link href="/contact" className="focus-ring font-medium text-primary underline">Contact us</Link></p>
             {choosing && (
               <Dialog open onOpenChange={setChoosing}>
                 <DialogContent className="sm:max-w-2xl">

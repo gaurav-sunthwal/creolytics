@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { Check, Lock } from "lucide-react";
 import { AudienceChip, Chip } from "@/components/badges";
+import { ChannelDashboard } from "@/components/channel-dashboard";
 import { Gauge } from "@/components/gauge";
 import { Button } from "@/components/ui/button";
 import { day } from "@/lib/format";
-import { AGES } from "@/lib/share";
+import { AGES, country } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import type { ClientCreator } from "@/types";
 
@@ -124,16 +125,18 @@ export function CreatorReport({ creator: c }: { creator: ClientCreator }) {
 /** The creator's own numbers from their app. Real data instead of a guess, but nobody has checked it, so it says so. */
 export function SharedAudience({ creator: c }: { creator: ClientCreator }) {
   if (!c.shared) return null;
-  const { women, men, ages = {}, cities = [] } = c.shared.audience;
+  const { women, men, ages = {}, cities = [], countries = [] } = c.shared.audience;
   const groups: [string, [string, number][]][] = [
-    ["Gender", [["Women", women], ["Men", men]].filter((x): x is [string, number] => x[1] != null)],
+    ["Gender", [["Women", women], ["Men", men], ["Unspecified", c.shared.audience.unspecified], ["User specified", c.shared.audience.specified]].filter((x): x is [string, number] => x[1] != null)],
     ["Age", AGES.flatMap((a) => (ages[a] === undefined ? [] : [[a, ages[a]] as [string, number]]))],
+    ["Top countries", countries.map((x) => [country(x.code), x.pct])],
     ["Top cities", cities.map((x) => [x.name, x.pct])],
   ];
   return (
     <section className="rounded-xl border p-5">
-      <h3 className="text-base">Their audience</h3>
-      <p className="mt-1 text-small text-muted-foreground">{c.shared.source === "instagram" ? `Read from Instagram with the creator's permission on ${day(c.shared.at)}.` : `Shared by the creator on ${day(c.shared.at)}. We haven't checked these numbers.`}</p>
+      {c.shared.overview && <ChannelDashboard data={c.shared.overview} label={c.platform === "youtube" ? "YouTube" : "Instagram"} />}
+      {groups.some(([, rows]) => rows.length) && <><h3 className="mt-4 text-base">{c.platform === "youtube" ? "YouTube audience" : "Instagram audience"}</h3>
+      <p className="mt-1 text-small text-muted-foreground">{c.shared.source === "instagram" ? `Read from Instagram with the creator's permission on ${day(c.shared.at)}.` : c.shared.source === "youtube" ? `Read from YouTube with the creator's permission on ${day(c.shared.at)}. 90-day window. Cities are supplied by the creator.` : `Shared by the creator on ${day(c.shared.at)}. We haven't checked these numbers.`}</p></>}
       <div className="mt-4 grid gap-x-8 gap-y-5 @2xl:grid-cols-3">
         {groups.filter(([, rows]) => rows.length).map(([title, rows]) => (
           <div key={title}>
@@ -151,5 +154,25 @@ export function SharedAudience({ creator: c }: { creator: ClientCreator }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** The same creator's other platform, on the same page: followers or subscribers, then its own audience and last 28 days. */
+export function AlsoOn({ creator: c }: { creator: ClientCreator }) {
+  if (!c.also?.length) return null;
+  return (
+    <div className="space-y-4">
+      {c.also.map((o) => {
+        const youtube = o.platform === "youtube";
+        return (
+          <section key={o.id} className="rounded-xl border p-5">
+            <h3 className="text-base">Also on {youtube ? "YouTube" : "Instagram"}</h3>
+            <p className="mt-1 text-body">{o.handle} · <span className="font-mono">{o.followers.toLocaleString("en-IN")}</span> {youtube ? "subscribers" : "followers"}</p>
+            {o.shared ? <div className="mt-4"><SharedAudience creator={o} /></div>
+              : <p className="mt-2 text-small text-muted-foreground">{o.unlocked ? "They haven't connected this account's dashboard yet." : "Unlock this creator to see this account's audience and last 28 days."}</p>}
+          </section>
+        );
+      })}
+    </div>
   );
 }

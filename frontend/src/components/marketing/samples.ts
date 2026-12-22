@@ -1,4 +1,4 @@
-import { costPerThousand as estimateCost } from "@/lib/plan";
+import { costPerThousand as estimateCost } from "../../lib/plan.ts";
 
 /** Fictional marketing examples. No client records, contact details or API calls. */
 export type Sample = {

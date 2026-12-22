@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useExampleCredit } from "@/hooks/use-example-credit";
+import dynamic from "next/dynamic";
+import { demoQuery, exampleListing, matchesDemo } from "@/lib/discover-demo";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -24,6 +27,7 @@ import { creatorService } from "@/lib/services/creators";
 import { cn } from "@/lib/utils";
 import type { Filters, Sort } from "@/types";
 
+const SampleDrawer = dynamic(() => import("./demo-profile").then(m => m.SampleDrawer));
 const PAGE = 12;
 const SORTS: { value: Sort; label: string }[] = [
   { value: "relevance", label: "Best match" }, { value: "followers", label: "Most followers" }, { value: "engagement", label: "Highest engagement" },
@@ -46,9 +50,16 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
   const [view, setView] = useState<"table" | "grid">("table");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const { data: { person } } = useQuery(demoQuery);
+  const { unlocked } = useExampleCredit(person.id);
+  const sample = exampleListing(unlocked);
+  const example = matchesDemo(f, page) ? sample : undefined;
   const [sheet, setSheet] = useState(false);
   const [naming, setNaming] = useState(false);
   const { unlock, unlockingId, openProfile, listMenu, overlays } = useCreatorActions();
+  const open = (id: string) => id === sample.id ? setDemoOpen(true) : openProfile(id);
+  const purchase = (id: string) => id === sample.id ? setDemoOpen(true) : unlock(id);
   const query = useQuery({ queryKey: ["search", f, sort, page], queryFn: () => creatorService.search(f, sort, page, PAGE), placeholderData: keepPreviousData });
   const { data: saved = [] } = useQuery({ queryKey: ["saved-searches"], queryFn: creatorService.savedSearches });
   const removeSearch = useAction(creatorService.deleteSearch, () => "Saved search deleted");
@@ -56,14 +67,16 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
   const set = (patch: Partial<Filters>) => { setF((old) => ({ ...old, ...patch })); setPage(1); };
   const clear = () => { setF(noFilters); setText(""); setPage(1); };
   const chips = activeFilters(f);
+  const quick = [f.category, f.city, f.language, f.maxPrice != null && `Up to ₹${f.maxPrice}`, f.minQuality != null && `Score ${f.minQuality}+`].filter(Boolean);
   const dirty = JSON.stringify(f) !== JSON.stringify(noFilters);
   const total = query.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
 
   return (
     <>
-      <PageHeader title="Discover">Describe who you need, or use the filters. One credit unlocks one creator.</PageHeader>
-      <div className="mb-5 space-y-3 rounded-2xl border bg-card p-4">
+      <PageHeader title="Discover creators">Open a profile for free. Unlock private insights, rates and contacts for one credit.</PageHeader>
+      {demoOpen && <SampleDrawer onClose={() => setDemoOpen(false)} />}
+      <div className="mb-5 space-y-3">
         <form
           role="search" className="flex gap-2"
           onSubmit={(e) => {
@@ -74,17 +87,18 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
             setText(parsed.q ?? "");
           }}
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted-foreground" strokeWidth={1.75} />
-            <Input aria-label="Search creators" className="pl-11" placeholder="fitness creators in Pune under ₹10K" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) set({ q: "" }); }} />
+            <Input aria-label="Search creators" className="pl-11" placeholder="Fitness in Pune" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) set({ q: "" }); }} />
           </div>
           <Button type="submit">Search</Button>
         </form>
         <div className="flex flex-wrap items-center gap-2">
-          <QuickFilters f={f} set={set} />
+          <div className="hidden flex-wrap gap-2 sm:flex"><QuickFilters f={f} set={set} /></div>
           <button onClick={() => setSheet(true)} className={cn("focus-ring touch-target flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors hover:bg-subtle", chips.length > 0 && "border-primary text-primary")}>
-            <SlidersHorizontal className="size-4" /> All filters{chips.length > 0 && ` (${chips.length})`}
+            <SlidersHorizontal className="size-4" /> All filters{chips.length + quick.length > 0 && ` (${chips.length + quick.length})`}
           </button>
+          {!!quick.length && <span className="text-small text-body sm:hidden">{quick.join(", ")}</span>}
           <AnimatePresence initial={false}>
             {chips.map((c) => (
               <motion.button
@@ -104,34 +118,38 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
           )}
         </div>
         {saved.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-small">
-            <span className="text-muted-foreground">Saved</span>
+          <details className="text-small">
+            <summary className="focus-ring w-fit cursor-pointer rounded py-1 font-medium text-primary">Saved searches ({saved.length})</summary>
+            <div className="mt-2 flex flex-wrap gap-2">
             {saved.map((s) => (
               <span key={s.id} className="flex items-center rounded-full border bg-card">
                 <button className="focus-ring touch-target min-h-8 rounded-full pr-1 pl-3 font-medium hover:text-primary" onClick={() => { setF(s.filters); setText(s.filters.q); setPage(1); }}>{s.name}</button>
                 <button className="focus-ring touch-target flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={`Delete saved search ${s.name}`} onClick={() => removeSearch.run([s.id])}><X className="size-3.5" /></button>
               </span>
             ))}
-          </div>
+            </div>
+          </details>
         )}
       </div>
 
       <Panel className={cn("transition-opacity", query.isPlaceholderData && "opacity-60")}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
-          <p className="font-medium" aria-live="polite">{query.data ? count(total, "creator") : "Searching"}</p>
+          <p className="font-medium" aria-live="polite">{query.data ? count(total, "creator") + (example ? " + 1 sample" : "") : query.error ? "Search unavailable" : "Searching"}</p>
           <div className="flex items-center gap-2">
             <FilterPill label="Sort by" value={sort} options={SORTS} onChange={(v) => { setSort(v as Sort); setPage(1); }} required />
             <Segmented label="View" className="max-sm:hidden" value={view} onChange={setView} options={[{ value: "table", label: <Rows3 className="size-4" />, name: "Table" }, { value: "grid", label: <LayoutGrid className="size-4" />, name: "Grid" }]} />
           </div>
         </div>
+        {query.error && !query.data && example && <div className="bg-subtle p-4"><CreatorCard creator={example} onOpen={open} onUnlock={purchase} /></div>}
         <Loaded query={query} skeleton={<TableSkeleton rows={8} />}>
           {({ items }) =>
-            !items.length ? (
+            !items.length && !example ? (
               <Empty icon={SearchX} title="No creators match" action={<Button variant="outline" onClick={clear}>Clear filters</Button>}>Remove a filter or widen a range to see more people.</Empty>
             ) : view === "table" ? (
-              <CreatorTable creators={items} onOpen={openProfile} onUnlock={unlock} unlockingId={unlockingId} selected={selected} onSelect={setSelected} actions={(c) => listMenu([c.id])} />
+              <CreatorTable example={example} creators={items} onOpen={open} onUnlock={purchase} unlockingId={unlockingId} selected={selected} onSelect={setSelected} actions={(c) => listMenu([c.id])} />
             ) : (
               <div className="grid gap-4 bg-subtle p-4 sm:grid-cols-2 xl:grid-cols-3">
+                {example && <CreatorCard creator={example} onOpen={open} onUnlock={purchase} />}
                 {items.map((c) => (
                   <CreatorCard key={c.id} creator={c} onOpen={openProfile} onUnlock={unlock} busy={unlockingId === c.id}>
                     <Checkbox label={`Select ${c.name}`} checked={selected.includes(c.id)} onChange={() => setSelected(selected.includes(c.id) ? selected.filter((x) => x !== c.id) : [...selected, c.id])} />
@@ -142,7 +160,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
           }
         </Loaded>
         {pages > 1 && (
-          <nav aria-label="Result pages" className="flex items-center justify-between gap-3 border-t px-5 py-3 text-small text-muted-foreground">
+          <nav aria-label="Result pages" className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-small text-muted-foreground">
             <span>Page {page} of {pages}</span>
             <span className="flex gap-2">
               <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft /> Previous</Button>
@@ -154,7 +172,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
 
       <AnimatePresence>
         {selected.length > 0 && (
-          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25, ease }} className="fixed inset-x-0 bottom-5 z-20 mx-auto flex w-fit items-center gap-3 rounded-xl bg-dark py-2 pr-2 pl-4 text-sm text-white shadow-float lg:translate-x-30">
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25, ease }} className="fixed inset-x-0 bottom-5 z-20 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-2 rounded-xl bg-dark py-2 pr-2 pl-4 text-sm text-white shadow-float lg:translate-x-32">
             {count(selected.length, "creator")} selected
             {listMenu(selected, <Button size="sm"><ListPlus /> Add to shortlist</Button>, () => setSelected([]))}
             <Button size="icon-sm" variant="dark" aria-label="Clear selection" onClick={() => setSelected([])}><X /></Button>

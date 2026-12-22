@@ -31,12 +31,18 @@ const GoogleMark = () => (
   </svg>
 );
 
+/** Where to go after signing in: the portal page that sent the person here, else `fallback`. Only /app/ paths, so the link can't send anyone off-site. */
+const after = (fallback: string) => {
+  const next = new URLSearchParams(location.search).get("next");
+  return next?.startsWith("/app/") ? next : fallback;
+};
+
 /** Signs in or signs up: Google accounts don't need to know which. */
 function useGoogle() {
   const router = useRouter();
   const [newCompany, setNewCompany] = useState(false);
   const { run, busy } = useAction(firebaseAuthService.google);
-  const start = () => run([], (r) => (r.newCompany ? setNewCompany(true) : router.push(roles[appRole].path)));
+  const start = () => run([], (r) => (r.newCompany ? setNewCompany(true) : router.push(after(roles[appRole].path))));
   return { newCompany, busy, button: (disabled: boolean) => <Button type="button" variant="outline" className="mt-7 w-full" loading={busy} disabled={disabled} onClick={start}><GoogleMark /> Continue with Google</Button> };
 }
 
@@ -71,7 +77,7 @@ function CompanyStep() {
     <>
       <h1 className="text-[32px] leading-tight">Where do you work?</h1>
       <p className="mt-2 text-body">Your account is ready. Creators see this name when you send them an offer.</p>
-      <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => save.run([v], () => router.push("/app")))}>
+      <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => save.run([v], () => router.push(after("/app"))))}>
         <CompanyType field={register("type")} />
         <Field id="company" label="Company name" error={errors.company?.message}><Input id="company" autoFocus autoComplete="organization" aria-invalid={!!errors.company} {...register("company")} /></Field>
         <PhoneField field={register("phone")} error={errors.phone?.message} />
@@ -83,7 +89,7 @@ function CompanyStep() {
 
 export function LoginForm() {
   const router = useRouter();
-  const open = () => router.push(roles[appRole].path);
+  const open = () => router.push(after(roles[appRole].path));
   const google = useGoogle();
   const withEmail = useAction(firebaseAuthService.email);
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object({ email, password: z.string().min(1, "Enter your password.") })), defaultValues: { email: "", password: "" } });
@@ -132,7 +138,7 @@ export function SignupForm() {
       <h1>Create your <em>free account</em></h1>
       {google.button(signUp.busy)}
       <Or />
-      <form noValidate onSubmit={handleSubmit((v) => signUp.run([v], () => router.push("/app")))}>
+      <form noValidate onSubmit={handleSubmit((v) => signUp.run([v], () => router.push(after("/app"))))}>
         <CompanyType compact field={register("type")} />
         <div className="grid grid-cols-2 gap-x-4 max-[360px]:grid-cols-1">
           <Field id="name" label="Your name" error={errors.name?.message}>

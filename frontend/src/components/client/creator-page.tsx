@@ -6,18 +6,21 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, CircleHelp, ExternalLink, TriangleAlert } from "lucide-react";
 import { useClient } from "@/components/app-provider";
 import { Chip, LastVerified, type Tone } from "@/components/badges";
-import { Bars } from "@/components/charts";
+import { Bars, Columns } from "@/components/charts";
+import { ChannelDashboard } from "@/components/channel-dashboard";
+import { MediaKit } from "./media-kit";
 import { OfferButton } from "@/components/client/offer";
 import { WriteToCreator } from "@/components/client/outreach";
-import { Box, ChartBox, KINDS, Pair, Range, ScoreCard, SharedAudience } from "@/components/client/report";
+import { AlsoOn, Box, ChartBox, KINDS, Pair, Range, ScoreCard, SharedAudience } from "@/components/client/report";
 import { Contact } from "@/components/client/unlock";
-import { GrowthChart, Part, PostChart, PostGrid, ProfilePicture, SavePdf, SectionNav } from "@/components/marketing/profile-parts";
+import { GrowthChart, Part, PostChart, PostGrid, SectionNav } from "@/components/marketing/profile-parts";
 import { Empty, Loaded } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { count, day, inr, isEstimate, num, pct, rate } from "@/lib/format";
 import { findings, lastDays, level, rangesFor } from "@/lib/insights";
+import { profileKit, type Kit } from "@/lib/media-kit";
 import { costPerThousand } from "@/lib/plan";
 import { creatorService } from "@/lib/services/creators";
 import { fromRecord, PLATFORMS, summarise } from "@/lib/social";
@@ -34,19 +37,115 @@ const AI_NOTE = "Our AI's opinion from their bio and captions. Look at their pos
 /** Everything one credit buys, on one page that can be saved as a PDF. */
 export function CreatorPage({ id }: { id: string }) {
   const query = useQuery({ queryKey: ["creator", id], queryFn: () => creatorService.get(id) });
-  return (
-    <Loaded query={query}>
-      {({ creator, page }) => (
-        <div className="@container rounded-2xl border bg-card p-4 sm:p-6 print:border-0 print:p-0 print:[print-color-adjust:exact] print:[&_section_section]:break-inside-avoid">
-          {creator.unlocked && creator.analysis
-            ? <Report c={creator} a={creator.analysis} page={page} />
-            : <Empty title={creator.unlocked ? "No report yet" : "This report is locked"} action={<Button asChild variant="outline"><Link href={creator.unlocked ? "/app/unlocked" : "/app/discover"}>{creator.unlocked ? "Back to unlocked creators" : "Back to Discover"}</Link></Button>}>
-                {creator.unlocked ? "We haven't read this creator's numbers from the platform yet." : "Unlock this creator in Discover to open their full report."}
-              </Empty>}
-        </div>
-      )}
-    </Loaded>
-  );
+  return <>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <Link className="focus-ring text-sm font-medium text-primary hover:underline" href="/app/discover">Back to Discover</Link>
+    </div>
+    <Loaded query={query}>{data => (
+    <div className="@container rounded-2xl border bg-card p-4 sm:p-6 print:border-0 print:p-0 print:[print-color-adjust:exact] print:[&_section_section]:break-inside-avoid">
+      {data.creator.unlocked ? <CreatorProfile creator={data.creator} page={data.page} mediaKit={data.mediaKit} /> :
+        <Empty title="This report is locked" action={<Button asChild variant="outline"><Link href={`/app/discover?q=${encodeURIComponent(data.creator.handle)}`}>Find this creator</Link></Button>}>
+          Unlock this creator in Discover to open their full report.
+        </Empty>}
+    </div>
+  )}</Loaded></>;
+}
+
+/** The same view in Discover and in a direct report link, including older records. */
+export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark, unlock, preview }: {
+  unlock?: React.ReactNode; preview?: boolean;
+  creator: ClientCreator; page: CreatorPublicPage | null; mediaKit: Kit | null;
+  actions?: React.ReactNode; benchmark?: React.ReactNode;
+}) {
+  const company = useClient()?.company ?? "our company";
+  if (!c.unlocked && !unlock) return null;
+  const kit = profileKit(c, c.unlocked ? mediaKit : null);
+  if (c.unlocked) Object.assign(kit.rates, c.confirmedRates);
+  const profile = page && fromRecord(c, page);
+  const yt = c.platform === "youtube";
+  const a = c.analysis;
+  const hasPosts = !!profile?.recent.length;
+  const recent = hasPosts ? <PostChart posts={profile.recent} usual={a?.usualViews} /> :
+    c.recentPosts.length ? <Columns name="Views" format={num} rows={c.recentPosts.map(p => ({ label: p.label, value: p.views }))} /> : null;
+  const chart = recent ? <section className="min-w-0"><h3 className="mb-4 text-lg">Recent {yt ? "videos" : "posts"}</h3>{recent}</section> : null;
+  const performance = [
+    ["Posts", c.posts || null], [yt ? "Average video views" : "Average Reel views", c.avgReelViews],
+    ["30-day growth", c.followerGrowth30d == null ? null : pct(c.followerGrowth30d)],
+    ["Engagement", c.engagementRate == null ? null : pct(c.engagementRate)],
+    ["Channel views", a?.facts.totalViews], ["Posts a week", a?.postsPerWeek],
+  ] as const;
+  const known = performance.flatMap(([k, v]): [string, string][] => v == null ? [] : [[k, typeof v === "number" ? num(v) : v]]);
+  const hasPartnerships = !!c.brands?.length || profile?.recent.some(p => p.ad);
+  const hasEstimates = (c.ratePerReel != null && c.ratePerReel > 0 && isEstimate(c)) || (!yt && c.ratePerStory != null && c.ratePerStory > 0 && isEstimate(c, "story"));
+  const channels = [c, ...(c.also ?? [])];
+  const dashboards = channels.filter(x => x.shared?.overview);
+  const summary = c.bio || page?.bio || c.summary || undefined;
+  return <MediaKit key={c.id} kit={kit} unlock={c.unlocked ? undefined : unlock} person={{ ...c, summary }} chartFallback={chart}
+    actions={preview ? undefined : <>
+      {c.unlocked && <Contact creator={c} />}
+      {c.unlocked && <WriteToCreator creator={c} company={company} />}
+      <OfferButton creator={c} />
+      {actions}
+    </>}
+    sections={{
+      Overview: <>
+        {channels.length > 1 && <section>
+          <h3 className="mb-3 text-lg">Connected channels</h3>
+          <div className="grid gap-4 @xl:grid-cols-2">{channels.map(x => <article key={x.id} className="min-w-0 rounded-xl border p-4">
+            <h4 className="font-medium">{x.platform === "youtube" ? "YouTube" : "Instagram"} · {x.handle}</h4>
+            <p className="mt-2 text-body"><strong className="text-foreground">{num(x.followers)}</strong> {x.platform === "youtube" ? "subscribers" : "followers"}{x.medianViews != null && <> · <strong className="text-foreground">{num(x.medianViews)}</strong> median views</>}</p>
+            {x.id !== c.id && x.bio && <p className="mt-2 text-small text-body">{x.bio}</p>}
+          </article>)}</div>
+          <p className="mt-2 text-xs text-muted-foreground">Audiences may overlap. Each channel is measured separately.</p>
+        </section>}
+        {c.unlocked && dashboards.length > 0 && <section className="space-y-4">
+          <h3 className="text-lg">Campaign potential</h3>
+          {dashboards.map(x => {
+            const data = x.shared!.overview!;
+            const site = x.platform === "youtube" ? "YouTube" : "Instagram";
+            const quote = kit.rates[x.platform === "youtube" ? "youtube" : "reel"];
+            const typicalCost = quote && x.medianViews && x.medianViews > 0 ? quote * 1000 / x.medianViews : null;
+            const signals = [["Views", data.views], ["Accounts reached", data.reach], ["Shares", data.shares], ["Saves", data.saves], ["Minutes watched", data.minutesWatched], ["New subscribers", data.subscribersGained]] as const;
+            return <div key={x.id} className="rounded-xl bg-secondary p-5">
+              <h4 className="font-medium">{site} · {data.days} days through the latest import on {day(data.at)}</h4>
+              <dl className="mt-4 grid grid-cols-2 gap-4 @xl:grid-cols-4">{signals.map(([k,v]) => v != null && <div key={k}><dt className="text-small text-body">{k}</dt><dd className="mt-1 font-mono text-xl">{num(v)}</dd></div>)}</dl>
+              {typicalCost != null && <p className="mt-4 text-sm"><strong>{inr(typicalCost)} per 1,000 views</strong> at the quoted {inr(quote)} fee and {num(x.medianViews!)} historical median views. Actual results can vary.</p>}
+              <p className="mt-3 text-small text-body">{x.platform === "youtube" ? "For a product walkthrough, compare watch time and average viewing duration in Performance." : "For awareness, check reach and shares. For product consideration, compare saves and profile visits."} Track sales separately with a campaign link or code.</p>
+            </div>;
+          })}
+        </section>}
+        {c.unlocked && !chart && !Object.keys(kit.rates).length && !kit.groups.some(g => g.tab === "Overview" || g.key === "insights") &&
+          (known.length ? <Facts rows={known} /> : <p className="text-body">Performance and booking details are not available yet.</p>)}
+        {c.notes && <Box title="Analyst note">{c.notes}</Box>}
+        {c.unlocked && c.qualityScore != null && <ScoreCard creator={c} />}
+      </>,
+      Audience: c.shared || c.also?.length ? <div className="space-y-4">{c.shared && <SharedAudience creator={c} />}<AlsoOn creator={c} /></div> : null,
+      Performance: known.length || a?.history.length || chart || dashboards.length || c.also?.length ? <div className="space-y-6">
+        {dashboards.map(x => <ChannelDashboard key={x.id} data={x.shared!.overview!} label={x.platform === "youtube" ? "YouTube" : "Instagram"} />)}
+        {!!known.length && <Facts rows={known} />}
+        {chart}
+        {a && a.history.length >= 7 && <Growth c={c} a={a} />}
+        {a && <Breakdown a={a} ads={false} />}
+        {c.also?.map(x => <section className="space-y-4" key={x.id}>
+          <h3 className="text-lg">{x.platform === "youtube" ? "YouTube" : "Instagram"} · {x.handle}</h3>
+          {x.recentPosts.some(p => p.views != null) && <Columns name="Views" format={num} rows={x.recentPosts.filter(p => p.views != null).map(p => ({ label: p.label, value: p.views }))} />}
+          {x.analysis && x.analysis.history.length >= 7 && <Growth c={x} a={x.analysis} />}
+        </section>)}
+      </div> : null,
+      Work: hasPosts ? <PostGrid posts={profile.recent} platform={profile.platform} /> :
+        c.recentPosts.length ? <div>{chart}{c.recentPosts.map((p,i) => p.url && <a key={i} href={p.url} className="mr-4 text-primary underline" target="_blank" rel="noreferrer">{p.label}</a>)}</div> : null,
+      Partnerships: hasPartnerships ? <Brands c={c} profile={profile} mentions={[]} /> : null,
+      Pricing: hasEstimates || benchmark ? <>
+        {hasEstimates && <Box title="Estimated rates" note="These estimates are excluded from the budget calculator.">
+          {isEstimate(c) && c.ratePerReel != null && c.ratePerReel > 0 && <p>{yt ? "Video" : "Reel"} {rate(c)}</p>}
+          {!yt && isEstimate(c, "story") && c.ratePerStory != null && c.ratePerStory > 0 && <p>Story {rate(c, "story")}</p>}
+        </Box>}
+        {benchmark}
+      </> : null,
+    }}>
+    {a && <Report c={c} a={a} page={page} />}
+    {c.unlocked && !a && !!c.also?.length && <AlsoOn creator={c} />}
+  </MediaKit>;
 }
 
 const LEVELS: Record<string, [string, Tone]> = { above: ["Above usual", "good"], usual: ["Usual", "grey"], below: ["Below usual", "warn"] };
@@ -63,7 +162,6 @@ const Chips = ({ items }: { items: string[] }) => <span className="flex flex-wra
 const filled = (rows: [string, string | string[]][]) => rows.filter(([, v]) => v.length).map(([k, v]): [string, React.ReactNode] => [k, typeof v === "string" ? v : <Chips key={k} items={v} />]);
 
 function Report({ c, a, page }: { c: ClientCreator; a: Analysis; page: CreatorPublicPage | null }) {
-  const company = useClient()?.company ?? "our company";
   const youtube = c.platform === "youtube";
   const site = youtube ? PLATFORMS.youtube : PLATFORMS.instagram;
   const word = youtube ? "video" : "reel";
@@ -78,24 +176,11 @@ function Report({ c, a, page }: { c: ClientCreator; a: Analysis; page: CreatorPu
   ];
   return (
     <>
-      <header className="flex flex-wrap items-start gap-x-7 gap-y-5">
-        <ProfilePicture src={c.avatar} name={c.name} />
-        <div className="min-w-0 flex-1 basis-72">
-          <h1 className="text-2xl leading-tight break-words">{c.name}</h1>
-          <p className="mt-1 text-muted-foreground">{c.handle}{c.city && `, ${c.city}`}</p>
-          <p className="mt-1 text-small text-muted-foreground">{[c.category, ...c.languages].filter(Boolean).join(", ")}</p>
-          {page?.bio && <p className="mt-3 max-w-2xl whitespace-pre-line break-words">{page.bio}</p>}
-          {c.statsAt && <p className="mt-3"><LastVerified at={c.statsAt} fetched /></p>}
-        </div>
-        <div className="flex flex-col items-start gap-4 print:hidden">
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline"><a href={site.url + c.handle.replace(/^@/, "")} target="_blank" rel="noreferrer"><ExternalLink /> Open on {site.label}</a></Button>
-            <SavePdf />
-            <WriteToCreator creator={c} company={company} />
-            <OfferButton creator={c} />
-          </div>
-          <Contact creator={c} />
-        </div>
+      <header className="flex flex-wrap items-center gap-4">
+        <h2 className="text-2xl">{site.label} report</h2>
+        {c.statsAt && <LastVerified at={c.statsAt} fetched />}
+        <Button asChild variant="outline"><a href={site.url + c.handle.replace(/^@/, "")} target="_blank" rel="noreferrer"><ExternalLink /> Open on {site.label}</a></Button>
+        {page?.bio && <p className="w-full whitespace-pre-line break-words">{page.bio}</p>}
       </header>
 
       <div className="mt-8 grid gap-x-12 gap-y-8 *:min-w-0 @4xl:grid-cols-[190px_1fr] print:block">
@@ -159,6 +244,7 @@ function Report({ c, a, page }: { c: ClientCreator; a: Analysis; page: CreatorPu
           <Part id="audience" title="Audience">
             <div className="space-y-5">
               {c.shared ? <SharedAudience creator={c} /> : <LikelyAudience i={a.insights} watchers={a.watchers} platform={site.label} />}
+              <AlsoOn creator={c} />
               <Checks a={a} />
             </div>
           </Part>

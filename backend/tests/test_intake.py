@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app import auth, classify, contacts as vault, estimate, intake, jobs, metrics, public_contacts
 from app.db import SessionLocal
-from app.models import ApiUsage, AuditEvent, Client, Creator, CreatorSnapshot, Profile, Settings, Submission, Unlock
+from app.models import ApiUsage, AuditEvent, Client, Creator, CreatorAccount, CreatorSnapshot, Profile, Settings, Submission, Unlock
 from app.platforms import ADAPTERS, Post, PublicProfile, Unavailable, instagram, youtube
 from tests.test_portal import as_, http, people  # noqa: F401  people is the fixture that creates the accounts.
 
@@ -383,6 +383,22 @@ def test_monthly_classify_flags_but_never_moves(outside):
     assert row(h).category == "Fashion" and row(h).flags == ["AI now suggests Travel"]
     assert http.patch(f"/admin/creators/{row(h).id}", json={"category": "Travel"}, headers=as_("adm")).status_code == 204
     assert row(h).category == "Travel" and row(h).flags == []
+    # A blank category is filled only for a creator who runs their record from the portal.
+    def blank_and_run():
+        with SessionLocal() as db:
+            c = db.get(Creator, row(h).id)
+            c.category, c.ai = "", {**c.ai, "at": (NOW - timedelta(days=40)).isoformat()}
+            db.commit()
+        jobs.run_job("classify")
+    blank_and_run()
+    assert row(h).category == ""
+    with SessionLocal() as db:
+        db.add(Profile(uid=f"u_{h}", email=f"{h}@t.example", name=h, role="creator"))
+        db.flush()
+        db.add(CreatorAccount(uid=f"u_{h}", platform=row(h).platform, handle=h, creator_id=row(h).id))
+        db.commit()
+    blank_and_run()
+    assert row(h).category == "Travel"
 
 
 def test_recalculate_keeps_the_numbers():
@@ -588,10 +604,11 @@ def test_report_is_sold_with_the_unlock(outside):
     cid = submit(h)["creatorId"]
     see = lambda: http.get(f"/creators/{cid}", headers=as_("cl")).json()["creator"]  # noqa: E731
     c = see()
-    assert c["qualityScore"] > 60 and c["audience"] == "clear" and len(c["scoreParts"]) == 5 and c["bestFor"] == ["handmade sarees"]
+    assert c["qualityScore"] > 60 and c["audience"] == "clear" and c["scoreParts"] == [] and c["bestFor"] == []
     assert c["analysis"] is None
     assert cid in [x["id"] for x in http.get("/creators?clear=true&pageSize=100", headers=as_("cl")).json()["items"]]
     assert http.post(f"/creators/{cid}/unlock", headers=as_("cl")).status_code == 200
+    assert len(see()["scoreParts"]) == 5 and see()["bestFor"] == ["handmade sarees"]
     a = see()["analysis"]
     assert a["expected"]["low"] and a["fairPrice"]["max"] and a["watchers"] == "women who like sarees" and a["facts"]["follows"] == 200
     with SessionLocal() as db:  # A changed formula can be applied without asking the platform again.
@@ -631,11 +648,12 @@ def test_public_page_is_for_unlocked_clients_only(outside):
         db.commit()
     get = lambda: http.get(f"/creators/{cid}", headers=as_("cl"))  # noqa: E731
     before = get()
-    assert before.json()["page"] is None and before.json()["creator"]["avatar"] is None
-    assert "cdn.example" not in before.text and "brandx" not in before.text
-    assert before.json()["creator"]["usual"]["views"] > 0
+    assert before.json()["page"] is None and before.json()["creator"]["avatar"] == "https://cdn.example/me.jpg"
+    assert before.json()["creator"]["bio"] == "Sarees in Pune" and "cdn.example/p.jpg" not in before.text and "brandx" not in before.text
+    assert before.json()["creator"]["usual"] is None
     assert http.post(f"/creators/{cid}/unlock", headers=as_("cl")).status_code == 200
     after = get().json()
+    assert after["creator"]["usual"]["views"] > 0
     assert after["creator"]["avatar"] == "https://cdn.example/me.jpg" and after["page"]["bio"] == "Sarees in Pune"
     assert [x["thumb"] for x in after["page"]["posts"]][:2] == [None, "https://cdn.example/p.jpg"]  # Newest first, web links only.
 
@@ -726,3 +744,11 @@ def test_bad_insights_do_not_lose_the_category(monkeypatch):
     assert reply({"why": "x" * 900}).category == "Fashion"
     i = reply({"ages": ["25-34", "Gen Z"], "goals": ["Sales", "World peace"], "gender": "Women 80%"}).insights
     assert (i.ages, i.goals, i.gender) == (["25-34"], ["Sales"], "")
+
+
+def test_rules_set_to_zero_are_off():
+    old = PublicProfile("1", "quiet", "Quiet", "", "", None, 1, [Post(NOW - timedelta(days=400), False)])
+    cfg = {**intake.DEFAULTS, "minFollowers": {"instagram": 0}, "maxIdleDays": 0}
+    assert intake.refusal(old, cfg, "instagram") is None
+    assert intake.refusal(old, {**cfg, "maxIdleDays": 30}, "instagram").result == "idle"
+    assert intake.refusal(old, {**cfg, "minFollowers": {"instagram": 10}}, "instagram").result == "below_minimum"

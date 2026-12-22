@@ -67,7 +67,7 @@ export function PlatformLookup({ base }: { base?: string }) {
       {hub}
       <div className="mx-auto w-full max-w-2xl">
         <h2 id="platforms" className="reveal">Your creators post <em>everywhere</em></h2>
-        <p className="mt-5 mb-7 max-w-xl text-lead text-body">Check public metrics and recent posts on Instagram, YouTube or X for free. You can also open a creator’s LinkedIn profile directly.</p>
+        <p className="mt-5 mb-7 max-w-xl text-lead text-body">Check public metrics and recent posts on Instagram, YouTube, X or LinkedIn for free.</p>
         {search}
       </div>
     </div>

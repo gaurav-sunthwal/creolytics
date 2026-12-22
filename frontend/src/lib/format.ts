@@ -20,9 +20,10 @@ export const inr = (n: number) => rupee.format(n);
 export const isEstimate = (c: { estimated?: string[]; platform?: string }, kind: "reel" | "story" = "reel") =>
   !!c.estimated?.includes(kind === "reel" && c.platform === "youtube" ? "rate.youtube" : `rate.${kind}`);
 /** A creator's rate for brands. "Est." marks one worked out from typical market rates, not given by the creator. 0 means we have none. */
-export const rate = (c: { ratePerReel: number; ratePerStory: number; estimated?: string[]; platform?: string }, kind: "reel" | "story" = "reel") => {
+export const rate = (c: { ratePerReel: number | null; ratePerStory: number | null; unlocked?: boolean; estimated?: string[]; platform?: string }, kind: "reel" | "story" = "reel") => {
+  if (c.unlocked === false) return "Locked";
   const n = kind === "reel" ? c.ratePerReel : c.ratePerStory;
-  return n > 0 ? `${isEstimate(c, kind) ? "Est. " : ""}${inr(n)}` : "Not shared";
+  return n != null && n > 0 ? `${isEstimate(c, kind) ? "Est. " : ""}${inr(n)}` : "Not shared";
 };
 /** Short rupee amounts for chart axes: ₹50K, ₹1.7L. */
 export const inrShort = (n: number) => `₹${num(n)}`;

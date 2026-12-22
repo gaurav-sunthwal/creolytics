@@ -5,14 +5,14 @@ import { PageHero } from "@/components/marketing/page-hero";
 import { Photo } from "@/components/marketing/photo";
 import { photos, type PhotoName } from "@/components/marketing/photos";
 
-export const metadata: Metadata = { title: "Photo credits", description: "Who took the photographs on this site, and under which licence.", alternates: { canonical: "/photo-credits" } };
+export const metadata: Metadata = { title: "Credits", description: "Who took the photographs on this site, and under which licence.", alternates: { canonical: "/photo-credits" } };
 
 const link = "focus-ring rounded underline underline-offset-4 hover:text-primary";
 
 export default function Page() {
   return (
     <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24">
-      <PageHero title="Photo credits">We cropped and resized photographs from Wikimedia Commons and Unsplash. Portraits illustrate fictional profiles. Names, rates and activity in the examples do not describe the people pictured or imply endorsement.</PageHero>
+      <PageHero title="Credits">We cropped and resized photographs from Wikimedia Commons and Unsplash. Portraits illustrate fictional profiles. Names, rates and activity in the examples do not describe the people pictured or imply endorsement.</PageHero>
       <ul className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
         {(Object.keys(photos) as PhotoName[]).map((name) => {
           const p = photos[name];

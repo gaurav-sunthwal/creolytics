@@ -86,6 +86,8 @@ export function PostChart({ posts, usual }: { posts: SocialPost[]; usual?: numbe
 const ORDERS = [["newest", "Newest"], ["views", "Most viewed"], ["likes", "Most liked"], ["ad", "Paid posts"]] as const;
 
 export function PostGrid({ posts, platform }: { posts: SocialPost[]; platform: Platform }) {
+  // X and LinkedIn are mostly words, so their posts read as a feed.
+  const feed = platform === "x" || platform === "linkedin";
   const [order, setOrder] = useState<(typeof ORDERS)[number][0]>("newest");
   const [limit, setLimit] = useState(12);
   const orders = ORDERS.filter(([o]) => o === "newest" || posts.some((p) => (o === "ad" ? p.ad : p[o] !== null)));
@@ -93,19 +95,19 @@ export function PostGrid({ posts, platform }: { posts: SocialPost[]; platform: P
   return (
     <>
       {orders.length > 1 && <Segmented label="Sort posts" value={order} onChange={setOrder} className="mb-5 max-sm:*:px-2 print:hidden" options={orders.map(([value, label]) => ({ value, label }))} />}
-      <ul className={cn("grid gap-x-4 gap-y-7", platform === "x" ? "@2xl:grid-cols-2" : platform === "youtube" ? "@lg:grid-cols-2 @5xl:grid-cols-3" : "grid-cols-2 @xl:grid-cols-3 @5xl:grid-cols-4")}>
+      <ul className={cn("grid gap-x-4 gap-y-7", feed ? "@2xl:grid-cols-2" : platform === "youtube" ? "@lg:grid-cols-2 @5xl:grid-cols-3" : "grid-cols-2 @xl:grid-cols-3 @5xl:grid-cols-4")}>
         {list.slice(0, limit).map((p) => {
           const stats = METRICS.filter(([m]) => p[m] !== null);
           return (
-            <li key={p.url} className={cn("min-w-0 break-inside-avoid", platform === "x" && "border-t pt-4")}>
+            <li key={p.url} className={cn("min-w-0 break-inside-avoid", feed && "border-t pt-4")}>
               <a href={p.url} target="_blank" rel="noreferrer nofollow" className="focus-ring group block rounded-xl">
-                {(p.thumb || platform !== "x") && (
+                {(p.thumb || !feed) && (
                   <span className={cn("relative mb-3 block overflow-hidden rounded-xl bg-muted", platform === "instagram" ? "aspect-[4/5]" : "aspect-video")}>
                     <RemoteImage src={p.thumb} sizes="(min-width: 1280px) 300px, 50vw" fallback={<span className="flex h-full items-center justify-center p-4 text-small text-muted-foreground">No picture</span>} />
                     {(platform === "instagram" || p.pinned) && <span className="absolute top-2 left-2 rounded-md bg-dark/80 px-2 py-1 text-xs leading-none font-medium text-white">{p.pinned ? `Pinned ${p.kind.toLowerCase()}` : p.kind}</span>}
                   </span>
                 )}
-                <span className={cn("text-[15px] leading-snug underline-offset-4 group-hover:underline", p.thumb || platform !== "x" ? "line-clamp-2" : "line-clamp-5 text-lg")}>{p.text || `${p.kind} without a caption`}</span>
+                <span className={cn("text-[15px] leading-snug underline-offset-4 group-hover:underline", p.thumb || !feed ? "line-clamp-2" : "line-clamp-5 text-lg")}>{p.text || `${p.kind} without a caption`}</span>
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small text-muted-foreground">

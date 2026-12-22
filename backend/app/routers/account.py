@@ -193,8 +193,8 @@ def notifications(profile: CurrentProfile, db: Db):
             items.append(Notification(id="fresh", at=fresh_at, title=f"{fresh_count} new creators this week", text="All checked and ready to unlock.", href="/app/discover?sort=newest"))
         items += _deal_news(db, "brand", profile.client_id)
     elif profile.role == "creator":
-        account = db.get(CreatorAccount, profile.uid)
-        if c := account and account.creator_id and db.get(Creator, account.creator_id):
+        for cid in db.scalars(select(CreatorAccount.creator_id).where(CreatorAccount.uid == profile.uid, CreatorAccount.creator_id.is_not(None))):
+            c = db.get(Creator, cid)
             items += _deal_news(db, "creator", c.id)
             if c.decided_at and c.status in ("live", "changes", "rejected"):
                 title = {"live": "Your profile is live", "changes": "Your profile needs a change"}.get(c.status, "We can't list your profile")
@@ -239,7 +239,7 @@ def _deal_news(db: Db, side: str, owner_id: str) -> list[Notification]:
     out = []
     for m, title, company, c, opened in rows:
         who = company if side == "creator" else c.name if opened else mask_name(c.name)  # Free to apply, so an application mustn't give the name away.
-        href = f"/deals/{m.deal_id}" if side == "creator" else f"/app/campaigns?deal={m.deal_id}"
+        href = f"/messages?deal={m.deal_id}" if side == "creator" else f"/app/messages?deal={m.deal_id}"
         out.append(Notification(id=f"deal-{m.id}", at=m.at, title=f"{who}: {m.event.lower() if m.event else 'new message'}", text=title, href=href))
     return out
 

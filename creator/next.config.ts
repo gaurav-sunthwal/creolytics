@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "";
+// The media kit and "See as a brand" show the main site's /preview page in a frame.
+const main = process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://www.creolytics.in");
 // shortcut: scripts allow 'unsafe-inline' because Next's hydration scripts are inline. Move to per-request nonces
 // (proxy.ts) to make the policy strict. Everything else is locked to this site, the API and Firebase sign-in.
 const csp = [
@@ -10,7 +12,7 @@ const csp = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   `connect-src 'self' ${api} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`,
-  `frame-src https://${process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "*.firebaseapp.com"}`,
+  `frame-src https://${process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "*.firebaseapp.com"} ${main}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

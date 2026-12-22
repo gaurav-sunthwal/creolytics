@@ -4,9 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Bell, ChartNoAxesColumn, ChevronDown, Handshake, House, LogOut, Megaphone, Menu, Settings, UserRound } from "lucide-react";
+import { Bell, BookOpen, ChartNoAxesColumn, ChevronDown, Handshake, House, LogOut, Megaphone, Menu, MessageCircle, Settings, UserRound } from "lucide-react";
 import { useSession } from "@/components/app-provider";
+import { ChatDock } from "./chat-dock";
+import { ChatDrafts } from "./chat-drafts";
 import { Avatar } from "@/components/avatar";
+import { Channel } from "@/components/badges";
 import { Logo } from "@/components/brand";
 import { Empty, PageSkeleton } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -15,66 +18,95 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { useHome } from "@/lib/home";
+import type { Platform } from "@/lib/platform";
 import { signOut } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
+// Labels changed, paths kept: old links and bookmarks still open the same pages.
 const nav = [
-  { href: "/home", label: "Home", icon: House },
-  { href: "/campaigns", label: "Campaigns", icon: Megaphone },
-  { href: "/deals", label: "My deals", icon: Handshake },
-  { href: "/profile", label: "My profile", icon: UserRound },
-  { href: "/report", label: "My report", icon: ChartNoAxesColumn },
+  { href: "/home", label: "Overview", icon: House, daily: true },
+  { href: "/messages", label: "Messages", icon: MessageCircle, daily: true },
+  { href: "/deals", label: "Deals", icon: Handshake, daily: true },
+  { href: "/campaigns", label: "Campaigns", icon: Megaphone, daily: true },
+  { href: "/profile", label: "Profile", icon: UserRound },
+  { href: "/media-kit", label: "Media kit", icon: BookOpen },
+  { href: "/report", label: "Analytics", icon: ChartNoAxesColumn },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { data: me } = useSession();
+  const { data: home } = useHome(!!me);
+  const channels = home ? (Object.entries(home.platforms) as [Platform, { state: string; handle: string }][]).filter(([, x]) => x.handle && x.state !== "connect") : [];
   return (
-    <div className="flex min-h-full flex-col bg-white px-3 pt-4">
-      <Link href="/home" aria-label="Home" onClick={onNavigate} className="focus-ring flex h-12 items-center rounded-lg px-3"><Logo className="text-xl" /></Link>
-      <nav aria-label="Pages" className="mt-6 space-y-1">
+    <div className="flex min-h-full flex-col px-3 pt-4 pb-4">
+      <Link href="/home" aria-label="Overview" onClick={onNavigate} className="focus-ring flex h-12 items-center rounded-lg px-3"><Logo className="text-xl" /></Link>
+      <p className="mt-5 px-3 text-xs font-medium text-muted-foreground">Creator workspace</p>
+      <nav aria-label="Pages" className="mt-2 space-y-0.5">
         {nav.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const active = isActive(pathname, href);
           return (
-            <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn("focus-ring touch-target flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-body transition-colors hover:bg-secondary hover:text-foreground", href === "/profile" && "mt-5", active && "bg-primary text-white hover:bg-primary hover:text-white")}>
-              <Icon className="size-[18px]" strokeWidth={1.75} /> {label}
+            <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+              className={cn("focus-ring flex min-h-11 items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-medium text-body transition-colors hover:bg-white/70 hover:text-foreground", href === "/profile" && "mt-4", active && "border-border bg-white text-foreground shadow-[0_1px_2px_rgba(20,24,22,0.05)]")}>
+              <Icon className={cn("size-[18px]", active && "text-primary")} strokeWidth={1.75} /> {label}
             </Link>
           );
         })}
       </nav>
-      <div aria-hidden className="mt-auto -mx-3 h-36 shrink-0 [@media(max-height:800px)]:hidden bg-[url(/backwaters.svg)] bg-cover bg-center opacity-80 mask-t-from-50% mask-b-from-90%" />
+      {channels.length > 0 && (
+        <div className="mt-auto rounded-xl border bg-white p-3">
+          <p className="text-xs font-medium text-muted-foreground">Your channels</p>
+          <ul className="mt-2 space-y-1.5">{channels.map(([p, x]) => <li key={p} className="flex min-w-0"><Channel platform={p} handle={x.handle} /></li>)}</ul>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Phones: daily work one tap away, everything else under More. */
+function BottomNav({ onMore }: { onMore: () => void }) {
+  const pathname = usePathname();
+  const inMore = !nav.some((n) => n.daily && isActive(pathname, n.href));
+  const item = "focus-ring flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium text-body";
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden print:hidden">
+      {nav.filter((n) => n.daily).map(({ href, label, icon: Icon }) => {
+        const active = isActive(pathname, href);
+        return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn(item, active && "text-primary")}><Icon className="size-5" strokeWidth={active ? 2 : 1.75} />{label}</Link>;
+      })}
+      <button type="button" onClick={onMore} aria-haspopup="dialog" className={cn(item, inMore && "text-primary")}><Menu className="size-5" strokeWidth={inMore ? 2 : 1.75} />More</button>
+    </nav>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const current = nav.find(item => item.href === pathname) ?? nav.find(item => item.href !== nav[0].href && pathname.startsWith(item.href + "/"));
+  const messages = pathname === "/messages";
+  const current = nav.find((item) => isActive(pathname, item.href));
   const [menu, setMenu] = useState(false);
   const { data: me } = useSession();
   return (
-    <div className="flex min-h-dvh bg-secondary/30 print:bg-white">
+    <ChatDrafts key={me?.uid ?? "guest"}><div className="flex min-h-dvh bg-white print:bg-white">
       <a href="#content" className="sr-only z-50 rounded-lg bg-dark px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
-      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r bg-white lg:block print:hidden"><SideNav /></aside>
+      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r bg-subtle lg:block print:hidden"><SideNav /></aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-white/95 px-2 backdrop-blur-md sm:px-6 lg:px-9 print:hidden">
-          <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setMenu(true)}><Menu /></Button>
-          <Link href="/home" aria-label="Home" className="focus-ring rounded-lg lg:hidden"><Logo /></Link>
-          <div className="mr-5 hidden shrink-0 items-center gap-3 text-sm lg:flex">
-            <span className="text-muted-foreground">Creator workspace</span>
-            {current && <><span aria-hidden className="text-border-strong">/</span><span className="font-medium">{current.label}</span></>}
-          </div>
-          {me && <div className="ml-auto flex items-center gap-1 sm:gap-2"><Notifications /><UserMenu /></div>}
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:px-10 print:hidden">
+          <Link href="/home" aria-label="Overview" className="focus-ring rounded-lg lg:hidden"><Logo className="max-[360px]:text-[0px]" /></Link>
+          <p className="hidden text-sm font-medium lg:block">{current?.label}</p>
+          {me && <div className="ml-auto flex items-center gap-1 sm:gap-2">{!messages && <ChatDock key={pathname} />}<Notifications /><UserMenu /></div>}
         </header>
-        <main id="content" className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 lg:px-9 lg:py-8"><Gate>{children}</Gate></main>
+        <main id="content" className={cn("mx-auto w-full flex-1", messages ? "max-w-[1320px] sm:p-4 xl:p-6" : "max-w-[1200px] px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-12")}><Gate>{children}</Gate></main>
       </div>
+      {me && <BottomNav onMore={() => setMenu(true)} />}
       <Sheet open={menu} onOpenChange={setMenu}>
-        <SheetContent side="left" className="w-72 gap-0 overflow-y-auto bg-white">
-          <SheetTitle className="sr-only">Menu</SheetTitle><SheetDescription className="sr-only">Pages</SheetDescription>
+        <SheetContent side="left" className="w-72 gap-0 overflow-y-auto bg-subtle">
+          <SheetTitle className="sr-only">Menu</SheetTitle><SheetDescription className="sr-only">All pages</SheetDescription>
           <SideNav onNavigate={() => setMenu(false)} />
         </SheetContent>
       </Sheet>
-    </div>
+    </div></ChatDrafts>
   );
 }
 

@@ -35,9 +35,15 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: IG_APP_ID  # Instagram Login for creators. See docs/creator-portal.md.
+      - key: IG_APP_ID  # Facebook Login for Business, for creators' Instagram. See docs/creator-portal.md.
         sync: false
       - key: IG_APP_SECRET
+        sync: false
+      - key: IG_CONFIG_ID
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_ID  # Google sign-in for creators' YouTube channels. See docs/creator-portal.md.
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_SECRET
         sync: false
       - key: CREATOR_URL  # https://creators.creolytics.in if unset.
         sync: false

@@ -52,7 +52,7 @@ export function RequestDialog({ list, credits, onClose }: { list: { id: string; 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Request approved list</DialogTitle>
+          <DialogTitle>Request approval</DialogTitle>
           <DialogDescription>An admin checks each request before any contact details are shown.</DialogDescription>
         </DialogHeader>
         <form className="space-y-5" noValidate onSubmit={handleSubmit((v) => send.run([list.id, v.campaign, v.purpose, v.startDate], onClose))}>

@@ -84,18 +84,19 @@
 }
 .intro h1 {
   color: #fafbf3;
-  font-size: clamp(56px, 6.1vw, 102px);
+  font-size: clamp(38px, 3.8vw, 64px);
   letter-spacing: -.062em;
   line-height: .99;
   font-weight: 500;
 }
 .line {
   display: block;
-  white-space: nowrap;
+  text-wrap: balance;
   animation: unveil .95s var(--ease-out) both;
 }
 .line > span:not(.word) { display: inline-block; }
 .line + .line { animation-delay: 95ms; }
+.line + .line + .line { animation-delay: 190ms; }
 .word {
   display: inline-grid;
   vertical-align: bottom;
@@ -115,7 +116,7 @@
 }
 .intro p {
   margin: 26px auto 0;
-  max-width: min(530px, 52vw);
+  max-width: min(600px, 56vw);
   font-size: clamp(17px, 1.34vw, 20px);
   line-height: 1.5;
   text-wrap: balance;
@@ -144,13 +145,13 @@
 .actions a:last-child:hover svg { transform: translate(2px,-2px); }
 
 @media (width < 60rem) {
-  .intro h1 { font-size: 6.35vw; }
+  .intro h1 { font-size: 4.5vw; }
   .intro p { max-width: 46vw; }
   .actions a { padding-inline: 17px; font-size: 14px; }
 }
 @media (width < 48rem) {
   .stage { height: auto; padding: 124px 14px 40px; }
-  .intro h1 { font-size: clamp(36px, 9.75vw, 65px); line-height: 1.04; }
+  .intro h1 { font-size: clamp(30px, 7.6vw, 48px); line-height: 1.06; }
   .intro p { margin-top: 18px; max-width: 380px; font-size: 16px; }
   .actions { margin-top: 22px; gap: 8px; }
   .actions a { padding-inline: 13px; font-size: 14px; gap: 6px; }
@@ -167,7 +168,7 @@
   .portrait:nth-of-type(n+6) { display: none; }
 }
 @media (width < 360px) {
-  .intro h1 { font-size: 9.7vw; }
+  .intro h1 { font-size: 7.6vw; }
   .actions svg { display: none; }
   .portrait:nth-of-type(2), .portrait:nth-of-type(3) { width: 46px; }
 }
@@ -178,7 +179,7 @@
 
 @media (width >= 48rem) and (height <= 820px) {
   .stage { height: clamp(365px, 52svh, 425px); }
-  .intro h1 { font-size: min(6vw, max(48px, 9.6svh)); }
+  .intro h1 { font-size: min(3.8vw, max(34px, 6.4svh)); }
   .intro p { margin-top: 18px; font-size: 17px; }
   .actions { margin-top: 24px; }
 }

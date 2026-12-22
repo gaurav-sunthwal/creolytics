@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { DealView } from "@/components/deals";
+import { DealView } from "@/components/deal-view";
 import { PageSkeleton } from "@/components/page";
 
 export const metadata: Metadata = { title: "Deal" };

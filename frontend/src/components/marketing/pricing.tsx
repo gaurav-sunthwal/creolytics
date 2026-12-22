@@ -2,25 +2,27 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { usePlans } from "@/components/app-provider";
+import { usePlans, useSession } from "@/components/app-provider";
 import { features } from "@/components/marketing/links";
 import { Soon } from "@/components/marketing/soon";
 import { Button } from "@/components/ui/button";
-import { rupees } from "@/config/site";
+import { appRole, rupees } from "@/config/site";
 import { full } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PlanName } from "@/types";
 
-const action: Record<PlanName, [label: string, href: string]> = { Free: ["Start free", "/signup"], Plus: ["Get started", "/signup"], Max: ["Talk to us", "/book-demo"] };
+const pay = "/app/billing?plan=Plus";
+const action: Record<PlanName, [label: string, href: string]> = { Free: ["Start free", "/signup"], Plus: ["Get started", `/signup?next=${encodeURIComponent(pay)}`], Max: ["Talk to us", "/book-demo"] };
 
 /** Prices and credits come from config, or from admin Settings when someone has changed them there. */
 export function PricingCards() {
   const plans = usePlans();
+  const signedIn = useSession()?.role === appRole;
   return (
     <div className="grid gap-5 lg:grid-cols-3">
       {plans.map((p, i) => {
         const main = p.name === "Plus";
-        const [label, href] = action[p.name];
+        const [label, href] = main && signedIn ? ["Get started", pay] : action[p.name];
         return (
           <div key={p.name} className={cn("flex flex-col rounded-2xl border bg-card p-7", main && "border-2 border-primary p-[27px]")}>
             <h3 className="text-xl">{p.name}</h3>

@@ -28,7 +28,7 @@ export const viewport: Viewport = { themeColor: "#2f594b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} ${marketing.variable} ${numbers.variable} ${poster.variable} antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${body.variable} ${display.variable} ${marketing.variable} ${numbers.variable} ${poster.variable} antialiased`}>
       <body>
         <JsonLd data={{
           "@context": "https://schema.org",

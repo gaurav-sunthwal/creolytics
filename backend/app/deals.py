@@ -71,6 +71,9 @@ def has_contact(text: str) -> bool:
 
 def mismatch(c: Campaign, creator: Creator) -> str | None:
     """Why a creator doesn't fit a campaign, or None."""
+    # shortcut: campaigns ask for reels, stories and photo posts only. Give campaigns a platform before YouTube creators can apply.
+    if creator.platform != "instagram":
+        return "Campaigns are for Instagram posts for now. Brands can still send you offers directly."
     if c.min_followers and creator.followers < c.min_followers or c.max_followers and creator.followers > c.max_followers:
         return "This campaign is for creators with a different number of followers."
     if c.categories and not {creator.category, creator.secondary_category} & set(c.categories):
@@ -84,8 +87,8 @@ def mismatch(c: Campaign, creator: Creator) -> str | None:
 
 def result(url: str, creator: Creator) -> dict:
     """A post they sent, with its numbers if our last daily reading included it."""
-    code = re.search(r"/(?:p|reel|reels|tv)/([\w-]+)", url)
-    post = next((x for x in (creator.page or {}).get("posts", []) if code and f"/{code.group(1)}" in (x["url"] or "")), None)
+    code = re.search(r"/(?:p|reel|reels|tv)/([\w-]+)", url) or re.search(r"(?:[?&]v=|youtu\.be/|/shorts/|/live/)([\w-]{6,})", url)
+    post = next((x for x in (creator.page or {}).get("posts", []) if code and code.group(1) in (x["url"] or "")), None)
     return {"url": url, **({k: post[k] for k in ("views", "likes", "comments")} if post else {"views": None, "likes": None, "comments": None})}
 
 
