@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import intake
+from app.auth import self_managed
 from app.db import SessionLocal
 from app.models import Creator, CreatorSnapshot, JobRun, LookupReading, SavedLookup
 from app.platforms import ADAPTERS, Unavailable
@@ -75,7 +76,7 @@ def _forget_old_youtube(db: Session) -> None:
 
 
 def classify(db: Session, run: JobRun) -> None:
-    """Refreshes the summary and insights from the page stored at the last refresh, so it costs no platform calls. The category is never changed here: a different answer is flagged for the admin."""
+    """Refreshes the summary and insights from the page stored at the last refresh, so it costs no platform calls. A set category is never changed here: a different answer is flagged for the admin."""
     cfg = intake.config(db)
     month_ago = (datetime.now(timezone.utc) - timedelta(days=29)).isoformat()
     for cid in _ids(db):
@@ -95,6 +96,8 @@ def classify(db: Session, run: JobRun) -> None:
         if not c.ai:  # The AI was down when this creator was added.
             intake.fill(c, p, answer)
         intake.apply_ai(c, answer)
+        if not c.category and self_managed(db, c.id):  # Pre-filled for creators in the portal, who confirm it there.
+            c.category = answer.category
         c.flags = [f for f in c.flags if not f.startswith("AI now suggests")]
         if c.category and answer.category and answer.category != c.category and answer.confidence >= 0.6:
             c.flags = [*c.flags, f"AI now suggests {answer.category}"]

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Handshake } from "lucide-react";
-import { useCampaigns } from "@/components/client/campaigns";
+import { useCampaigns } from "./use-campaigns";
 import { Field } from "@/components/field";
 import { Empty, Loaded } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ function OfferForm({ creator: c }: { creator: ClientCreator }) {
         if (!picked) return <Empty title="Write the brief first" action={<Button asChild><Link href="/app/campaigns?id=new">New campaign</Link></Button>}>An offer belongs to a campaign, so the creator knows what to make. Choose &quot;Only who I ask&quot; to keep it private.</Empty>;
         const paid = picked.pay === "paid";
         return (
-          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send.run([picked.id, paid], (r) => router.push(`/app/campaigns?deal=${r.id}`)); }}>
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send.run([picked.id, paid], (r) => router.push(`/app/messages?deal=${r.id}`)); }}>
             <Field id="campaign" label="Campaign" hint={`${toPost(picked.deliverables)}. ${budget(picked)}.`}><select id="campaign" className="focus-ring h-11 w-full rounded-lg border border-input bg-card px-3" value={picked.id} onChange={(e) => setId(e.target.value)}>{rows.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></Field>
             {paid && <Field id="offer-price" label="Your price for everything, in rupees" hint={c.ratePerReel && !isEstimate(c) ? `They ask ${inr(c.ratePerReel)} for one reel.` : undefined}><Input id="offer-price" required inputMode="numeric" autoComplete="off" maxLength={14} value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>}
             <Field id="offer-note" label="Message, if you like"><Textarea id="offer-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>

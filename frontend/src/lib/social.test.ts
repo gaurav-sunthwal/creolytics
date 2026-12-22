@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromInstagram, fromX, fromYouTube, linkedinProfileUrl, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
+import { fromInstagram, fromLinkedIn, fromX, fromYouTube, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
 
 test("parseProfile reads links from each site and bare handles", () => {
   const is = (input: string, platform: string, handle: string) => assert.deepEqual(parseProfile(input, "instagram"), { platform, handle }, input);
@@ -16,14 +16,41 @@ test("parseProfile reads links from each site and bare handles", () => {
   assert.equal(parseProfile("name.with.dots", "x"), null);
 });
 
-test("LinkedIn only opens member pages, separately from report lookups", () => {
-  for (const input of ["sample-creator", "@sample-creator", "https://www.linkedin.com/in/sample-creator/?ref=test", "in.linkedin.com/in/sample-creator"]) {
-    assert.equal(linkedinProfileUrl(input), "https://www.linkedin.com/in/sample-creator/");
-  }
-  for (const input of ["", "https://other.example/in/a", "linkedin.com/company/example", "linkedin.com/in/%2Ffoo", "linkedin.com/in/../", "linkedin.com/in/a/posts", "linkedin.com.example/in/abc"]) {
-    assert.equal(linkedinProfileUrl(input), null);
-  }
-  assert.equal(parseProfile("https://linkedin.com/in/sample-creator", "instagram"), null);
+test("LinkedIn links read only member pages", () => {
+  for (const input of ["https://www.linkedin.com/in/sample-creator/?ref=test", "in.linkedin.com/in/Sample-Creator"])
+    assert.deepEqual(parseProfile(input, "instagram"), { platform: "linkedin", handle: "sample-creator" }, input);
+  assert.deepEqual(parseProfile("@sample-creator", "linkedin"), { platform: "linkedin", handle: "sample-creator" });
+  for (const input of ["linkedin.com/company/example", "linkedin.com/in/%2Ffoo", "linkedin.com/in/../", "linkedin.com/in/a/posts", "linkedin.com.example/in/abc"])
+    assert.equal(parseProfile(input, "instagram"), null, input);
+});
+
+test("LinkedIn profile page", () => {
+  const post = (head: string, own: string, age: string, text: string, counts: string) =>
+    `- [${head}](https://www.linkedin.com/in/sample-creator)\n\n ### Sample Creator\n\n ${age}\n\n [Sample Creator ${own}](https://www.linkedin.com/posts/${text.length}-activity-1)\n\n ${text}\n\n ${counts}\n\n [Comment](https://www.linkedin.com/signup/cold-join?trk=public_profile__posts_comment-cta)\n`;
+  const counts = (r: string, c?: string) => `[${r}](https://x?trk=public_profile__posts_social-actions-reactions)${c ? ` [${c} Comments](https://x?trk=public_profile__posts_social-actions-comments)` : ""}`;
+  const md = `[Sign in](https://www.linkedin.com/login)\n\n# Sample Creator\n\n## Sign in to view Sample’s full profile\n\n## Food writer at Example\n\n### Pune, Maharashtra, India Contact Info\n\n1,204 followers 500+ connections\n\n [Company Website](https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fexample%2Ecom%2F&urlhash=k7&trk=public_profile_topcard-website)\n\n## About\n\nI write about food. Also on instagram.com/samplecreator\n\n## Activity\n\n### 1,204 followers\n\n${[
+    post("Sample Creator", "shared this", "1d", "Dinner with @friend #food", counts("1,000", "20")),
+    post("Sample Creator reposted this", "reposted this", "2d", "Someone else's post", counts("9,999", "999")),
+    post("Sample Creator liked this", "liked this", "2d", "Liked post", counts("9,999")),
+    post("Sample Creator", "posted this", "1w", "Quiet one", counts("40")),
+    post("Sample Creator", "posted this", "2y", "Old post", counts("5,000", "500")),
+  ].join("\n")}\n## Experience\n\n- ### Writer\n`;
+  const p = fromLinkedIn(md, "sample-creator", "https://media.licdn.com/dms/image/profile-displayphoto-shrink_200_200/1")!;
+  assert.equal(p.name, "Sample Creator");
+  assert.equal(p.location, "Pune, Maharashtra, India");
+  assert.equal(p.followers, 1204);
+  assert.equal(p.bio, "I write about food. Also on instagram.com/samplecreator");
+  assert.deepEqual(p.links, [{ url: "https://example.com/", label: "example.com" }]);
+  assert.deepEqual(p.linked, [{ platform: "instagram", handle: "samplecreator" }]);
+  assert.ok(p.avatar);
+  assert.deepEqual(p.recent.map((x) => [x.text, x.likes, x.comments, x.when, x.counted]), [
+    ["Dinner with @friend #food", 1000, 20, "1d ago", true], ["Quiet one", 40, 0, "1w ago", true], ["Old post", 5000, 500, "2y ago", false],
+  ]);
+  const s = summarise(p);
+  assert.equal(s.likes, 520);
+  assert.deepEqual(s.mentions, [["friend", 1]]);
+  assert.equal(fromLinkedIn("Sign in to see this page", "sample-creator"), null);
+  assert.equal(fromLinkedIn(md, "sample-creator", "https://static.licdn.com/ghost-person.png")!.avatar, null);
 });
 
 test("parseCount", () => {

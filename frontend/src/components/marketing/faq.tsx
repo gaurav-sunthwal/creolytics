@@ -10,7 +10,7 @@ export const landingFaqs: [string, string][] = [
   ["How does the preview compare rates?", "The names, images and figures are examples. We divide each sample reel price by the median views of seven reels and multiply by 1,000. This helps you compare quotes. Future views can vary."],
   ["Can I download the database?", "No. No plan has a bulk download. You can view unlocked creators and approved lists inside the app at any time. This protects creators' contact details."],
   ["How long does a list approval take?", "Our team reviews list requests during working hours, usually within one working day. A clear campaign name and purpose speeds it up."],
-  ["Which platforms do you cover?", "Discover focuses on Indian Instagram creators. If you already have a profile link, Look up also supports YouTube and X. LinkedIn profiles open directly on LinkedIn."],
+  ["Which platforms do you cover?", "Discover focuses on Indian Instagram creators. If you already have a profile link, Look up also supports YouTube, X and LinkedIn."],
   ["Can I get a refund?", "If a contact detail is wrong when you unlock it, report it and we return the credit after we check. Plan refunds are covered in our terms."],
   ["How do you handle creators' personal data?", "Creators share their details with us for brand enquiries. Contacts are hidden until a paying client unlocks them, and each unlock is logged. A creator can ask to be removed at any time."],
 ];

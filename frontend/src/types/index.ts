@@ -1,4 +1,4 @@
-import type { SharedAudience } from "../lib/share.ts";
+import type { Overview, SharedAudience } from "../lib/share.ts";
 
 export type Role = "client" | "analyst" | "admin";
 export type PlanName = "Free" | "Plus" | "Max";
@@ -126,8 +126,14 @@ export type Sort = "relevance" | "followers" | "engagement" | "quality" | "price
 export type ContactField = "email" | "phone";
 
 /** A creator as a client may see it. Contact details are missing, not just hidden, until the creator is unlocked. */
-export type ClientCreator = Omit<Creator, "email" | "phone" | "notes" | "dmProof" | "reviewComment" | "report"> & {
+export type ClientCreator = Omit<Creator, "ratePerReel" | "ratePerStory" | "email" | "phone" | "notes" | "dmProof" | "reviewComment" | "report"> & {
+  /** The same person's other platform, when they run both on one login. Its numbers open when either one is unlocked. */
+  also?: ClientCreator[];
+  confirmedRates?: Record<string, number> | null;
   unlocked: boolean;
+  bio?: string | null;
+  ratePerReel: number | null;
+  ratePerStory: number | null;
   /** Which are on file, after an unlock. The values come one at a time from creatorService.contact. */
   contacts?: ContactField[];
   notes?: string;
@@ -156,7 +162,7 @@ export type ClientCreator = Omit<Creator, "email" | "phone" | "notes" | "dmProof
   priceConfirmed?: boolean;
   audienceShared?: boolean;
   /** Their audience in their own words. Only after an unlock. */
-  shared?: { at: string; audience: SharedAudience; source?: string | null } | null;
+  shared?: { at: string; audience: SharedAudience; source?: string | null; overview?: Overview | null } | null;
   /** Runs their own profile here, so they can get an offer. */
   joined?: boolean;
   /** The full report. Only after an unlock. */

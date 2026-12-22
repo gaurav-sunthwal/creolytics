@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ease, useStill } from "@/components/motion";
+import { useStill } from "@/components/motion";
 import { FlowPath, FlowScene, useFlowRunning } from "./flow";
 import { tableSamples } from "./samples";
 import styles from "./creator-browser.module.css";
@@ -91,7 +91,6 @@ function Network({ onSelect }: Props) {
   const scale = useTransform(scrollYProgress, [0, 1], [1, 1.24]);
   const opacity = useTransform(scrollYProgress, [0, 0.85], [1, 0]);
   const featured = hovered || (!still && spotlight ? points[spotlight - 1].id : "");
-  const word = points.find(p => p.id === featured)?.category.toLowerCase() ?? "Indian";
 
   return (
     <div ref={stage} className={styles.stage}
@@ -117,20 +116,12 @@ function Network({ onSelect }: Props) {
         ))}
       </motion.div>
       <div className={styles.intro}>
-        <h1 id="home-title" aria-label="Find Indian creators for your brand">
-          <span className={styles.line}>
-            <motion.span layout="position" transition={{ duration: still ? 0 : .45, ease }}>Find</motion.span>{" "}
-            <span className={styles.word}>
-              <AnimatePresence initial={false} mode="popLayout">
-                <motion.em key={word} initial={still ? false : { y: "105%", opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-                  exit={still ? { opacity: 0 } : { y: "-105%", opacity: 0 }} transition={{ duration: still ? 0 : .44, ease }}>{word}</motion.em>
-              </AnimatePresence>
-            </span>{" "}
-            <motion.span layout="position" transition={{ duration: still ? 0 : .45, ease }}>creators</motion.span>
-          </span>
-          <span className={styles.line}>for your brand</span>
+        <h1 id="home-title">
+          <span className={styles.line}>Stop <span className={styles.word}><em>Guessing.</em></span></span>
+          <span className={styles.line}>Scale Your Influencer Campaigns</span>
+          <span className={styles.line}>with Real Insights.</span>
         </h1>
-        <p>Compare Instagram reel rates, views and engagement. Shortlist creators and manage deals in Creolytics.</p>
+        <p>Discover vetted creators, inspect deep audience analytics, and manage your entire outreach and campaign pipeline from one platform.</p>
         <div className={styles.actions}>
           <Button asChild size="lg"><a href="#profile" onClick={() => onSelect("")}>Explore creators<ArrowDown /></a></Button>
           <Button asChild variant="outline" size="lg"><Link href="/book-demo">Book a demo<ArrowUpRight /></Link></Button>

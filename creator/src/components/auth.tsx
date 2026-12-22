@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { firebaseEnabled } from "@/lib/firebase";
 import { useInstagramUrl } from "@/lib/home";
-import { finishInstagram, logIn, openInstagram, resetPassword, signUp, withGoogle, type Me } from "@/lib/session";
+import { chooseInstagram, finishConnect, logIn, openInstagram, resetPassword, signUp, withGoogle, type InstagramPick, type Me } from "@/lib/session";
 
 const textLink = "focus-ring rounded font-medium text-primary underline-offset-4 hover:underline";
 
@@ -32,6 +32,8 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   return (
     <div>
       <div className="space-y-3">
+        {instagram.isPending && <Button type="button" variant="outline" className="w-full" size="lg" loading>Checking Instagram…</Button>}
+        {instagram.isError && <Button type="button" size="lg" variant="outline" className="w-full" onClick={() => void instagram.refetch()}>Retry Instagram sign-in</Button>}
         {instagram.data?.url && <Button type="button" size="lg" className="w-full" disabled={busy} onClick={() => openInstagram(instagram.data.url!)}><AtSign /> Continue with Instagram</Button>}
         {firebaseEnabled && <Button type="button" size="lg" variant="outline" className="w-full" loading={google.isPending} disabled={busy} onClick={() => google.mutate()}>Continue with Google</Button>}
       </div>
@@ -74,19 +76,56 @@ export function ForgotForm() {
   );
 }
 
-/** Where Instagram sends people back. The code works once, so this runs once, even when React renders twice. */
-export function InstagramReturn({ params }: { params: string }) {
+/** Where Instagram and Google send people back. The code works once, so this runs once, even when React renders twice. */
+export function ConnectReturn({ params }: { params: string }) {
   const router = useRouter();
   const queries = useQueryClient();
   const run = useQuery({
     queryKey: ["instagram-return", params], staleTime: Infinity, retry: false,
     queryFn: async () => {
-      await finishInstagram(new URLSearchParams(params));
+      const { pick } = await finishConnect(new URLSearchParams(params));
+      if (pick) return pick;
       void queries.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "instagram-return" });
       router.replace("/home");
-      return true;
+      return null;
     },
   });
-  if (run.error) return <div role="alert" className="rounded-2xl border bg-card"><Empty title="Instagram isn't connected" action={<Button asChild><Link href="/home">Go back</Link></Button>}>{run.error.message}</Empty></div>;
-  return <div><p role="status" className="mb-6 text-lead text-body">Reading your Instagram account. This can take up to a minute.</p><PageSkeleton /></div>;
+  if (run.error) return <div role="alert" className="rounded-2xl border bg-card"><Empty title="Nothing was connected" action={<Button asChild><Link href="/home">Go back</Link></Button>}>{run.error.message}</Empty></div>;
+  if (run.data) return <PickInstagram pick={run.data} />;
+  return <div><p role="status" className="mb-6 text-lead text-body">Reading your account. This can take up to a minute.</p><PageSkeleton /></div>;
+}
+
+/** Facebook shared these Instagram accounts. Nothing is connected until the creator picks one. */
+function PickInstagram({ pick }: { pick: InstagramPick }) {
+  const router = useRouter();
+  const queries = useQueryClient();
+  const choose = useMutation({
+    mutationFn: (id: string) => chooseInstagram(pick.ticket, id),
+    onSuccess: () => {
+      void queries.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "instagram-return" });
+      router.replace("/home");
+    },
+  });
+  return (
+    <div className="rounded-2xl border bg-card p-6 sm:p-8">
+      <h1 className="text-xl font-semibold">Which Instagram account?</h1>
+      <p className="mt-1 text-body">Facebook shared {pick.accounts.length === 1 ? "this account" : `${pick.accounts.length} accounts`}. Pick the one to connect. Nothing is connected until you do.</p>
+      <ul className="mt-5 space-y-2">
+        {pick.accounts.map((a) => (
+          <li key={a.id}>
+            <button type="button" disabled={choose.isPending} onClick={() => choose.mutate(a.id)} className="focus-ring flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-muted disabled:opacity-60">
+              {a.picture
+                // eslint-disable-next-line @next/next/no-img-element -- Instagram's own link, which expires; not worth optimising
+                ? <img src={a.picture} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+                : <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-medium">{a.handle[0]?.toUpperCase()}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">@{a.handle}</span>{a.name && <span className="block truncate text-small text-body">{a.name}</span>}</span>
+              <span className="text-small font-medium text-primary">{choose.isPending && choose.variables === a.id ? "Connecting…" : "Connect"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {choose.error && <p role="alert" className="mt-4 text-small text-destructive">{choose.error.message}</p>}
+      <p className="mt-5 text-small text-body">Not here? Go back, connect again, and tick that account&apos;s Page when Facebook asks. <Link href="/home" className="font-medium underline">Go back</Link></p>
+    </div>
+  );
 }

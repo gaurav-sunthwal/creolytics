@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ListChecks, MoreHorizontal, Pencil, Plus, Send, StickyNote, Trash2, X } from "lucide-react";
 import { useClient } from "@/components/app-provider";
@@ -17,7 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
-import { count, inr, isEstimate, when } from "@/lib/format";
+import { shortlistCost } from "@/lib/dashboard";
+import { inr, isEstimate, when } from "@/lib/format";
 import { shortlistService } from "@/lib/services/lists";
 import { cn } from "@/lib/utils";
 
@@ -26,30 +27,30 @@ type List = Awaited<ReturnType<typeof shortlistService.all>>[number];
 export function Shortlists() {
   const query = useQuery({ queryKey: ["lists"], queryFn: shortlistService.all });
   const credits = useClient()?.credits ?? 0;
+  const router = useRouter();
   const selected = useSearchParams().get("list");
   const [creating, setCreating] = useState(false);
 
   return (
     <>
-      <PageHeader title="Shortlists" actions={<Button onClick={() => setCreating(true)}><Plus /> New shortlist</Button>}>
-        Group creators by campaign, then request the approved list when your team agrees.
+      <PageHeader title="Shortlists" actions={query.data?.length ? <Button onClick={() => setCreating(true)}><Plus /> New shortlist</Button> : undefined}>
+        Compare creators and submit a list for review.
       </PageHeader>
       <Loaded query={query}>
         {(lists) => {
           const list = lists.find((l) => l.id === selected) ?? lists[0];
           if (!list) return <Panel><Empty icon={ListChecks} title="No shortlists yet" action={<Button onClick={() => setCreating(true)}>Create a shortlist</Button>}>Start one for your next campaign, then add creators from Discover.</Empty></Panel>;
           return (
-            <div className="grid items-start gap-5 xl:grid-cols-[260px_1fr]">
-              <ul className="flex gap-2 max-xl:-mx-1 max-xl:overflow-x-auto max-xl:p-1 xl:flex-col">
-                {lists.map((l) => (
-                  <li key={l.id} className="max-xl:w-60 max-xl:shrink-0">
-                    <Link href={`/app/shortlists?list=${l.id}`} scroll={false} aria-current={l === list ? "true" : undefined} className={cn("focus-ring block rounded-2xl border bg-card p-4 transition-colors hover:border-border-strong", l === list && "border-primary hover:border-primary")}>
-                      <span className="block truncate font-medium">{l.name}</span>
-                      <span className="mt-2 flex min-h-6 items-center justify-between gap-2 text-small text-muted-foreground">{count(l.creatorIds.length, "creator")}{l.request && <StatusChip status={l.request.status} />}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="text-sm font-medium" htmlFor="shortlist">Shortlist</label>
+                <select id="shortlist" className="focus-ring h-11 w-full min-w-0 rounded-lg border bg-card px-3 text-sm sm:w-80" value={list.id}
+                  onChange={e => router.push(`/app/shortlists?list=${encodeURIComponent(e.target.value)}`, { scroll: false })}>
+                  {lists.map(l => <option key={l.id} value={l.id}>{l.name} ({l.creatorIds.length}){l.request ? ` / ${l.request.status}` : ""}</option>)}
+                </select>
+                {list.request && <StatusChip status={list.request.status} />}
+                {!list.locked && <Button asChild variant="outline"><Link href="/app/discover"><Plus /> Find creators</Link></Button>}
+              </div>
               <ListPanel key={list.id} list={list} credits={credits} />
             </div>
           );
@@ -66,7 +67,8 @@ function ListPanel({ list, credits }: { list: List; credits: number }) {
   const [noteFor, setNoteFor] = useState<string>();
   const remove = useAction(shortlistService.remove, () => `${list.name} deleted`);
   const { request } = list;
-  const note = !request ? "Not requested yet. An admin checks each request."
+  const { priced, subtotal } = shortlistCost(list.creators);
+  const note = !request ? "Ready to submit when you finish choosing creators."
     : request.status === "pending" ? `Sent ${when(request.at)}. The list can't change while our team checks it.`
     : request.status === "approved" ? `Approved ${when(request.decidedAt!)}.`
     : "Not approved. Change the list or your purpose, then send it again.";
@@ -77,7 +79,7 @@ function ListPanel({ list, credits }: { list: List; credits: number }) {
       actions={
         <div className="flex items-center gap-2">
           {request?.status === "approved" && <Button asChild><Link href={`/app/requests?view=${request.id}`}>Open approved list</Link></Button>}
-          {!list.locked && <Button onClick={() => setDialog("request")} disabled={!list.creators.length}><Send /> Request approved list</Button>}
+          {!list.locked && <Button onClick={() => setDialog("request")} disabled={!list.creators.length}><Send /> Request approval</Button>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label={`Options for ${list.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44 p-1.5">
@@ -100,7 +102,12 @@ function ListPanel({ list, credits }: { list: List; credits: number }) {
               </>
             )}
           />
-          <p className="flex justify-between border-t bg-subtle px-5 py-3.5 text-small font-medium">One video from each creator{list.creators.some((c) => !c.ratePerReel) && " who shared a rate"}{list.creators.some((c) => isEstimate(c)) && ", with some estimates"} <span className="font-mono text-sm">{inr(list.creators.reduce((sum, c) => sum + c.ratePerReel, 0))}</span></p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-subtle px-5 py-4">
+            <div><p className="font-medium">One video per creator</p>
+              <p className="text-small text-body">{priced.length} of {list.creators.length} rates available{priced.some(c => isEstimate(c)) && ", including estimates"}</p>
+            </div>
+            <span className="font-mono font-medium">{subtotal !== null ? inr(subtotal) : "No rates available"}</span>
+          </div>
         </div>
       ) : (
         <Empty icon={ListChecks} title="This shortlist is empty" action={<Button asChild variant="outline"><Link href="/app/discover">Open Discover</Link></Button>}>Tick creators in Discover, then choose Add to shortlist.</Empty>

@@ -1,5 +1,6 @@
 import { signOut } from "firebase/auth";
 import { firebaseAuth, firebaseEnabled } from "@/lib/firebase";
+import { currentPlatform } from "@/lib/platform";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -26,7 +27,10 @@ export class ApiError extends Error {
 
 /** Calls the API. Throws an Error whose message is safe to show. */
 export async function api<T>(path: string, { method = "GET", json, timeout = 20_000 }: Options = {}): Promise<T> {
-  const token = await getToken();
+  const publicUrl = path === "/creator/instagram/url" || path === "/creator/youtube/url";
+  const token = publicUrl ? undefined : await getToken();
+  // The creator's own calls are about the platform the portal shows, unless the path already names one.
+  if (path.startsWith("/creator/") && !path.includes("platform=")) path += `${path.includes("?") ? "&" : "?"}platform=${currentPlatform()}`;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -40,7 +44,7 @@ export async function api<T>(path: string, { method = "GET", json, timeout = 20_
     throw new Error("Can't reach the server. Check your connection and try again.");
   }
   // The sign-in is over: the provider notices and shows the sign-in page. Someone may have signed in meanwhile; theirs stays.
-  if (res.status === 401 && firebaseEnabled && (await getToken().catch(() => undefined)) === token) await signOut(firebaseAuth());
+  if (res.status === 401 && !publicUrl && firebaseEnabled && (await getToken().catch(() => undefined)) === token) await signOut(firebaseAuth());
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   // FastAPI puts our messages in `detail` as text; validation errors are a list, which isn't fit to show.

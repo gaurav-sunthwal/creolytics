@@ -5,17 +5,18 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
-from sqlalchemy import and_, case, func, literal, select, update
+from sqlalchemy import and_, case, func, literal, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import media_kit
 from app.auth import current_client, load_settings, require
 from app.db import get_db
 from app.models import AuditEvent, Client, Creator, CreatorAccount, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
 from app.contacts import CLIENT_FIELDS, decrypt_contacts, masked, sellable
 from app.public_contacts import hide
 from app.rules import benchmark, for_client, unlock_blocker
-from app.schemas import ContactValue, CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
+from app.schemas import ClientCreator, ContactValue, CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
 from app.views import client_ip
 
 router = APIRouter(prefix="/creators", tags=["creators"])
@@ -24,9 +25,10 @@ Me = Annotated[tuple[Profile, Client], Depends(current_client)]
 
 
 class Filters(BaseModel):
-    """The discovery checklist. No free-text search: the launch plan dropped it."""
+    """Discover by public name or handle and the selected filters."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    q: str = Field(default="", max_length=200)
     category: str = ""
     city: str = ""
     tier: str = ""
@@ -49,10 +51,66 @@ class Filters(BaseModel):
     page_size: int = Field(24, ge=1, le=100)
 
 
-def _where(f: Filters):
+def linked_accounts():
+    """Only verified, active, visible channels on the same login represent one creator."""
+    return (select(CreatorAccount.creator_id.label("id"), CreatorAccount.uid.label("owner"))
+            .join(Profile, Profile.uid == CreatorAccount.uid).join(Creator, Creator.id == CreatorAccount.creator_id)
+            .where(Profile.status == "active", CreatorAccount.verified_at.is_not(None), CreatorAccount.paused_at.is_(None),
+                   Creator.status == "live", Creator.archived_at.is_(None)).subquery())
+
+
+def access_pairs(client_ids):
+    """Expand paid ledger entries only to the owner's current, verified live channels."""
+    paid = select(Unlock.client_id, Unlock.creator_id).where(Unlock.client_id.in_(client_ids))
+    a = linked_accounts()
+    other = a.alias()
+    linked = (select(Unlock.client_id, other.c.id.label("creator_id")).select_from(Unlock)
+              .join(a, a.c.id == Unlock.creator_id).join(other, other.c.owner == a.c.owner)
+              .where(Unlock.client_id.in_(client_ids)))
+    return paid.union(linked).subquery()
+
+
+def access_ids(client_id: str):
+    return select(access_pairs([client_id]).c.creator_id)
+
+
+def owners(db, ids):
+    a = linked_accounts()
+    return dict(db.execute(select(a.c.id, a.c.owner).where(a.c.id.in_(ids))).all()) if ids else {}
+
+
+def unique_ids(ids, by_owner):
+    """Keep the first matching channel and keep all unlinked records distinct."""
+    found = {}
+    for cid in ids:
+        found.setdefault((cid in by_owner, by_owner.get(cid, cid)), cid)
+    return list(found.values())
+
+
+def has_access(db, client_id, creator_id):
+    return db.scalar(select(literal(creator_id).in_(access_ids(client_id))))
+
+
+def distinct_creators(where):
+    # Match either handle, then choose a single stable profile *before* counting or paginating.
+    # Legacy records have no owner. Never guess identity from names, emails or similar handles.
+    account = linked_accounts()
+    partition = (account.c.owner, case((account.c.owner.is_(None), Creator.id)))
+    matches = (select(Creator.id, func.bool_or(where).over(partition_by=partition).label("matched"),
+                      func.row_number().over(partition_by=partition, order_by=(Creator.platform, Creator.id)).label("position"))
+               .outerjoin(account, Creator.id == account.c.id).where(Creator.status == "live", Creator.archived_at.is_(None)).subquery())
+    return Creator.id.in_(select(matches.c.id).where(matches.c.matched, matches.c.position == 1))
+
+
+def _where(f: Filters, client_id: str):
     # A null number never passes a filter on it: SQL comparisons with NULL are false.
     c = Creator
     conds = [c.status == "live"]
+    if q := f.q.strip().lstrip("@").lower():
+        conds.append(or_(func.lower(c.name).contains(q, autoescape=True), func.lower(c.handle).contains(q, autoescape=True)))
+    # A price filter or sorting by exact price must not reveal a private quote.
+    if f.min_price is not None or f.max_price is not None or f.max_fake is not None:
+        conds.append(c.id.in_(access_ids(client_id)))
     if f.joined:
         conds.append(joined_creators([]).where(CreatorAccount.creator_id == c.id).exists())
     for value, col in [(f.category, c.category), (f.city, c.city), (f.tier, c.tier), (f.gender, c.gender)]:
@@ -97,22 +155,38 @@ SORTS = {
 
 
 def _shown(db: Session, client_id: str, creators: list[Creator]):
-    """Masks a batch of creators for this client. Contact values never come this way: see reveal_contact."""
+    """Applies this client’s unlocks. Contact values only come from reveal_contact.
+
+    A creator who runs Instagram and YouTube on one login brings the other along in `also`, so a brand sees both on one page.
+    Its audience and overview show when either one is unlocked; contact values still require a separate audited request.
+    """
     ids = [x.id for x in creators]
-    unlocked = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client_id, Unlock.creator_id.in_(ids))))
+    mine = linked_accounts()
+    theirs = mine.alias()
+    pairs = db.execute(select(mine.c.id, theirs.c.id).join(theirs, and_(theirs.c.owner == mine.c.owner, theirs.c.id != mine.c.id))
+                       .where(mine.c.id.in_(ids))).all() if ids else []
+    others = {o.id: o for o in db.scalars(select(Creator).where(Creator.id.in_({b for _, b in pairs}), Creator.status == "live", Creator.archived_at.is_(None)))} if pairs else {}
+    unlocked = set(db.scalars(select(Creator.id).where(Creator.id.in_(ids + list(others)), Creator.id.in_(access_ids(client_id)))))
     notes = dict(db.execute(select(CreatorContact.creator_id, CreatorContact.notes).where(CreatorContact.creator_id.in_(unlocked))).all()) if unlocked else {}
     contacts = masked(db, unlocked)
     joined = set(db.scalars(joined_creators(ids))) if ids else set()
-    return [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id), joined=x.id in joined) for x in creators]
+    out = [for_client(x, contacts.get(x.id), x.id in unlocked, notes.get(x.id), joined=x.id in joined) for x in creators]
+    for item in out:
+        item.also = [for_client(others[b], None, a in unlocked or b in unlocked, joined=True) for a, b in pairs if a == item.id and b in others]
+    return out
 
 
 @router.get("", response_model=CreatorPage)
 def search(f: Annotated[Filters, Query()], me: Me, db: Db):
     _, client = me
     require(db, "Search creators", "client")
-    where = _where(f)
+    where = distinct_creators(_where(f, client.id))
+    order = SORTS[f.sort]
+    if f.sort == "price":
+        opened = Creator.id.in_(access_ids(client.id))
+        order = case((opened, func.nullif(Creator.rate_per_reel, 0))).asc().nulls_last()
     total = db.scalar(select(func.count()).select_from(Creator).where(where))
-    rows = list(db.scalars(select(Creator).where(where).order_by(SORTS[f.sort], Creator.id).offset((f.page - 1) * f.page_size).limit(f.page_size)))
+    rows = list(db.scalars(select(Creator).where(where).order_by(order, Creator.id).offset((f.page - 1) * f.page_size).limit(f.page_size)))
     if f.page == 1:  # Counts a search once, not once per page.
         used = f.model_dump(exclude={"sort", "page", "page_size"}, exclude_defaults=True)
         db.add(SearchEvent(client_id=client.id, filters=used, results=total))
@@ -130,6 +204,9 @@ def categories(_: Me, db: Db):
 def unlocked(me: Me, db: Db):
     _, client = me
     rows = db.execute(select(Unlock, Creator).join(Creator, Creator.id == Unlock.creator_id).where(Unlock.client_id == client.id).order_by(Unlock.at.desc())).all()
+    ids = [c.id for _, c in rows]
+    keep = set(unique_ids(ids, owners(db, ids)))
+    rows = [(u, c) for u, c in rows if c.id in keep]
     shown = _shown(db, client.id, [c for _, c in rows])
     return [UnlockedCreator(**s.model_dump(), unlocked_at=u.at, via=u.via) for s, (u, _) in zip(shown, rows)]
 
@@ -144,7 +221,7 @@ def dashboard(me: Me, db: Db):
         select(Creator.category).join(Unlock, Unlock.creator_id == Creator.id).where(Unlock.client_id == client.id)
         .group_by(Creator.category).order_by(func.count().desc()).limit(4)
     ))
-    live = select(Creator).where(Creator.status == "live")
+    live = select(Creator).where(distinct_creators(Creator.status == "live"))
     fresh = list(db.scalars(live.where(Creator.added_at >= now - timedelta(days=7)).order_by(Creator.added_at.desc())))
     mine_first = case((Creator.category.in_(categories), 0), else_=1) if categories else literal(0)
     rising = list(db.scalars(live.where(Creator.is_rising).order_by(mine_first, Creator.follower_growth_30d.desc()).limit(5)))
@@ -170,15 +247,39 @@ def get(creator_id: str, me: Me, db: Db):
     _, client = me
     creator = db.get(Creator, creator_id)
     # An unlocked creator stays visible to the client who paid for it, even after it is deactivated.
-    if not creator or (creator.status != "live" and not db.get(Unlock, (client.id, creator_id))):
+    if not creator or (creator.status != "live" and not has_access(db, client.id, creator_id)):
         raise HTTPException(404, "This creator is no longer listed.")
     peers = list(db.scalars(select(Creator).where(Creator.status == "live", Creator.category == creator.category)))
-    similar = sorted((x for x in peers if x.id != creator.id), key=lambda x: abs(_log(x.followers) - _log(creator.followers)))[:3]
-    me_and_similar = _shown(db, client.id, [creator, *similar])
+    viewer = _shown(db, client.id, [creator])[0]
+    related = {o.id for o in viewer.also}
+    nearest = sorted((x for x in peers if x.id != creator.id and x.id not in related), key=lambda x: abs(_log(x.followers) - _log(creator.followers)))[:6]
+    ids = [x.id for x in nearest]
+    keep = set(unique_ids(ids, owners(db, ids))[:3])
+    similar = [x for x in nearest if x.id in keep]
+    return detail(db, creator, viewer, peers, _shown(db, client.id, similar))
+
+
+def detail(db, creator: Creator, viewer: ClientCreator, peers: list[Creator], similar: list[ClientCreator]) -> CreatorDetail:
+    """A creator's whole page for a brand. The creator's own "See as a brand" link uses it too, so both show the same."""
     page = None
-    if me_and_similar[0].unlocked and creator.page:
+    if viewer.unlocked and creator.page:
         page = {"bio": hide(creator.page["bio"] or ""), "posts": [p | {"text": hide(p.get("text") or "")} for p in creator.page["posts"]]}
-    return CreatorDetail(creator=me_and_similar[0], page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator), similar=me_and_similar[1:])
+    kit = None
+    if viewer.unlocked and viewer.joined and creator.status == "live":
+        channels = [creator, *(db.get(Creator, other.id) for other in viewer.also if other.joined and other.unlocked)]
+        rates = {}
+        for channel in sorted(channels, key=lambda x: x.platform):
+            if channel.status != "live":
+                continue
+            account = db.scalar(select(CreatorAccount).where(CreatorAccount.creator_id == channel.id))
+            if account and account.verified_at and not account.paused_at:
+                kit = kit or media_kit.for_brand(account, channel)
+                rates.update(media_kit.confirmed_rates(channel))
+        if kit:
+            kit["rates"] = rates
+        elif rates:
+            viewer.confirmed_rates = rates
+    return CreatorDetail(creator=viewer, media_kit=kit, page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator) if viewer.unlocked else None, similar=similar)
 
 
 def _log(n: int) -> float:
@@ -187,8 +288,11 @@ def _log(n: int) -> float:
 
 def charge(db: Session, client: Client, creator: Creator, request: Request) -> int:
     """Takes one credit and opens the creator to this client. The caller commits. Returns the credits left."""
+    # Serialize concurrent clicks on different channels of the same profile.
+    db.refresh(client, with_for_update=True)
+    if has_access(db, client.id, creator.id):
+        raise HTTPException(409, "This creator is already unlocked.")
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-    # shortcut: two unlocks in the same instant can both pass the hourly count, so the limit can be overshot by one. Fine as an abuse brake; lock the client row if it must be exact.
     last_hour = db.scalar(select(func.count()).select_from(Unlock).where(Unlock.client_id == client.id, Unlock.via == "single", Unlock.at >= hour_ago))
     if blocker := unlock_blocker(client, load_settings(db), last_hour):
         raise HTTPException(402 if "credits" in blocker else 403, blocker)
@@ -213,7 +317,7 @@ def unlock(creator_id: str, me: Me, db: Db, request: Request):
     # if not _profile.phone:
     #     raise HTTPException(403, "Verify your mobile number before unlocking creators.")
     creator = db.get(Creator, creator_id)
-    if not creator or creator.status != "live" or db.get(Unlock, (client.id, creator_id)):
+    if not creator or creator.status != "live" or has_access(db, client.id, creator_id):
         raise HTTPException(409, "This creator is already unlocked or no longer listed.")
     if not sellable(db, [creator_id]):
         raise HTTPException(409, "We don't have this creator's contact details yet, so there is nothing to unlock. You weren't charged.")
@@ -240,7 +344,7 @@ def reveal_contact(creator_id: str, body: ContactIn, me: Me, db: Db, request: Re
     profile, client = me
     if client.status == "suspended":
         raise HTTPException(403, "Your account is suspended. Contact support to restore it.")
-    if not db.get(Unlock, (client.id, creator_id)):  # The same answer for a creator that doesn't exist.
+    if not has_access(db, client.id, creator_id):  # The same answer for a creator that doesn't exist.
         raise HTTPException(403, "Unlock this creator to see their contact.")
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
     shown = db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.actor_id == profile.uid, AuditEvent.action == "Contacts decrypted", AuditEvent.at >= hour_ago))

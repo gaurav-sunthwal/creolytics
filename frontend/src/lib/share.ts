@@ -8,7 +8,10 @@ export type ShareForm = {
   ages: Record<string, string>;
   cities: { name: string; pct: string }[];
 };
-export type SharedAudience = { women?: number; men?: number; ages?: Record<string, number>; cities?: { name: string; pct: number }[] };
+export type SharedAudience = { women?: number; men?: number; unspecified?: number; specified?: number; ages?: Record<string, number>; cities?: { name: string; pct: number }[]; countries?: { code: string; pct: number }[] };
+
+/** "IN" → "India". Countries come from YouTube as ISO codes. */
+export const country = (code: string) => /^[a-z]{2}$/i.test(code) ? new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code : code;
 
 const percent = (s: string) => {
   const n = Number(s.replace("%", "").trim());
@@ -39,3 +42,24 @@ export function readShare(f: ShareForm): { rates: Record<string, number>; audien
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+
+/** The platform's own dashboard for the last `days` days, read with the creator's permission. Instagram and YouTube fill different keys. */
+export const OVERVIEW_LABELS = [
+  ["reach", "Accounts reached"], ["views", "Views"], ["engaged", "Accounts engaged"], ["interactions", "Interactions"], ["profileVisits", "Profile visits"],
+  ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["replies", "Replies"], ["linkTaps", "Profile link taps"],
+  ["minutesWatched", "Minutes watched"], ["averageViewSeconds", "Avg. view (seconds)"], ["averageViewPercentage", "Avg. viewed (%)"],
+  ["engagedViews", "Engaged views"], ["subscribersGained", "New subscribers"], ["subscribersLost", "Subscribers lost"],
+  ["videosAddedToPlaylists", "Playlist adds"], ["videosRemovedFromPlaylists", "Playlist removals"],
+] as const;
+export const SIGNALS = [
+  ["weeklyChange", "Weekly change"], ["netSubscribers", "Net subscribers"], ["engagedPercent", "Reached who engaged"],
+  ["sharesPerThousand", "Shares / 1K views"], ["savesPerThousand", "Saves / 1K views"], ["commentsPerThousand", "Comments / 1K views"],
+] as const;
+type Metric = (typeof OVERVIEW_LABELS | typeof SIGNALS)[number][0];
+type Breakdown = { name: string; value: number }[];
+export type Overview = Partial<Record<Metric, number>> & {
+  days: number; at: string; dailyMetric?: "views" | "reach"; daily?: { day: string; value: number }[];
+  media?: { at: string; format: string; url?: string | null; reach?: number; views?: number; saves?: number; shares?: number; interactions?: number }[];
+  devices?: Breakdown; traffic?: Breakdown; formats?: Breakdown;
+};

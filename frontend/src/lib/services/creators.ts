@@ -1,14 +1,15 @@
+import type { Kit } from "@/lib/media-kit";
 import { parseQuery } from "@/lib/search";
 import { api } from "@/lib/api";
 import type { Benchmark, Client, ClientCreator, ContactField, CreatorPublicPage, Filters, SavedSearch, Sort, Unlock } from "@/types";
 
-type Detail = { creator: ClientCreator; page: CreatorPublicPage | null; reported: boolean; benchmark: Benchmark | null; similar: ClientCreator[] };
+export type Detail = { mediaKit: Kit | null; creator: ClientCreator; page: CreatorPublicPage | null; reported: boolean; benchmark: Benchmark | null; similar: ClientCreator[] };
 type Dashboard = { client: Client; planCredits: number; unlockedThisMonth: number; lists: number; pending: number; fresh: ClientCreator[]; rising: ClientCreator[]; categories: string[] };
 
-/** Typed words become checklist filters. Leftover words are dropped: the API has no free-text search. */
+/** Typed words become checklist filters. Use leftover words for public name and handle matching. */
 function toQuery(f: Filters, sort: Sort, page: number, pageSize: number) {
   const parsed = Object.fromEntries(Object.entries(parseQuery(f.q)).filter(([k, v]) => k !== "q" && v));
-  const { q: _q, ...filters } = { ...f, ...parsed };
+  const filters = { ...f, ...parsed };
   return { ...filters, sort, page, pageSize };
 }
 

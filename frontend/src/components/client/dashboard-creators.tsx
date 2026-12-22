@@ -177,14 +177,14 @@ function CreatorRow({ creator: c, comparison, showTrends, actions }: {
         {comparison === "followerGrowth30d" ? <span className={cn(growth !== null && growth > 0 && "text-success")}>{growth !== null && growth > 0 && "+"}{pct(growth)}</span> : pct(c.engagementRate)}
       </td>
       <td className={styles.rate}>
-        {c.ratePerReel > 0 ? (
+        {c.unlocked && c.ratePerReel != null && c.ratePerReel > 0 ? (
           <>
             {inr(c.ratePerReel)}
             <span className="block font-sans text-xs font-normal text-muted-foreground">
               {isEstimate(c) && "Est. "}{c.platform === "youtube" ? "per video" : "per reel"}
             </span>
           </>
-        ) : "Not shared"}
+        ) : <span className="font-sans text-small font-normal text-muted-foreground">{c.unlocked ? "Not shared" : "Locked"}</span>}
       </td>
       <td className={styles.actions}>
         <div className="flex items-center justify-end gap-1.5">

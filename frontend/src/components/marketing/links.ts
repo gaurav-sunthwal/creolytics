@@ -30,11 +30,11 @@ export const toolLinks = [
   { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "Signs of bought or inactive followers" },
 ];
 const creators: [string, string] = ["For creators", site.creatorsUrl];
-export const plainLinks: [string, string][] = [["Pricing", "/pricing"], ["For agencies", "/agencies"], creators, ["FAQ", "/#faq"]];
+export const plainLinks: [string, string][] = [["Pricing", "/pricing"], creators, ["FAQ", "/#faq"]];
 
 export const footerLinks = [
-  ["Product", [["Discover", "/#features"], ["Creator profiles", "/#profile"], ["Security", "/#security"], ["Pricing", "/pricing"], ["For agencies", "/agencies"], creators]],
+  ["Features", [...features.flatMap(([, items]) => items).map((f) => [f.title, f.href]), ["Pricing", "/pricing"]]],
   ["Free tools", [["All tools", "/free-tools"], ...toolLinks.map((t) => [t.title, t.href])]],
-  ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], ["Log in", "/login"]]],
-  ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Photo credits", "/photo-credits"]]],
+  ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], creators]],
+  ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Credits", "/photo-credits"]]],
 ] as [string, [string, string][]][];

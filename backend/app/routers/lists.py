@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.auth import ClientMe, Db
 from app.models import Client, Creator, ListRequest, Shortlist, ShortlistItem
-from app.routers.creators import _shown
+from app.routers.creators import _shown, owners, unique_ids
 from app.schemas import ClientOut, ListRequestOut
 from app.views import log, plural
 
@@ -61,6 +61,7 @@ def all_lists(me: ClientMe, db: Db):
     creator_ids = list(dict.fromkeys(i.creator_id for i in items))
     shown = {c.id: c for c in _shown(db, client.id, list(db.scalars(select(Creator).where(Creator.id.in_(creator_ids)))))} if creator_ids else {}
     latest = _latest_requests(db, ids) if ids else {}
+    linked = owners(db, creator_ids)
     out = []
     for x in lists:
         mine = [i for i in items if i.list_id == x.id]
@@ -72,7 +73,7 @@ def all_lists(me: ClientMe, db: Db):
             "creators": [shown[i.creator_id] for i in mine if i.creator_id in shown],
             "request": ListRequestOut.model_validate(request) if request else None,
             "locked": _is_locked(request),
-            "cost": sum(1 for i in mine if i.creator_id in shown and not shown[i.creator_id].unlocked),
+            "cost": len(unique_ids([i.creator_id for i in mine if i.creator_id in shown and not shown[i.creator_id].unlocked], linked)),
         })
     return out
 

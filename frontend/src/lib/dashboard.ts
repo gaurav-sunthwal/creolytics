@@ -29,3 +29,15 @@ export function sortCreators<T extends Pick<ClientCreator, Metric>>(creators: T[
     return ascending ? left - right : right - left;
   });
 }
+
+/** Missing rates and credit-locked creators must not imply a free deliverable. */
+export function shortlistCost<T extends Pick<ClientCreator, "unlocked" | "ratePerReel">>(creators: T[]) {
+  const priced = creators.filter(c => c.unlocked && (c.ratePerReel ?? 0) > 0);
+  const subtotal = priced.length ? priced.reduce((sum, c) => sum + (c.ratePerReel ?? 0), 0) : null;
+  return { priced, subtotal };
+}
+
+export function matchesCreator(creator: Pick<ClientCreator, "name" | "handle" | "category" | "city">, search: string) {
+  const words = [creator.name, creator.handle, creator.category, creator.city].join(" ").toLowerCase();
+  return search.toLowerCase().trim().split(/\s+/).every(part => words.includes(part.replace(/^@/, "")));
+}

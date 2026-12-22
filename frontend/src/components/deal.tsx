@@ -1,6 +1,6 @@
 "use client";
 
-// The same file is in frontend/src/components and creator/src/components. Change both.
+// The creator portal has its own deal page (creator/src/components/deal-view.tsx); this one is the brand side.
 import { useState } from "react";
 import { ChevronDown, Copy, ExternalLink, FileDown, Flag } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +13,6 @@ import { useAction } from "@/hooks/use-action";
 import { api } from "@/lib/api";
 import { budget, price, readPrice, standing, toPost, trackedLink, type Agreement, type Campaign, type DealAction, type DealFull, type Side } from "@/lib/deals";
 import { day, inr, num, when } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 /** What the brand wants, as both sides read it. */
 export function Brief({ campaign: c }: { campaign: Campaign }) {
@@ -61,13 +60,12 @@ function AgreementCard({ agreement: a, agreedAt }: { agreement: Agreement; agree
   );
 }
 
-/** One deal from start to finish: the moves this side can make, then everything said and done. `cost` is what accepting takes from a brand. */
-export function DealThread({ deal: d, side, cost = 0, them }: { deal: DealFull; side: Side; cost?: number; them: string }) {
+/** One deal from start to finish: the moves this side can make, with the agreement and campaign actions. `cost` is what accepting takes from a brand. */
+export function DealThread({ deal: d, side, cost = 0 }: { deal: DealFull; side: Side; cost?: number }) {
   const [open, setOpen] = useState<DealAction>();
   const [text, setText] = useState("");
   const [amount, setAmount] = useState("");
   const [links, setLinks] = useState(d.posts.map((p) => p.url).join("\n"));
-  const [message, setMessage] = useState("");
   const act = useAction(
     async (action: DealAction, { typed, ...body }: Body = {}) => api<void>(`/deals/${d.id}`, { method: "POST", json: { action, ...body, ...(typed !== undefined && { price: readPrice(typed) }) } }),
     (_, ...args) => DONE[args[0]],
@@ -86,7 +84,7 @@ export function DealThread({ deal: d, side, cost = 0, them }: { deal: DealFull; 
           <p><span className="font-mono text-xl font-medium">{price(d)}</span> <span className="text-body">for {toPost(d.campaign.deliverables)}</span></p>
           <Chip tone={standing(d, side).tone}>{standing(d, side).label}</Chip>
         </div>
-        {!!cost && can("accept") && <p className="mt-2 text-small text-body">Accepting or offering another price uses {cost} credit. It opens the creator&apos;s name, contact and full report, and you can write to them.</p>}
+        {!!cost && can("accept") && <p className="mt-2 text-small text-body">Accepting or offering another price uses {cost} credit. It opens the creator’s contact, full report and chat.</p>}
         {d.sales !== null && <p className="mt-2 text-small text-body">{inr(d.sales)} in sales reported, at {d.campaign.commission}%.</p>}
         {link && (
           <div className="mt-4 flex items-center gap-3 rounded-lg bg-subtle p-4">
@@ -139,25 +137,6 @@ export function DealThread({ deal: d, side, cost = 0, them }: { deal: DealFull; 
 
       {d.agreement && <AgreementCard agreement={d.agreement} agreedAt={d.agreedAt} />}
 
-      <section className="rounded-2xl border bg-card p-5 print:hidden" aria-label="Messages">
-        <ol className="space-y-5">
-          {d.messages.map((m) => {
-            const mine = m.by === side;
-            return (
-              <li key={m.id} className={cn("flex flex-col", mine && "items-end")}>
-                <p className="text-small text-muted-foreground"><span className="font-medium text-foreground">{mine ? "You" : them}</span>{m.event && ` ${m.event[0].toLowerCase()}${m.event.slice(1)}`}, {when(m.at)}</p>
-                {m.text && <p className={cn("mt-1.5 max-w-[85%] rounded-2xl px-4 py-2.5 whitespace-pre-line break-words", mine ? "bg-secondary" : "bg-muted")}>{m.text}</p>}
-              </li>
-            );
-          })}
-        </ol>
-        {can("message") && (
-          <form className="mt-6 space-y-3 border-t pt-5" onSubmit={(e) => { e.preventDefault(); if (message.trim()) act.run(["message", { text: message }], () => setMessage("")); }}>
-            <Field id="message" label={`Write to ${them}`}><Textarea id="message" rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
-            <Button type="submit" disabled={!message.trim()} loading={act.busyWith?.[0] === "message"}>Send</Button>
-          </form>
-        )}
-      </section>
       {d.reported ? <p className="text-small text-body print:hidden">A problem was reported here. Our team is looking at it.</p>
         : can("report") && open !== "report" && <Button variant="ghost" size="sm" className="print:hidden" onClick={() => { setOpen("report"); scrollTo({ top: 0, behavior: "smooth" }); }}><Flag /> Report a problem</Button>}
     </div>

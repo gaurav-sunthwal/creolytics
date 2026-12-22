@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ListPlus, Plus } from "lucide-react";
 import { NewListDialog } from "@/components/client/dialogs";
-import { ProfileDrawer } from "@/components/client/profile-drawer";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
@@ -12,6 +12,8 @@ import { count } from "@/lib/format";
 import { creatorService } from "@/lib/services/creators";
 import { shortlistService } from "@/lib/services/lists";
 import { cn } from "@/lib/utils";
+
+const ProfileDrawer = dynamic(() => import("./profile-drawer").then(m => m.ProfileDrawer));
 
 /** Unlocking, shortlisting and the profile drawer, shared by every client page. Render `overlays` once. */
 export function useCreatorActions() {

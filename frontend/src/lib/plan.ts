@@ -12,7 +12,7 @@ export const usualViews = (c: Pick<ClientCreator, "medianViews" | "avgReelViews"
 /** Rupees for every 1,000 usual views, or null when the price or the views are missing. */
 export function costPerThousand(c: Pick<ClientCreator, "medianViews" | "avgReelViews" | "ratePerReel">) {
   const views = usualViews(c);
-  return c.ratePerReel > 0 && views ? Math.round((c.ratePerReel / views) * 1000) : null;
+  return c.ratePerReel != null && c.ratePerReel > 0 && views ? Math.round((c.ratePerReel / views) * 1000) : null;
 }
 
 /**
@@ -20,11 +20,11 @@ export function costPerThousand(c: Pick<ClientCreator, "medianViews" | "avgReelV
  * shortcut: a greedy pick, not the perfect mix. Good enough for up to 8 creators with rough prices.
  */
 export function planCampaign<T extends Candidate>(creators: T[], budget: number, goal: Goal) {
-  const usable = creators.filter((c) => costPerThousand(c) !== null && c.ratePerReel <= budget && (c.fakeFollowerPct ?? 0) <= MAX_FAKE && c.audience !== "careful");
+  const usable = creators.filter((c): c is T & { ratePerReel: number } => c.ratePerReel != null && costPerThousand(c) !== null && c.ratePerReel <= budget && (c.fakeFollowerPct ?? 0) <= MAX_FAKE && c.audience !== "careful");
   const known = usable.flatMap((c) => c.engagementRate ?? []).sort((a, b) => a - b);
   const typical = known[Math.floor(known.length / 2)] ?? 1;
   // For installs and sales, an audience that reacts is worth more than one that only watches.
-  const value = (c: T) => (usualViews(c)! / c.ratePerReel) * (goal === "views" ? 1 : (c.engagementRate ?? typical) / typical);
+  const value = (c: T & { ratePerReel: number }) => (usualViews(c)! / c.ratePerReel) * (goal === "views" ? 1 : (c.engagementRate ?? typical) / typical);
   const ranked = usable.sort((a, b) => value(b) - value(a));
 
   const picks: T[] = [];

@@ -16,6 +16,7 @@ from app.creator_input import CreatorPatch, apply, handle_taken, set_category
 from app.models import Analyst, ApiUsage, AuditEvent, Client, Creator, CreatorAccount, Deal, EntryHistory, JobRun, ListRequest, Member, Order, Profile, Settings, ShortlistItem, Submission, Unlock, WebsiteMessage
 from app.platforms import ADAPTERS
 from app.routers.account import flagged_clients
+from app.routers.creators import access_ids, access_pairs, owners, unique_ids
 from app.rules import peak_per_hour
 from app.schemas import AnalystOut, AuditOut, ClientOut, ListRequestOut
 from app.views import IST, client_ip, fulls, log, months_back, move, ms, per_day, plural
@@ -102,7 +103,9 @@ def _with_clients(db: Db, requests: list[ListRequest]) -> list[dict]:
     clients = {c.id: c for c in db.scalars(select(Client).where(Client.id.in_(client_ids)))}
     creator_ids = {x for r in requests for x in r.creator_ids}
     creators = {c.id: c for c in fulls(db, list(db.scalars(select(Creator).where(Creator.id.in_(creator_ids)))))}
-    unlocked = set(db.execute(select(Unlock.client_id, Unlock.creator_id).where(Unlock.client_id.in_(client_ids), Unlock.creator_id.in_(creator_ids))).all())
+    pairs = access_pairs(client_ids)
+    unlocked = set(db.execute(select(pairs).where(pairs.c.creator_id.in_(creator_ids))).all())
+    linked = owners(db, creator_ids)
     single = {}
     for cid, at in db.execute(select(Unlock.client_id, Unlock.at).where(Unlock.client_id.in_(client_ids), Unlock.via == "single")):
         single.setdefault(cid, []).append(at)
@@ -112,7 +115,7 @@ def _with_clients(db: Db, requests: list[ListRequest]) -> list[dict]:
         **ListRequestOut.model_validate(r).model_dump(by_alias=True),
         "client": ClientOut.model_validate(clients[r.client_id]),
         "creators": [creators[x] for x in r.creator_ids if x in creators],
-        "cost": sum(1 for x in r.creator_ids if x in sellable and (r.client_id, x) not in unlocked),
+        "cost": len(unique_ids([x for x in r.creator_ids if x in sellable and (r.client_id, x) not in unlocked], linked)),
         "peak": peak_per_hour(single.get(r.client_id, [])),
         "flagAt": flag_at,
     } for r in requests]
@@ -181,9 +184,9 @@ def review_request(request_id: str, body: RequestReviewIn, me: AdminMe, db: Db, 
         raise HTTPException(409, refused)
     # Locking the client row makes single unlocks wait, so nobody is charged twice for the same creator.
     client = db.get(Client, r.client_id, with_for_update=True)
-    have = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client.id, Unlock.creator_id.in_(r.creator_ids))))
+    have = set(db.scalars(access_ids(client.id)))
     live = vault.sellable(db, r.creator_ids)  # One without a contact we can give is skipped and not charged.
-    charged = [x for x in r.creator_ids if x in live and x not in have] if body.approve else []
+    charged = unique_ids([x for x in r.creator_ids if x in live and x not in have], owners(db, r.creator_ids)) if body.approve else []
     if client.credits < len(charged):
         db.rollback()
         raise HTTPException(409, refused)
@@ -518,7 +521,7 @@ class SettingsIn(BaseModel):
     defaultQuota: Count | None = None  # noqa: N815
     quotas: dict[PlatformName, dict[str, Count]] | None = None
     minFollowers: dict[PlatformName, Count] | None = None  # noqa: N815
-    maxIdleDays: int | None = Field(default=None, ge=1, le=365)  # noqa: N815
+    maxIdleDays: int | None = Field(default=None, ge=0, le=365)  # 0 is off  # noqa: N815
     linksPerDay: int | None = Field(default=None, ge=1, le=10_000)  # noqa: N815
     llm: LlmIn | None = None
     youtubeEngagement: bool | None = None  # noqa: N815

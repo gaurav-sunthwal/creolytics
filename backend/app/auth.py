@@ -3,7 +3,7 @@ import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import firebase_admin
 from fastapi import Depends, HTTPException, Request
@@ -159,13 +159,14 @@ def current_admin(profile: CurrentProfile, db: Db, request: Request) -> Profile:
     return profile
 
 
-def current_creator(profile: CurrentProfile, db: Db) -> tuple[Profile, CreatorAccount]:
+def current_creator(profile: CurrentProfile, db: Db, platform: Literal["instagram", "youtube"] = "instagram") -> tuple[Profile, CreatorAccount]:
+    """The login's account on the platform the portal is showing (?platform=). Every creator login has one per platform it opened."""
     if profile.role != "creator":
         raise HTTPException(403, "This login belongs to a brand or to our team. Use another email address for your creator account.")
-    if not (account := db.get(CreatorAccount, profile.uid)):
-        db.execute(insert(CreatorAccount).values(uid=profile.uid).on_conflict_do_nothing())  # Two first requests can arrive at once.
+    if not (account := db.get(CreatorAccount, (profile.uid, platform))):
+        db.execute(insert(CreatorAccount).values(uid=profile.uid, platform=platform).on_conflict_do_nothing())  # Two first requests can arrive at once.
         db.commit()
-        account = db.get(CreatorAccount, profile.uid)
+        account = db.get(CreatorAccount, (profile.uid, platform))
     return profile, account
 
 

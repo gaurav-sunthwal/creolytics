@@ -18,7 +18,7 @@ from app.auth import AdminMe, ClientMe, CreatorMe, CurrentProfile, Db, load_sett
 from app.creator_input import In
 from app.deals import NEEDS_TEXT, OPEN, OTHER, STEPS, allowed, has_contact, mismatch, pay_text, result, rupees, terms
 from app.models import Campaign, Client, Creator, CreatorAccount, Deal, DealMessage, Member, Profile, Unlock
-from app.routers.creators import _shown, charge, joined_creators
+from app.routers.creators import _shown, charge, joined_creators, access_ids, has_access, owners, unique_ids
 from app.rules import for_client, hide_name
 from app.views import IST, alert, log, ms
 
@@ -197,7 +197,7 @@ def _say(db: Db, d: Deal, side: str, text: str = "", event: str | None = None) -
 
 def _unlocked(db: Db, client: Client, creator: Creator, request: Request) -> None:
     """One credit, the first time this brand deals with this creator."""
-    if not db.get(Unlock, (client.id, creator.id)):
+    if not has_access(db, client.id, creator.id):
         charge(db, client, creator, request)
 
 
@@ -241,7 +241,10 @@ def matches(campaign_id: str, me: ClientMe, db: Db):
     share = lambda x: "performance" in (x.payment_types or []) and "paymentTypes" not in (x.estimated or [])  # noqa: E731  Their own answer, not our guess.
     if c.pay == "commission":
         rows.sort(key=lambda x: not share(x))
-    opened = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client.id)))
+    ids = [x.id for x in rows]
+    keep = set(unique_ids(ids, owners(db, ids)))
+    rows = [x for x in rows if x.id in keep]
+    opened = set(db.scalars(access_ids(client.id)))
     return [{"creator": for_client(x, None, x.id in opened, joined=True), "share": share(x)} for x in rows[:BULK]]
 
 
@@ -266,8 +269,10 @@ def offer_many(campaign_id: str, body: BulkIn, me: ClientMe, db: Db, request: Re
     creators = list(db.scalars(select(Creator).where(Creator.id.in_(ids), Creator.status == "live", Creator.id.in_(joined_creators(list(ids))), Creator.id.not_in(asked))))
     if not creators:
         raise HTTPException(409, "These creators already have your offer, or don't take offers any more.")
-    opened = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == client.id, Unlock.creator_id.in_(ids))))
-    cost = len(creators) - len(opened & {x.id for x in creators})
+    opened = set(db.scalars(select(Creator.id).where(Creator.id.in_(ids), Creator.id.in_(access_ids(client.id)))))
+    keep = set(unique_ids([x.id for x in sorted(creators, key=lambda x: x.platform)], owners(db, ids)))
+    creators = [x for x in creators if x.id in keep]
+    cost = len(keep - opened)
     if cost > client.credits:
         raise HTTPException(402, f"This needs {cost} credits and you have {client.credits}. Pick fewer creators or top up.")
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
@@ -331,12 +336,12 @@ def apply_to(campaign_id: str, body: ApplyIn, me: CreatorMe, db: Db, request: Re
 # Deals ------------------------------------------------------------------------------------------------------------------
 
 
-def _side(db: Db, profile: Profile) -> tuple[str, str]:
-    """("brand", client id) or ("creator", creator id)."""
+def _side(db: Db, profile: Profile) -> tuple[str, list[str]]:
+    """("brand", [client id]) or ("creator", [their record on each platform])."""
     if profile.role == "client" and profile.client_id:
-        return "brand", profile.client_id
-    if profile.role == "creator" and (account := db.get(CreatorAccount, profile.uid)) and account.creator_id:
-        return "creator", account.creator_id
+        return "brand", [profile.client_id]
+    if profile.role == "creator" and (ids := list(db.scalars(select(CreatorAccount.creator_id).where(CreatorAccount.uid == profile.uid, CreatorAccount.creator_id.is_not(None))))):
+        return "creator", ids
     raise HTTPException(403, "Only brands and creators have deals.")
 
 
@@ -359,32 +364,32 @@ def _brief(d: Deal, c: Campaign, side: str) -> dict:
 def deals(profile: CurrentProfile, db: Db, campaign: str | None = None):
     side, me = _side(db, profile)
     q = select(Deal, Campaign, Client, Creator).join(Campaign, Campaign.id == Deal.campaign_id).join(Client, Client.id == Deal.client_id).join(Creator, Creator.id == Deal.creator_id)
-    q = q.where(Deal.client_id == me if side == "brand" else Deal.creator_id == me)
+    q = q.where((Deal.client_id if side == "brand" else Deal.creator_id).in_(me))
     # shortcut: the newest 200. Add paging when a brand passes that.
     rows = db.execute((q.where(Deal.campaign_id == campaign) if campaign else q).order_by(Deal.updated_at.desc()).limit(200)).all()
     new = _unread(db, side, [d.id for d, *_ in rows])
-    opened = set(db.scalars(select(Unlock.creator_id).where(Unlock.client_id == me))) if side == "brand" else set()
+    opened = set(db.scalars(access_ids(me[0]))) if side == "brand" else set()
     out = []
     for d, c, b, cr in rows:
         # No contacts in the list, so none are decrypted for it.
-        other = {"creator": for_client(cr, None, cr.id in opened, joined=True)} if side == "brand" else {"brand": {"name": b.company, "type": b.type}}
-        out.append({**_brief(d, c, side), **other, "campaign": {"id": c.id, "title": c.title, "pay": c.pay, "commission": c.commission, "deliverables": c.deliverables}, "unread": d.id in new})
+        other = {"creator": for_client(cr, None, cr.id in opened, joined=True)} if side == "brand" else {"brand": {"name": b.company, "type": b.type}, "platform": cr.platform}
+        out.append({**_brief(d, c, side), **other, "campaign": {"id": c.id, "title": c.title, "pay": c.pay, "commission": c.commission, "deliverables": c.deliverables, "goLive": c.go_live and c.go_live.isoformat(), "budgetMin": c.budget_min, "budgetMax": c.budget_max}, "unread": d.id in new})
     return out
 
 
-def _deal(db: Db, side: str, me: str, deal_id: str, lock: bool = False) -> Deal:
+def _deal(db: Db, side: str, me: list[str], deal_id: str, lock: bool = False) -> Deal:
     d = db.get(Deal, deal_id, with_for_update=lock)
-    if not d or me != (d.client_id if side == "brand" else d.creator_id):
+    if not d or (d.client_id if side == "brand" else d.creator_id) not in me:
         raise HTTPException(404, "This deal doesn't exist.")
     return d
 
 
 @router.get("/deals/{deal_id}")
-def deal(deal_id: str, profile: CurrentProfile, db: Db):
+def deal(deal_id: str, profile: CurrentProfile, db: Db, summary: bool = False):
     side, me = _side(db, profile)
     d = _deal(db, side, me, deal_id)
     c, client, creator = db.get(Campaign, d.campaign_id), db.get(Client, d.client_id), db.get(Creator, d.creator_id)
-    messages = list(db.scalars(select(DealMessage).where(DealMessage.deal_id == d.id).order_by(DealMessage.id)))
+    messages = [] if summary else list(db.scalars(select(DealMessage).where(DealMessage.deal_id == d.id).order_by(DealMessage.id)))
     out = {**_brief(d, c, side), "campaign": _campaign(c), "posts": [result(u, creator) for u in d.post_urls]}
     hide = False
     if side == "brand":
@@ -396,14 +401,16 @@ def deal(deal_id: str, profile: CurrentProfile, db: Db):
     else:
         owner = db.scalar(select(Member).where(Member.client_id == client.id, Member.role == "Owner")) if d.agreed_at else None
         out["brand"] = {"name": client.company, "type": client.type, "contact": {"name": owner.name, "email": owner.email} if owner else None}
+        out["platform"] = creator.platform  # The channel the work goes on, as in the list.
     clean = lambda m: hide_name(classify.redact(m.text), creator) if hide and m.by == "creator" else m.text  # noqa: E731
     agreement = d.terms or (terms(d, c, client, creator) if d.status == "offered" else None)
     if agreement and hide:
         agreement = agreement | {"creator": "The creator", "handle": None}
     out["agreement"] = agreement
     out["messages"] = [{"id": m.id, "by": m.by, "event": m.event, "text": clean(m), "at": ms(m.at)} for m in messages]
-    setattr(d, f"{side}_seen_at", datetime.now(timezone.utc))
-    db.commit()
+    if not summary:
+        setattr(d, f"{side}_seen_at", datetime.now(timezone.utc))
+        db.commit()
     return out
 
 
@@ -414,7 +421,10 @@ class MoveIn(In):
     urls: list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]] = Field(default=[], max_length=20)
 
 
-POST = re.compile(r"^https://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv|stories)/[\w./-]+(?:\?\S*)?$", re.I)
+POST = {
+    "instagram": (re.compile(r"^https://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv|stories)/[\w./-]+(?:\?\S*)?$", re.I), "https://www.instagram.com/"),
+    "youtube": (re.compile(r"^https://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?v=|shorts/|live/)|youtu\.be/)[\w-]{6,}\S*$", re.I), "https://www.youtube.com/"),
+}
 ASKS = {"message": "Type a message first.", "changes": "Say what needs to change.", "report": "Say what went wrong.", "cancel": "Say why you're cancelling. The other side sees it."}
 EVENTS = {"accept": "Accepted", "decline": "Declined", "withdraw": "Took it back", "cancel": "Cancelled", "posted": "Sent the post", "changes": "Asked for changes", "approve": "Approved the work", "paid": "Confirmed the payment arrived"}
 
@@ -432,7 +442,7 @@ def move(deal_id: str, body: MoveIn, profile: CurrentProfile, db: Db, request: R
         raise HTTPException(403, "Your account is suspended. Contact support to restore it.")
     if side == "brand" and body.action in ("accept", "counter"):
         _unlocked(db, client, creator, request)
-    elif side == "brand" and body.action == "message" and not db.get(Unlock, (client.id, creator.id)):
+    elif side == "brand" and body.action == "message" and not has_access(db, client.id, creator.id):
         raise HTTPException(402, "Accept or offer another price first. That uses 1 credit and opens their full profile.")
 
     now = datetime.now(timezone.utc)
@@ -450,8 +460,9 @@ def move(deal_id: str, body: MoveIn, profile: CurrentProfile, db: Db, request: R
         d.sales, d.price = body.price, max(1, (body.price * c.commission + 50) // 100)
         event = f"Reported sales of {rupees(d.sales)}, so {rupees(d.price)} for the creator"
     elif body.action == "posted":
-        if not body.urls or not all(POST.match(u) for u in body.urls):
-            raise HTTPException(422, "Paste the full link of each post, starting with https://www.instagram.com/")
+        pattern, start = POST[creator.platform]
+        if not body.urls or not all(pattern.match(u) for u in body.urls):
+            raise HTTPException(422, f"Paste the full link of each post, starting with {start}")
         d.post_urls = list(dict.fromkeys(body.urls))
     elif body.action == "approve":
         d.done_at = now
@@ -495,7 +506,7 @@ def overview(_: AdminMe, db: Db):
     return {
         "deals": dict(db.execute(select(Deal.status, func.count()).group_by(Deal.status)).all()),
         "creators": [{
-            "uid": a.uid, "name": (c and c.name) or p.name or "", "handle": a.handle, "email": p.email, "followers": c and c.followers, "proof": a.proof, "listing": "hidden" if a.paused_at else c.status if c else None,
+            "uid": a.uid, "platform": a.platform, "name": (c and c.name) or p.name or "", "handle": a.handle, "email": p.email, "followers": c and c.followers, "proof": a.proof, "listing": "hidden" if a.paused_at else c.status if c else None,
             "problem": a.problem, "joinedAt": ms(a.created_at), "suspended": p.status == "suspended",
         } for a, p, c in joined],
         "campaigns": [{**_campaign(c), "company": company, "total": counts.get(c.id, 0)} for c, company in posted],
@@ -549,7 +560,7 @@ class SuspendIn(In):
 @router.post("/admin/creator-accounts/{uid}/status", status_code=204)
 def suspend(uid: str, body: SuspendIn, me: AdminMe, db: Db, request: Request):
     """Stops the login. Their listing stays; hide it from the Creators page if it should go too."""
-    if not db.get(CreatorAccount, uid):
+    if not db.scalar(select(CreatorAccount.uid).where(CreatorAccount.uid == uid).limit(1)):
         raise HTTPException(404, "This creator login doesn't exist.")
     p = db.get(Profile, uid)
     p.status = "suspended" if body.suspended else "active"

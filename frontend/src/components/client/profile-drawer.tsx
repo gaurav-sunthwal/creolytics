@@ -1,35 +1,24 @@
 "use client";
 
+import { CreatorSheet } from "./creator-sheet";
+import { CreatorProfile } from "./creator-page";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ExternalLink, Flag, UserCheck } from "lucide-react";
+import { Flag, UserCheck } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { CreatorReport, Pair, ScoreCard, SharedAudience } from "@/components/client/report";
-import { Chip, Joined, LastVerified, QualityBadge, Rising } from "@/components/badges";
-import { Columns } from "@/components/charts";
-import { useClient } from "@/components/app-provider";
-import { OfferButton } from "@/components/client/offer";
-import { WriteToCreator } from "@/components/client/outreach";
-import { Contact, UnlockButton } from "@/components/client/unlock";
+import { Pair } from "@/components/client/report";
+import { Chip, LastVerified } from "@/components/badges";
+import { UnlockButton } from "@/components/client/unlock";
 import { Field } from "@/components/field";
-import { Gauge } from "@/components/gauge";
-import { LiveHandle } from "@/components/live-handle";
-import { ProfilePicture } from "@/components/marketing/profile-parts";
 import { Loaded } from "@/components/page";
-import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
-import { day, inr, isEstimate, num, pct, rate } from "@/lib/format";
-import { costPerThousand } from "@/lib/plan";
-import { PLATFORMS } from "@/lib/social";
+import { day, inr, num, rate } from "@/lib/format";
 import { creatorService } from "@/lib/services/creators";
-import { cn } from "@/lib/utils";
 import type { Benchmark, ClientCreator } from "@/types";
 
-type Metric = "views" | "likes" | "comments";
 
 export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }: {
   id: string;
@@ -39,102 +28,41 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
   busy: boolean;
   listMenu: (creator: ClientCreator) => React.ReactNode;
 }) {
-  const company = useClient()?.company ?? "our company";
   const query = useQuery({ queryKey: ["creator", id], queryFn: () => creatorService.get(id) });
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full! gap-0 sm:max-w-[min(960px,94vw)]!">
-        <SheetTitle className="sr-only">{query.data?.creator.name ?? "Creator profile"}</SheetTitle>
-        <SheetDescription className="sr-only">Stats, rates and contact details</SheetDescription>
-        <div className="@container flex-1 overflow-y-auto overscroll-contain" key={id}>
-          <Loaded query={query} skeleton={<DrawerSkeleton />}>
-            {({ creator, page, benchmark, similar, reported }) => (
-              <div className="space-y-5 p-5 sm:p-7">
-                <header className="flex flex-wrap items-start gap-x-5 gap-y-4 pr-12">
-                  <ProfilePicture src={creator.avatar} name={creator.name} />
-                  <div className="min-w-0 flex-1 basis-52">
-                    <h2 className="flex flex-wrap items-center gap-2 text-xl">{creator.name} {creator.isRising && <Rising />}{creator.joined && <Joined />}</h2>
-                    <p className="text-body">{creator.unlocked ? <LiveHandle creator={creator} base="/app/lookup" /> : creator.handle}</p>
-                    <p className="text-small text-muted-foreground">{[creator.platform === "youtube" && "YouTube", creator.category, creator.city && `${creator.city}${creator.tier ? ` (${creator.tier})` : ""}`].filter(Boolean).join(", ")}. {creator.languages.join(", ")}</p>
-                    {page?.bio && <p className="mt-3 max-w-2xl whitespace-pre-line break-words">{page.bio}</p>}
-                    {creator.unlocked && creator.statsAt && <p className="mt-3"><a href={(creator.platform === "youtube" ? PLATFORMS.youtube : PLATFORMS.instagram).url + creator.handle.replace(/^@/, "")} target="_blank" rel="noreferrer" className="focus-ring inline-flex items-center gap-1.5 rounded text-small font-medium text-primary underline-offset-4 hover:underline">Open on {creator.platform === "youtube" ? "YouTube" : "Instagram"} <ExternalLink className="size-4" /></a></p>}
-                  </div>
-                </header>
+    <CreatorSheet key={id} name={query.data?.creator.name ?? "Creator profile"} onClose={onClose}>
+      <Loaded query={query} skeleton={<DrawerSkeleton />}>
+        {({ creator, page, benchmark, similar, reported, mediaKit }) => (
+          <div className="space-y-6">
+            <CreatorProfile creator={creator} page={page} mediaKit={mediaKit} actions={listMenu(creator)}
+              unlock={<UnlockButton size="default" busy={busy} onClick={() => onUnlock(creator.id)} />}
+              benchmark={benchmark && creator.ratePerReel != null && creator.ratePerReel > 0 ? <RateBenchmark rate={creator.ratePerReel} benchmark={benchmark} /> : null} />
 
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
-                  <Contact creator={creator} />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <OfferButton creator={creator} />
-                    {creator.unlocked ? <WriteToCreator creator={creator} company={company} /> : <UnlockButton size="default" busy={busy} onClick={() => onUnlock(creator.id)} />}
-                    {listMenu(creator)}
-                  </div>
-                  {creator.notes && <p className="w-full border-t pt-4 text-small text-body"><span className="font-medium text-foreground">Analyst note:</span> {creator.notes}</p>}
-                </div>
-
-                <Content creator={creator} />
-
-                <ScoreCard creator={creator} />
-
-                <section className={cn("grid gap-5 rounded-xl border p-5", !creator.statsAt && "sm:grid-cols-[auto_1fr] sm:items-center")}>
-                  {!creator.statsAt && <div className="flex justify-center">{creator.qualityScore === null ? <QualityBadge score={null} /> : <Gauge value={creator.qualityScore} />}</div>}
-                  <div className="space-y-4">
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-                      {[["Followers", num(creator.followers)], ...(creator.medianViews ? [["Usual views", num(creator.medianViews)]] : []), [creator.platform === "youtube" ? "Avg video views" : "Avg reel views", num(creator.avgReelViews)], ["Engagement", pct(creator.engagementRate)], ["Posts", num(creator.posts)], ...(creator.followerGrowth30d === null ? [] : [["30-day growth", `${creator.followerGrowth30d > 0 ? "+" : ""}${pct(creator.followerGrowth30d)}`]])].map(([k, v]) => (
-                        <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono font-medium">{v}</dd></div>
-                      ))}
-                    </dl>
-                    {creator.usual && (
-                      <div className="grid gap-x-8 gap-y-5 border-t pt-4 @2xl:grid-cols-2">
-                        {creator.medianViews != null && <div><h4 className="mb-2 font-medium">Views on one reel</h4><Pair format={num} rows={[["This creator", creator.medianViews], ["Same size", creator.usual.views]]} /></div>}
-                        {creator.engagementRate !== null && <div><h4 className="mb-2 font-medium">Engagement</h4><Pair format={pct} rows={[["This creator", creator.engagementRate], ["Same size", creator.usual.engagement]]} /></div>}
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                <section className="rounded-xl border">
-                  <h3 className="flex flex-wrap items-center gap-2 px-5 pt-5 text-base">Rates {creator.priceConfirmed && <Chip tone="good" icon={Check}>Confirmed by the creator</Chip>}</h3>
-                  <dl className="grid grid-cols-3 gap-px border-b px-5 py-4">
-                    {[[creator.platform === "youtube" ? "One video" : "One reel", rate(creator)], ...(creator.platform === "youtube" ? [] : [["One story", rate(creator, "story")]]), ["Per 1,000 views", costPerThousand(creator) === null ? "N/A" : inr(costPerThousand(creator)!)]].map(([k, v]) => (
-                      <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono text-[15px] font-medium sm:text-lg">{v}</dd></div>
-                    ))}
-                  </dl>
-                  {benchmark ? <RateBenchmark rate={creator.ratePerReel} benchmark={benchmark} /> : <p className="p-5 text-small text-muted-foreground">{isEstimate(creator) ? "An estimate from typical market rates for this follower count. Ask the creator for their price." : creator.ratePerReel ? `Not enough ${creator.category.toLowerCase()} creators yet for a fair comparison.` : "We don't have this creator's rates yet."}</p>}
-                </section>
-
-                <SharedAudience creator={creator} />
-
-                <CreatorReport creator={creator} />
-
-                {!page && <RecentPosts creator={creator} />}
-
-                {similar.length > 0 && (
-                  <section className="rounded-xl border p-5">
-                    <h3 className="text-base">Similar creators</h3>
-                    <ul className="-mx-2 mt-2">
-                      {similar.map((c) => (
-                        <li key={c.id}>
-                          <button onClick={() => onOpen(c.id)} className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-subtle">
-                            <Avatar name={c.name} src={c.avatar} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{num(c.followers)} followers{c.city && `, ${c.city}`}</span></span>
-                            <span className="font-mono text-small">{rate(c)}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                <footer className="space-y-3 border-t pt-5">
-                  <p className="flex items-center gap-2 text-small text-body"><UserCheck className="size-4 text-primary" /> {creator.statsAt ? `Numbers read from ${creator.platform === "youtube" ? "YouTube" : "Instagram"} on ${day(creator.statsAt)}. Added by ${creator.verifiedBy}.` : `Verified by ${creator.verifiedBy} on ${day(creator.lastVerifiedAt)}, then checked by an admin.`}</p>
-                  {!creator.statsAt && <p><LastVerified at={creator.lastVerifiedAt} /></p>}
-                  <ReportData creatorId={creator.id} reported={reported} />
-                </footer>
-              </div>
+            {similar.length > 0 && (
+              <section className="rounded-xl border p-5">
+                <h3 className="text-base">Similar creators</h3>
+                <ul className="-mx-2 mt-2">
+                  {similar.map((c) => (
+                    <li key={c.id}>
+                      <button onClick={() => onOpen(c.id)} className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-subtle">
+                        <Avatar name={c.name} src={c.avatar} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{num(c.followers)} followers{c.city && `, ${c.city}`}</span></span>
+                        <span className="font-mono text-small">{rate(c)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-          </Loaded>
-        </div>
-      </SheetContent>
-    </Sheet>
+
+            <footer className="space-y-3 border-t pt-5">
+              <p className="flex items-center gap-2 text-small text-body"><UserCheck className="size-4 text-primary" /> {creator.statsAt ? `Numbers read from ${creator.platform === "youtube" ? "YouTube" : "Instagram"} on ${day(creator.statsAt)}. Added by ${creator.verifiedBy}.` : `Verified by ${creator.verifiedBy} on ${day(creator.lastVerifiedAt)}, then checked by an admin.`}</p>
+              {!creator.statsAt && <p><LastVerified at={creator.lastVerifiedAt} /></p>}
+              <ReportData creatorId={creator.id} reported={reported} />
+            </footer>
+          </div>
+        )}
+      </Loaded>
+    </CreatorSheet>
   );
 }
 
@@ -148,42 +76,6 @@ export function RateBenchmark({ rate, benchmark }: { rate: number; benchmark: Be
       <div className="mt-3"><Pair format={inr} rows={[["This creator", rate], ["Average", average]]} /></div>
       <p className="mt-3 text-xs text-muted-foreground">Based on {sample} creators in this database.</p>
     </div>
-  );
-}
-
-const CONTENT: Record<string, string> = { reels: "Reels", static: "Photos", carousels: "Carousels", long_video: "Long videos", stories: "Stories" };
-
-/** What they post and who they have worked with. Shows nothing for a creator we know neither about. */
-function Content({ creator: c }: { creator: ClientCreator }) {
-  const ads = c.adViews && c.normalViews ? Math.round((c.adViews / c.normalViews) * 100) : null;
-  if (!c.summary && !c.brands?.length && ads === null) return null;
-  return (
-    <section className="space-y-4 rounded-xl border p-5">
-      {c.summary && <div><h3 className="text-base">What they post</h3><p className="mt-1 text-body">{c.summary}</p>{!!c.contentTypes?.length && <p className="mt-1 text-small text-muted-foreground">{c.contentTypes.map((t) => CONTENT[t] ?? t).join(", ")}</p>}</div>}
-      {!!c.brands?.length && <div><h3 className="text-base">Brands in their recent ads</h3><div className="mt-2 flex flex-wrap gap-1.5">{c.brands.map((b) => <Chip key={b}>{b}</Chip>)}</div></div>}
-      {ads !== null && (
-        <div>
-          <h3 className="text-base">Do their ads get watched?</h3>
-          <div className="mt-3"><Pair format={num} rows={[["Views on ads", c.adViews!], ["Other videos", c.normalViews!]]} /></div>
-          <p className="mt-2 text-small text-body">{ads >= 80 ? "Their followers watch ads about as much as anything else." : "Their followers watch ads less, so plan for fewer views."}</p>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function RecentPosts({ creator }: { creator: ClientCreator }) {
-  const [metric, setMetric] = useState<Metric>("views");
-  if (!creator.recentPosts.length) return null;
-  return (
-    <section className="rounded-xl border">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
-        <h3 className="text-base">Recent posts</h3>
-        <Segmented label="Measure" value={metric} onChange={setMetric} options={[{ value: "views", label: "Views" }, { value: "likes", label: "Likes" }, { value: "comments", label: "Comments" }]} />
-      </div>
-      <Columns name={metric} format={num} height={170} rows={creator.recentPosts.map((p) => ({ label: p.label.replace(" weeks ago", "w ago"), value: p[metric] }))} />
-      {creator.recentPosts.some((p) => p.url) && <p className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-5 text-small"><span className="text-muted-foreground">Watch:</span>{creator.recentPosts.flatMap((p) => (p.url ? <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="focus-ring rounded font-medium text-primary underline-offset-4 hover:underline">{p.label}</a> : []))}</p>}
-    </section>
   );
 }
 

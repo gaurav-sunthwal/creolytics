@@ -27,28 +27,32 @@ function RequestList() {
   const query = useQuery({ queryKey: ["requests"], queryFn: requestService.mine });
   return (
     <>
-      <PageHeader title="List requests">Follow each list from sent to decided.</PageHeader>
+      <PageHeader title="List requests">Track approvals, review feedback and open approved lists.</PageHeader>
       <Loaded query={query}>
         {(rows) =>
           rows.length ? (
-            <ul className="space-y-4">
+            <ul className="divide-y rounded-2xl border bg-card">
               {rows.map((r) => (
-                <li key={r.id} className="grid gap-6 rounded-2xl border bg-card p-5 sm:p-6 lg:grid-cols-[1fr_1.1fr_auto] lg:items-center">
+                <li key={r.id} className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-start">
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><h2 className="text-base">{r.listName}</h2><StatusChip status={r.status} /></div>
                     <p className="mt-1 text-small text-muted-foreground">{count(r.creatorIds.length, "creator")} for {r.campaign}, starting {day(r.startDate)}</p>
                     <p className="mt-2 text-small text-body">{r.purpose}</p>
+                    {r.comment && <p className="mt-2 text-sm font-medium">Reviewer feedback — {r.comment}</p>}
+                    <details className="mt-2 max-w-lg">
+                      <summary className="focus-ring w-fit cursor-pointer rounded py-2 text-small font-medium text-primary">Request history</summary>
+                      <Timeline request={r} />
+                    </details>
                   </div>
-                  <Timeline request={r} />
                   <div className="lg:w-36 lg:text-right">
                     {r.status === "approved" ? <Button asChild size="sm"><Link href={`/app/requests?view=${r.id}`}>Open list</Link></Button>
-                      : r.status === "rejected" ? <Button asChild size="sm" variant="outline"><Link href={`/app/shortlists?list=${r.listId}`}>Edit and resend</Link></Button> : null}
+                      : r.status === "rejected" ? <Button asChild size="sm" variant="outline"><Link href={`/app/shortlists?list=${r.listId}`}>Edit and resend</Link></Button> : <Button asChild size="sm" variant="outline"><Link href={`/app/shortlists?list=${r.listId}`}>View shortlist</Link></Button>}
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <Panel><Empty icon={Send} title="No requests yet" action={<Button asChild variant="outline"><Link href="/app/shortlists">Open shortlists</Link></Button>}>Pick a shortlist and choose Request approved list.</Empty></Panel>
+            <Panel><Empty icon={Send} title="No requests yet" action={<Button asChild variant="outline"><Link href="/app/shortlists">Open shortlists</Link></Button>}>Pick a shortlist and choose Request approval.</Empty></Panel>
           )
         }
       </Loaded>
@@ -81,7 +85,7 @@ function Timeline({ request: r }: { request: ListRequest }) {
           </li>
         ))}
       </ol>
-      {r.comment && <p className="mt-3 rounded-lg bg-subtle px-3 py-2 text-small text-body"><span className="font-medium text-foreground">Admin comment:</span> {r.comment}</p>}
+
     </div>
   );
 }
@@ -98,29 +102,54 @@ function ApprovedList({ id }: { id: string }) {
             <PageHeader title={request.listName} actions={<StatusChip status="approved" />}>{count(creators.length, "creator")} for {request.campaign}, starting {day(request.startDate)}.</PageHeader>
             <p className="mb-5 flex items-start gap-2.5 rounded-2xl border bg-card px-5 py-3.5 text-small text-body"><ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> This list is licensed to {client.company}. Sharing is tracked.</p>
             <Panel>
-              <Protected>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>Creator</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Followers</TableHead><TableHead className="text-right">Quality</TableHead>
-                      <TableHead className="text-right">Per reel</TableHead><TableHead className="text-right">Per story</TableHead><TableHead>Email</TableHead><TableHead>Phone</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {creators.map((c) => (
-                      <TableRow key={c.id}>
-                        <TableCell><span className="flex min-h-11 items-center gap-3"><Avatar name={c.name} src={c.avatar} /><span><span className="block font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></span></TableCell>
-                        <TableCell>{c.category}<span className="block text-small text-muted-foreground">{c.city}</span></TableCell>
-                        <TableCell className="text-right font-mono text-small">{num(c.followers)}</TableCell>
-                        <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
-                        <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
-                        <TableCell className="text-right font-mono text-small">{rate(c, "story")}</TableCell>
-                        <TableCell className="text-small"><ContactValue creator={c} field="email" /></TableCell>
-                        <TableCell className="text-small"><ContactValue creator={c} field="phone" /></TableCell>
+              <Protected className="@container">
+                <ul className="divide-y @min-[62rem]:hidden">
+                  {creators.map(c => (
+                    <li key={c.id} className="space-y-3 p-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={c.name} src={c.avatar} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{c.name}</p>
+                          <p className="truncate text-small text-body">{[c.handle, c.category, c.city].filter(Boolean).join(" / ")}</p>
+                        </div>
+                        <QualityBadge score={c.qualityScore} />
+                      </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-2 text-small text-body">
+                        <span>{num(c.followers)} {c.platform === "youtube" ? "subscribers" : "followers"}</span>
+                        <span>Video {rate(c)}</span>
+                        {c.platform !== "youtube" && <span>Story {rate(c, "story")}</span>}
+                      </div>
+                      <div className="flex flex-wrap gap-4 text-small [overflow-wrap:anywhere]">
+                        <div className="flex items-center gap-2">Email <ContactValue creator={c} field="email" /></div>
+                        <div className="flex items-center gap-2">Phone <ContactValue creator={c} field="phone" /></div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="@max-[62rem]:hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>Creator</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Followers</TableHead><TableHead className="text-right">Quality</TableHead>
+                        <TableHead className="text-right">Per video</TableHead><TableHead className="text-right">Per story</TableHead><TableHead>Email</TableHead><TableHead>Phone</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {creators.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell><span className="flex min-h-11 items-center gap-3"><Avatar name={c.name} src={c.avatar} /><span><span className="block font-medium">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></span></TableCell>
+                          <TableCell>{c.category}<span className="block text-small text-muted-foreground">{c.city}</span></TableCell>
+                          <TableCell className="text-right font-mono text-small">{num(c.followers)}</TableCell>
+                          <TableCell className="text-right"><QualityBadge score={c.qualityScore} /></TableCell>
+                          <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
+                          <TableCell className="text-right font-mono text-small">{c.platform === "youtube" ? "—" : rate(c, "story")}</TableCell>
+                          <TableCell className="text-small"><ContactValue creator={c} field="email" /></TableCell>
+                          <TableCell className="text-small"><ContactValue creator={c} field="phone" /></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </Protected>
             </Panel>
           </>

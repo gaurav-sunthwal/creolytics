@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { fromInstagram, fromX, fromYouTube, PLATFORMS, type InstagramPage, type Platform, type SocialProfile } from "@/lib/social";
+import { fromInstagram, fromLinkedIn, fromX, fromYouTube, PLATFORMS, type InstagramPage, type Platform, type SocialProfile } from "@/lib/social";
 
 /** One call to context.dev. Server only, because it sends the API key. Each successful call costs one credit. */
 export const scrape = (key: string, body: object) =>
@@ -79,7 +79,10 @@ async function readProfile(platform: Platform, handle: string, readAt: string): 
   if (output?.error_code === "NOT_FOUND") return { ok: false, reason: "missing" };
   if (!res.ok || !output?.success) throw new Error(`context.dev: ${res.status} ${body.error_code ?? output?.error_code}`);
   if (instagram && (output.data as InstagramPage).is_private) return { ok: false, reason: "private" };
-  const profile = instagram ? fromInstagram(output.data) : platform === "youtube" ? fromYouTube(output.data, handle) : fromX(output.data, handle);
+  const profile = instagram ? fromInstagram(output.data)
+    : platform === "youtube" ? fromYouTube(output.data, handle)
+    : platform === "linkedin" ? fromLinkedIn(output.data, handle, body.metadata?.image)
+    : fromX(output.data, handle);
   if (!profile) throw new Error(`Could not read the ${platform} page for ${handle}`);
   return { ok: true, profile, readAt };
 }

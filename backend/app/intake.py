@@ -105,14 +105,20 @@ def sort_into_category(db: Session, cfg: dict, p: PublicProfile) -> tuple[classi
         return None, "AI sorting isn't set up"
     db.commit()
     a = classify.classify(p, cfg["categories"])
-    cost = (a.input_tokens * cfg["llm"]["inputInrPerMillion"] + a.output_tokens * cfg["llm"]["outputInrPerMillion"]) / 1_000_000
-    record(db, "llm", error=a.result is None, tokens=(a.input_tokens, a.output_tokens), cost=cost)
+    charge_llm(db, cfg, before, (a.input_tokens, a.output_tokens), a.result is None)
+    return a.result, None if a.result else "AI sorting didn't work"
+
+
+def charge_llm(db: Session, cfg: dict, before: float, tokens: tuple[int, int], error: bool) -> None:
+    """Counts one model call against the month's AI budget, and tells the admin at 80% and 100%."""
+    cap = cfg["llm"]["monthlyCapInr"]
+    cost = (tokens[0] * cfg["llm"]["inputInrPerMillion"] + tokens[1] * cfg["llm"]["outputInrPerMillion"]) / 1_000_000
+    record(db, "llm", error=error, tokens=tokens, cost=cost)
     after = llm_spent(db)
     for pct in (80, 100):
         if before < cap * pct / 100 <= after:
             alert(db, f"AI budget {pct}% used", f"₹{after:.2f} of ₹{cap} this month." + (" New creators now wait for you to pick a category." if pct == 100 else ""))
             db.commit()
-    return a.result, None if a.result else "AI sorting didn't work"
 
 
 # Saving ----------------------------------------------------------------------------------------------------------------
@@ -236,15 +242,15 @@ def claimed_by_other(db: Session, uid: str, handle: str) -> bool:
 
 
 def refusal(p: PublicProfile, cfg: dict, platform: str) -> Outcome | None:
-    """Why this profile can't be listed: too small, or not posting. The same for analysts and for creators who sign up."""
+    """Why this profile can't be listed: too small, or not posting. The same for analysts and for creators who sign up. A rule set to 0 is off."""
     minimum = cfg["minFollowers"][platform]
     word = "subscribers" if platform == "youtube" else "followers"
-    if p.followers is None:
+    if minimum and p.followers is None:
         return Outcome("below_minimum", f"This creator hides their {word}, so we can't check the minimum.", p.handle)
-    if p.followers < minimum:
+    if minimum and p.followers < minimum:
         return Outcome("below_minimum", f"Below the minimum of {minimum:,} {word}.", p.handle)
     idle = timedelta(days=cfg["maxIdleDays"])
-    if not any(datetime.now(timezone.utc) - x.at <= idle for x in p.posts):
+    if idle and not any(datetime.now(timezone.utc) - x.at <= idle for x in p.posts):
         return Outcome("idle", f"No post in the last {cfg['maxIdleDays']} days.", p.handle)
     return None
 
@@ -285,7 +291,8 @@ def save(db: Session, me: Profile, platform: str, p: PublicProfile, cfg: dict, *
             id=f"cr_{uuid.uuid4().hex[:12]}", platform=platform, external_id=p.external_id, handle=p.handle, name=p.name[:200],
             verified_by="the creator" if themselves else me.name or "Analyst", created_by=me.uid, flags=flags,
             status="draft" if themselves else "pending" if flags else "live",
-            category="" if flags else answer.category, approved_at=None if flags or themselves else now,
+            # A creator who joined themselves checks it before publishing, so the AI's pick is filled in even when flagged.
+            category=answer.category if answer and (themselves or not flags) else "", approved_at=None if flags or themselves else now,
         )
         c.content_types = [k for k in ("reels", "static", "carousels") if any(x.kind == k for x in p.posts)]
         c.payment_types = estimate.payment_types(p)

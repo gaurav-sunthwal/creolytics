@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ListPlus, SearchX, Sparkles, X } from "lucide-react";
+import { ListPlus, SearchX, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { NewListDialog } from "@/components/client/dialogs";
 import { useCategories } from "@/components/client/filters";
@@ -29,12 +29,25 @@ export function CampaignPlan() {
   const [brief, setBrief] = useState<Brief>();
   return (
     <>
-      <PageHeader title="Plan a campaign">Tell us your budget and who buys from you. We suggest creators, what they cost and the views they usually get.</PageHeader>
-      <div className="grid items-start gap-5 xl:grid-cols-[360px_1fr]">
-        <BriefForm onPlan={setBrief} />
-        {brief ? <Plan key={JSON.stringify(brief)} brief={brief} /> : (
-          <Panel><Empty icon={Sparkles} title="Your plan shows up here">Looking costs no credits. You use one only when you unlock a creator&apos;s contact.</Empty></Panel>
-        )}
+      <PageHeader title="Plan a campaign">Compare expected costs and typical views before posting a brief.</PageHeader>
+      <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <BriefForm onPlan={b => {
+          setBrief(b);
+          if (window.matchMedia("(max-width: 1279px)").matches) {
+            requestAnimationFrame(() => document.getElementById("plan-results")?.focus());
+          }
+        }} />
+        <section aria-label="Plan results" tabIndex={-1} id="plan-results" className="scroll-mt-20 focus:outline-none">
+          {brief ? <Plan key={JSON.stringify(brief)} brief={brief} /> : (
+            <Panel title="How we suggest creators" className="bg-subtle">
+              <div className="space-y-4 px-5 pb-5 text-sm leading-relaxed text-body">
+                <p>Choose a budget and up to three categories. We compare unlocked rates and typical video views to suggest up to eight creators.</p>
+                <p>For sales and installs we also weigh engagement. These estimates use past performance and don’t predict conversions.</p>
+                <Button asChild variant="outline"><Link href="/app/unlocked">Review unlocked creators</Link></Button>
+              </div>
+            </Panel>
+          )}
+        </section>
       </div>
     </>
   );
@@ -42,6 +55,7 @@ export function CampaignPlan() {
 
 function BriefForm({ onPlan }: { onPlan: (b: Brief) => void }) {
   const all = useCategories();
+  const [search, setSearch] = useState("");
   const [goal, setGoal] = useState<Goal>("views");
   const [budget, setBudget] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
@@ -50,7 +64,7 @@ function BriefForm({ onPlan }: { onPlan: (b: Brief) => void }) {
   const [tried, setTried] = useState(false);
   const amount = Number(budget);
   return (
-    <Panel title="Your campaign" className="xl:sticky xl:top-20">
+    <Panel title="Your campaign" className="self-start">
       <form
         noValidate className="space-y-5 p-5 pt-1"
         onSubmit={(e) => { e.preventDefault(); setTried(true); if (amount > 0 && categories.length) onPlan({ goal, budget: amount, categories, language, city }); }}
@@ -61,8 +75,9 @@ function BriefForm({ onPlan }: { onPlan: (b: Brief) => void }) {
         </Field>
         <fieldset>
           <legend className="mb-2 text-sm font-medium">What do your buyers follow? Pick up to {MAX_CATEGORIES}</legend>
-          <div className="flex flex-wrap gap-2">
-            {all.map((c) => {
+          {all.length > 8 && <Input type="search" className="mb-2" aria-label="Find a category" placeholder="Find a category" value={search} onChange={e => setSearch(e.target.value)} />}
+          <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto p-1">
+            {all.filter(c => categories.includes(c) || c.toLowerCase().includes(search.trim().toLowerCase())).map((c) => {
               const on = categories.includes(c);
               return (
                 <label key={c} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover has-checked:bg-secondary has-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3 has-focus-visible:ring-ring/40">
@@ -71,6 +86,7 @@ function BriefForm({ onPlan }: { onPlan: (b: Brief) => void }) {
               );
             })}
           </div>
+          {!!search && !all.some(c => c.toLowerCase().includes(search.trim().toLowerCase())) && <p className="text-small text-body">No matching categories</p>}
           {tried && !categories.length && <p role="alert" className="mt-1.5 text-small text-destructive">Pick at least one.</p>}
         </fieldset>
         <div className="grid grid-cols-2 gap-3">
@@ -101,7 +117,7 @@ function Plan({ brief }: { brief: Brief }) {
       {(creators) => {
         const plan = planCampaign(creators.filter((c) => !skipped.includes(c.id)), brief.budget, brief.goal);
         if (!plan.picks.length) return (
-          <Panel><Empty icon={SearchX} title="No creators fit yet" action={<Button asChild variant="outline"><Link href="/app/discover">Open Discover</Link></Button>}>Raise the budget, or choose any language and all India.</Empty></Panel>
+          <Panel><Empty icon={SearchX} title="No creators fit yet" action={skipped.length ? <Button variant="outline" onClick={() => setSkipped([])}>Restore removed creators</Button> : <Button asChild variant="outline"><Link href="/app/discover">Open Discover</Link></Button>}>Unlock creators in Discover to include their rates, or widen your filters.</Empty></Panel>
         );
         return (
           <div className="min-w-0">
@@ -111,6 +127,7 @@ function Plan({ brief }: { brief: Brief }) {
               <Stat label="Usual views" value={num(plan.views)} note="If each video does as well as their recent ones" />
               <Stat label="Cost per 1,000 views" value={inr(plan.perThousand!)} />
             </Stats>
+            {skipped.length > 0 && <Button variant="ghost" className="mb-3" onClick={() => setSkipped([])}>Restore removed creators ({skipped.length})</Button>}
             <Panel title="Suggested creators" note="Best value first. Remove one and we suggest the next." actions={<Button onClick={() => setSaving(true)}><ListPlus /> Save as shortlist</Button>}>
               <ul className="divide-y border-t">
                 {plan.picks.map((c) => (

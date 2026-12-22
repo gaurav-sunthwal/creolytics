@@ -12,8 +12,8 @@ import { Protected } from "@/components/protected";
 import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { count, num, rate, when } from "@/lib/format";
+import { matchesCreator } from "@/lib/dashboard";
 import { creatorService } from "@/lib/services/creators";
 
 export function Unlocked() {
@@ -23,40 +23,40 @@ export function Unlocked() {
   const { openProfile, listMenu, overlays } = useCreatorActions();
   return (
     <>
-      <PageHeader title="Unlocked">Every creator you have paid for. They stay unlocked for your account.</PageHeader>
+      <PageHeader title="Unlocked creators">Reopen profiles and reveal one contact at a time without spending another credit.</PageHeader>
       <Loaded query={query}>
         {(all) => {
-          const rows = all.filter((c) => `${c.name} ${c.handle} ${c.category} ${c.city}`.toLowerCase().includes(q.trim().toLowerCase()));
+          const rows = all.filter(c => matchesCreator(c, q));
           return (
             <Panel>
               {all.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
                   <p className="font-medium">{count(rows.length, "creator")}</p>
-                  <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" /><Input aria-label="Search unlocked creators" placeholder="Name, category or city" className="h-9 pl-9 md:text-sm" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+                  <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" /><Input aria-label="Search unlocked creators" placeholder="Name, handle, category or city" className="h-9 pl-9 md:text-sm" value={q} onChange={(e) => { setQ(e.target.value); setLimit(12); }} /></div>
                 </div>
               )}
               {rows.length ? (
                 <Protected>
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent"><TableHead>Creator</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Followers</TableHead><TableHead className="text-right">Per reel</TableHead><TableHead>Contact</TableHead><TableHead>Unlocked</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.slice(0, limit).map((c) => (
-                        <TableRow key={c.id}>
-                          <TableCell>
-                            <button onClick={() => openProfile(c.id)} className="focus-ring group flex min-h-11 items-center gap-3 rounded-lg text-left"><Avatar name={c.name} src={c.avatar} /><span><span className="block font-medium group-hover:text-primary">{c.name}</span><span className="block text-small text-muted-foreground">{c.handle}</span></span></button>
-                          </TableCell>
-                          <TableCell>{c.category}<span className="block text-small text-muted-foreground">{c.city}</span></TableCell>
-                          <TableCell className="text-right font-mono text-small">{num(c.followers)}</TableCell>
-                          <TableCell className="text-right font-mono text-small">{rate(c)}</TableCell>
-                          <TableCell><Contact creator={c} /></TableCell>
-                          <TableCell className="text-small text-muted-foreground">{when(c.unlockedAt)}<span className="block">{c.via === "list" ? "Approved list" : "Single unlock"}</span></TableCell>
-                          <TableCell className="text-right">{listMenu([c.id])}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <ul className="@container divide-y">
+                    {rows.slice(0, limit).map(c => (
+                      <li key={c.id} className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-4 px-4 py-4 @3xl:grid-cols-[minmax(0,1fr)_9rem_minmax(10rem,1fr)_auto] @3xl:px-5">
+                        <button onClick={() => openProfile(c.id)} className="focus-ring group flex min-w-0 items-center gap-3 rounded-lg text-left">
+                          <Avatar name={c.name} src={c.avatar} />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium group-hover:text-primary">{c.name}</span>
+                            <span className="block truncate text-small text-body">{[c.handle, c.category, c.city].filter(Boolean).join(" / ")}</span>
+                            <span className="block text-xs text-muted-foreground">{c.via === "list" ? "Approved list" : "Unlocked"} on {when(c.unlockedAt)}</span>
+                          </span>
+                        </button>
+                        <div className="text-small @max-3xl:col-span-2 @max-3xl:flex @max-3xl:flex-wrap @max-3xl:gap-3">
+                          <span className="block font-medium">{rate(c)} {!!c.ratePerReel && (c.platform === "youtube" ? "per video" : "per reel")}</span>
+                          <span className="text-body">{num(c.followers)} {c.platform === "youtube" ? "subscribers" : "followers"}</span>
+                        </div>
+                        <Contact creator={c} className="min-w-0 [overflow-wrap:anywhere] @max-3xl:col-span-2 @max-3xl:[&>div]:flex @max-3xl:[&>div]:flex-wrap @max-3xl:[&>div]:gap-3" />
+                        <div className="justify-self-end @max-3xl:col-start-2 @max-3xl:row-start-1">{listMenu([c.id])}</div>
+                      </li>
+                    ))}
+                  </ul>
                 </Protected>
               ) : all.length ? (
                 <Empty icon={Search} title="No matches">Try another name, category or city.</Empty>

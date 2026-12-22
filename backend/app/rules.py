@@ -47,17 +47,23 @@ def for_client(c: models.Creator, contact: Collection[str] | None, unlocked: boo
     asked = shared.get("rates", {}).get(main_rate(c))
     # Someone may have typed another price since. Then it is no longer the creator's own.
     base |= {"price_confirmed": bool(asked) and asked == c.rate_per_reel, "audience_shared": bool(shared.get("audience")), "shared": None, "joined": joined}
+    base.update(name=hide(c.name), handle=f"@{c.handle}" if c.handle else "", avatar=(c.page or {}).get("avatar"),
+                bio=hide((c.page or {}).get("bio") or "") or None, summary=hide(c.summary or ""))
     if not unlocked:
-        return ClientCreator(**{**base, "name": mask_name(c.name), "handle": mask_handle(c.handle), "summary": hide_name(c.summary or "", c),
-                                "recent_posts": [{k: v for k, v in x.items() if k != "url"} for x in c.recent_posts]}, unlocked=False)  # A post link would give the creator away.
+        # Public identity and basic performance. Never put paid fields in a locked
+        # response, including rows nested in search results, plans or suggestions.
+        base.update(rate_per_reel=None, rate_per_story=None, price_confirmed=False, ad_views=None, normal_views=None,
+                    brands=[], best_for=[], score_parts=[], usual=None, fake_follower_pct=None, follower_growth_30d=None,
+                    estimated=[k for k in c.estimated or [] if not k.startswith("rate.")],
+                    recent_posts=[{k: v for k, v in x.items() if k in {"label", "views", "likes", "comments"}} for x in c.recent_posts])
+        return ClientCreator(**base, unlocked=False)
     contact = contact or ()
     through_manager = not any(k in contact for k in ("email", "phone", "whatsapp")) and any(k in contact for k in ("manager_email", "manager_phone"))
     return ClientCreator(
-        **{**{k: v for k, v in base.items() if k != "shared"}, "handle": f"@{c.handle}"},
-        shared={"at": shared["at"], "audience": shared["audience"], "source": shared.get("source")} if shared.get("audience") else None,
+        **{k: v for k, v in base.items() if k != "shared"},
+        shared={"at": shared.get("audienceAt") or shared.get("at") or shared["overview"]["at"], "audience": shared.get("audience") or {}, "source": shared.get("source"), "overview": shared.get("overview")} if shared.get("audience") or shared.get("overview") else None,
         analysis={**m["report"], "facts": m.get("facts") or {}, "postsPerWeek": m.get("postsPerWeek"), "watchers": (c.ai or {}).get("audience") or "", "cautions": (c.ai or {}).get("cautions") or [], "insights": (c.ai or {}).get("insights")} if m.get("report") else None,
         unlocked=True,
-        avatar=(c.page or {}).get("avatar"),
         contacts=[field for field, types in CLIENT_FIELDS.items() if any(t in contact for t in types)],
         notes=hide(notes) if notes else notes,
         manager=through_manager,

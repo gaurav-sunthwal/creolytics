@@ -84,6 +84,7 @@ def test_no_delete_anywhere():
     # Taking a creator off a brand's own shortlist deletes the list item, not the creator.
     deletes = [p for m, p in routes if m == "DELETE" and p != "/lists/{list_id}/creators/{creator_id}"]
     deletes.remove("/creator/account")  # A creator leaving: their login goes, their record is archived (test_creator_portal.py).
+    deletes.remove("/creator/platform")  # The same for one platform, to connect another: the record is archived, not deleted.
     assert not [p for p in deletes if "creator" in p or "entries" in p or "/admin" in p or "/analyst" in p], deletes
     cid, *_ = entry()
     with SessionLocal() as db:

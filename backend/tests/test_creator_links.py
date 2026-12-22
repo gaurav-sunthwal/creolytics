@@ -40,10 +40,12 @@ def test_creator_confirms_price_and_audience(outside):  # noqa: F811
     assert send(t, rates={"reel": 21_500, "story": 4000, "youtube": 5}, audience=AUDIENCE, email="me@mail.example", phone="98765 43210").status_code == 204
 
     c = see(cid)
-    assert (c["ratePerReel"], c["ratePerStory"], c["priceConfirmed"], c["audienceShared"], c["shared"], c["contacts"]) == (21_500, 4000, True, True, None, [])
-    assert "rate.reel" not in c["estimated"] and "rate.post" in c["estimated"]
+    assert (c["ratePerReel"], c["ratePerStory"], c["priceConfirmed"], c["audienceShared"], c["shared"], c["contacts"]) == (None, None, False, True, None, [])
+    assert not any(key.startswith("rate.") for key in c["estimated"])
     assert http.post(f"/creators/{cid}/unlock", headers=as_("cl")).status_code == 200
     c = see(cid)
+    assert (c["ratePerReel"], c["ratePerStory"], c["priceConfirmed"]) == (21_500, 4000, True)
+    assert "rate.reel" not in c["estimated"] and "rate.post" in c["estimated"]
     assert c["contacts"] == ["email", "phone"] and c["shared"]["audience"]["women"] == 70 and c["shared"]["audience"]["cities"][0] == {"name": "Pune", "pct": 12.5}
     with SessionLocal() as db:
         row = db.get(Creator, cid)

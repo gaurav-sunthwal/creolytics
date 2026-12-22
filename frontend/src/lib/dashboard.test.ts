@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextSort, sortCreators } from "./dashboard.ts";
+import { matchesCreator, nextSort, shortlistCost, sortCreators } from "./dashboard.ts";
 
 const creators = [
   { followers: 21, avgReelViews: null, engagementRate: 0, followerGrowth30d: -2, ratePerReel: 0 },
@@ -24,4 +24,23 @@ test("dashboard keeps missing metrics last and preserves zero and negative readi
   assert.deepEqual(sortCreators(creators, nextSort(views, "avgReelViews")).map(c => c.avgReelViews), [0, 50, null]);
   const growth = nextSort(views, "followerGrowth30d");
   assert.deepEqual(sortCreators(creators, growth).map(c => c.followerGrowth30d), [8, -2, null]);
+});
+
+test("unlocked search accepts a handle with or without @ and terms in any order", () => {
+  const person = { name: "Aditi", handle: "aditi.fit", category: "Fitness", city: "Pune" };
+  assert.ok(matchesCreator(person, "PUNE   @Aditi.fit"));
+  assert.ok(matchesCreator(person, "aditi.fit Fitness"));
+  assert.ok(matchesCreator(person, ""));
+  assert.equal(matchesCreator(person, "Mumbai fitness"), false);
+});
+
+test("shortlist totals include only accessible positive quotes and distinguish no rates from zero", () => {
+  const missing = [
+    { unlocked: false, ratePerReel: 3000 },
+    { unlocked: true, ratePerReel: null },
+    { unlocked: true, ratePerReel: 0 },
+  ];
+  assert.deepEqual(shortlistCost(missing), { priced: [], subtotal: null });
+  const quotes = [{ unlocked: true, ratePerReel: 7500 }, { unlocked: true, ratePerReel: 2500 }];
+  assert.deepEqual(shortlistCost([...quotes, ...missing]), { priced: quotes, subtotal: 10000 });
 });

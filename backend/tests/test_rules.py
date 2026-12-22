@@ -18,9 +18,9 @@ def creator(**kw) -> Creator:
     return Creator(**{**base, **kw})
 
 
-def test_locked_creator_has_no_contact_and_masked_identity():
+def test_locked_creator_has_public_identity_and_private_contact():
     out = for_client(creator(), ("email", "phone"), unlocked=False, notes="n").model_dump(by_alias=True)
-    assert out["name"] == "Riddhi M." and out["handle"] == "@ri••••••"
+    assert out["name"] == "Riddhi Malvankar" and out["handle"] == "@riddhi.drapes"
     assert out["contacts"] == [] and out["notes"] is None
     assert out["lastVerifiedAt"] == int(NOW.timestamp() * 1000)
 
@@ -59,9 +59,10 @@ def test_json_keys_match_frontend_types():
     assert {"followerGrowth30d", "avgReelViews", "engagementRate", "fakeFollowerPct", "ratePerReel", "isRising", "lastVerifiedAt"} <= keys
 
 
-def test_locked_creator_is_not_given_away_by_text_or_links():
+def test_locked_creator_hides_contacts_post_links_and_partners():
     c = creator(name="Riddhi Malvankar", summary="Riddhi Malvankar posts sarees. Riddhi also runs @riddhi.drapes.", recent_posts=[{"label": "1 Dec", "views": 1, "likes": 1, "comments": 1, "url": "https://x/1"}],
-                collabs=[{"brand": "Nivea", "link": "https://x/ad"}], metrics={"medianViews": 900, "adViews": 800, "normalViews": 1000})
+                page={"bio": "Hi me@riddhi.example +91 98765 43210"}, collabs=[{"brand": "Nivea", "link": "https://x/ad"}], metrics={"medianViews": 900, "adViews": 800, "normalViews": 1000})
     locked = for_client(c, None, unlocked=False).model_dump_json().lower()
-    assert "malvankar" not in locked and "drapes" not in locked and "https://x" not in locked and "nivea" in locked
+    assert "malvankar" in locked and "drapes" in locked and "https://x" not in locked and "nivea" not in locked
+    assert "98765" not in locked and "me@riddhi" not in locked
     assert for_client(c, (), unlocked=True).recent_posts[0]["url"] == "https://x/1"

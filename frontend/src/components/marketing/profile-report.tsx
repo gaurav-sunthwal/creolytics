@@ -121,7 +121,7 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
             {glance.length > 0 && <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 @4xl:grid-cols-3">{glance.map(([label, value, note]) => <div key={label}><dt className="text-small text-muted-foreground">{label}</dt><dd><span className="block text-lg leading-snug font-medium break-words">{value}</span><span className="text-small text-muted-foreground">{note}</span></dd></div>)}</dl>}
           </Part>
 
-          <Part id="engagement" title="Engagement" note={youtube ? "The channel page shows views, but not likes or comments." : `${p.platform === "x" ? "Likes, replies and reposts" : "Likes and comments"} on an average post, divided by followers. Pinned and shared posts are left out of the average.`}>
+          <Part id="engagement" title="Engagement" note={youtube ? "The channel page shows views, but not likes or comments." : `${p.platform === "x" ? "Likes, replies and reposts" : p.platform === "linkedin" ? "Reactions and comments" : "Likes and comments"} on an average post, divided by followers. Pinned and shared posts are left out of the average.`}>
             <PostChart posts={p.recent} />
           </Part>
 
