@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building2, MailCheck, Store } from "lucide-react";
+import { ArrowRight, Building2, MailCheck, Store } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PasswordInput } from "@/components/password-input";
@@ -29,17 +29,19 @@ export function LoginForm() {
   if (second) return <TwoFactor step={second} onDone={(signedIn) => (signedIn ? open() : setSecond(null))} />;
   return (
     <>
-      <h1>Welcome back</h1>
-      <p className="mt-2 text-body">Log in to your admin workspace.</p>
+      <h1>Welcome <em>back</em></h1>
+      <p className="mt-2.5 text-body">Log in to your admin workspace.</p>
       {/* Staff sign in with a password and an authenticator app only. */}
       {!staff && <><Button type="button" variant="outline" className="mt-7 w-full" loading={google.busy} disabled={withEmail.busy} onClick={() => google.run([], open)}>Continue with Google</Button>
         <div className="my-7 flex items-center gap-4 text-small text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with email</div></>}
       <form noValidate className={staff ? "mt-7 space-y-4" : "space-y-4"} onSubmit={handleSubmit((v) => withEmail.run([v.email, v.password], (r) => (r && "step" in r ? setSecond(r) : open())))}>
-        <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
-        <Field id="password" label="Password" error={errors.password?.message}><PasswordInput id="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register("password")} /></Field>
-        <Button type="submit" className="w-full" loading={withEmail.busy} disabled={google.busy}>Log in</Button>
+        <Field id="email" label="Email address" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
+        <div className="relative">
+          <Field id="password" label="Password" error={errors.password?.message}><PasswordInput id="password" placeholder="Enter your password" autoComplete="current-password" aria-invalid={!!errors.password} {...register("password")} /></Field>
+          <Link href="/forgot-password" className={`${textLink} absolute top-0 right-0 text-sm`}>Forgot password?</Link>
+        </div>
+        <Button type="submit" className="mt-1 w-full text-base" loading={withEmail.busy} disabled={google.busy}>Log in {!withEmail.busy && <ArrowRight className="transition-transform group-hover/button:translate-x-1" />}</Button>
       </form>
-      <p className="mt-6 flex flex-wrap justify-between gap-3 text-sm"><Link href="/forgot-password" className={textLink}>Forgot password?</Link></p>
     </>
   );
 }
@@ -117,8 +119,8 @@ export function ForgotForm() {
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object({ email })), defaultValues: { email: "" } });
   if (sentTo)
     return (
-      <div role="status">
-        <MailCheck className="size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
+      <div role="status" className="text-center">
+        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
         <p className="mt-2 text-body">If {sentTo} has an account, a reset link is on its way.</p>
         <Button asChild variant="outline" className="mt-6"><Link href="/login">Back to log in</Link></Button>
       </div>
@@ -131,7 +133,7 @@ export function ForgotForm() {
         <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
         <Button type="submit" className="w-full" loading={send.busy}>Send reset link</Button>
       </form>
-      <p className="mt-6 text-small"><Link href="/login" className={textLink}>Back to log in</Link></p>
+      <p className="mt-6 text-center text-sm"><Link href="/login" className={textLink}>Back to log in</Link></p>
     </>
   );
 }

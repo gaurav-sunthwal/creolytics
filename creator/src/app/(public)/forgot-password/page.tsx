@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { ForgotForm } from "@/components/auth";
+import { AuthCard } from "@/components/auth-card";
 
 export const metadata: Metadata = { title: "Reset your password" };
 
 export default function Page() {
-  return <div className="auth-card mx-auto w-full max-w-[470px]"><ForgotForm /></div>;
+  return <AuthCard><ForgotForm /></AuthCard>;
 }

@@ -97,6 +97,7 @@ Text must reach 4.5:1. Never put sage or sand text on white. Never show status b
 
 ## 5b. App screens (client, analyst, admin)
 
+- **Sign-in screens:** the same in all four portals. A white card in a pale frame, centred on forest green, with creator portraits joined by moving lines and a pause button. Schibsted Grotesk and Instrument Serif load here only. Phones show the lines without the portraits. A change to one portal's sign-in belongs in all four. The join page keeps its words beside the form, so it shows no pictures and the lines fade out before the text.
 - **Shell:** 256px sidebar on `subtle` (a drawer on mobile, same tint). Logo, then an eyebrow "{Role} workspace", then nav. The active item is a white pill with a border and hairline shadow that slides between items; icons scale up slightly on hover. The sidebar foot is a `frame-brand` card with the heron and the demo-data note.
 - **Top bar:** 64px, white at 85% with background blur. Client search is a rounded-full field on `subtle`.
 - **Content:** white page, max 1320px, 40px padding on desktop. Page titles use the heading font at 28–36px (`PageHeader`).
