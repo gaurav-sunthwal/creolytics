@@ -6,7 +6,7 @@ Read this before building or changing any UI. The client's rule: **the site must
 
 - **Product.** Indian brands and agencies compare Instagram creators by industry, audience, engagement, reel views and rates. Analysts confirm quotes and contacts with creators.
 - **Character.** The heron mark, forest green and green-tinted neutrals carry through from the app. Keep controls familiar and figures easy to compare.
-- **Homepage.** Open on real reels: a ring of playing clips wraps the headline on a light page. Below it the heron from the logo stands on its thick black line, watches the pointer and picks one creator out of eight as the visitor scrolls. Its feather bands (sand, sage, moss, forest) colour the sections.
+- **Homepage.** The design from 17 Dec 2026, which the owner asked to have back, improved on 24 Dec: a pale page with a faint grid, a centred two-colour headline and a creator table leaning back. Keep the hero this simple; the owner turned down portraits around the headline. One typeface, one accent, and figures that line up. Motion shows how the product works.
 - **Verification.** Separate estimates from confirmed quotes. Use illustrative profiles in public demos and keep contact access inside the app.
 - **Reference.** mixpanel.com for structure and motion: generous space, pill buttons, the real product shown big, clear transitions and purposeful motion.
 
@@ -15,12 +15,12 @@ Read this before building or changing any UI. The client's rule: **the site must
 These are the tells of generated pages. Don't add them back.
 
 - Gradient text, shimmer, glows, coloured shadows, radial colour washes or blobs behind content.
-- A pill badge above the hero headline, or floating chips around the product.
+- A pill badge above the hero headline, or floating chips around the product. The owner also had the line above the homepage headline removed.
 - An uppercase tracked label above every heading. Headings stand alone.
 - The same rounded card with an icon tile repeated across a grid. Use hairline lists (`border-t` rows) for sets of points.
-- Hover-lift on cards, bobbing motion, marquees, count-up stats. Only the hero's reels move on their own, and they carry a pause button.
+- Hover-lift on cards, bobbing motion, marquees, count-up stats. Limit continuous animation to the pausable creator and platform connections.
 - A row of big numbers with small labels. Real counts go into sentences or typographic lists.
-- Arrows appended to link text (main buttons carry `GoArrow` instead), middle-dot meta strings, emoji anywhere.
+- Arrows appended to link text, middle-dot meta strings, emoji anywhere.
 - Unverifiable claims: ratings, logos, testimonials, "loved by". Use `₹[PRICE]` until real prices exist.
 
 ## 3. Tokens
@@ -49,17 +49,14 @@ These are the tells of generated pages. Don't add them back.
 
 The app (client, creator, analyst, admin) keeps the plain neutral ramp in `:root`; people look at it for hours, so only the sidebar is tinted (`rail`) and the content carries the colour.
 
-### Homepage palette (scoped to `.home`, sampled from the heron)
-`mist #CFE1D7`, `paper #F7FAF7`, `sand #D8CBB0`, `sage #9DB794`, `moss #466D5B`, `forest #1D4034`, `ink #111A16`. Here, and only here, the feather colours fill whole sections. White text goes on moss and forest, ink on the rest.
-
 ### Type
-- **Marketing: Schibsted Grotesk** for headings and body, weights 400 and 500. Homepage headings are weight 600 in one style: no italic or coloured word inside a heading. Instrument Serif stays on the sign-in screens. A grotesk with newspaper roots: exact and a little warm.
+- **Marketing: Schibsted Grotesk** for headings and body, weights 400 and 500. Every homepage section heading is `text-h2` in one colour. Numbers in columns use `figures` (Geist, aligned), never a monospace face. Instrument Serif stays on the sign-in screens.
 - **App:** Geist for the interface, Figtree for page titles, Geist Mono for figures in tables.
 - Sentence case everywhere. Tracking −0.025em only on headings 28px and up; zero below 16px.
 
 | Style | Size / line height |
 |---|---|
-| Hero headline | 53 → 171px / 0.92 on the homepage |
+| Hero headline | 44 → 84px / 1.03 on the homepage |
 | Section heading (`text-h2`) | 34 → 52px / 1.02 |
 | Split-section heading | 28 → 36px |
 | Lead | 17–19px / 1.55 |
@@ -73,16 +70,14 @@ The app (client, creator, analyst, admin) keeps the plain neutral ramp in `:root
 
 ## 4. Landing page (in order)
 
-Code: `src/components/marketing/home`. Use credited portraits and fictional names and rates from `samples.ts`, and keep the "Example creators" line on screen. Avoid partner logos without approval.
+Use credited portraits and fictional names and rates from `samples.ts`. The owner had the "example" and "sample data" labels taken off the homepage on 24 Dec 2026; /photo-credits still says the profiles are fictional, so keep that line. Avoid partner logos without approval. Say only what is true today: no "checked by two people", no invented counts.
 
-1. **Hero.** A ring of reels seen from inside. It drifts, turns with the scroll and can be dragged. Clips play only while they face the visitor. Title and subtitle are the client's exact words. The search box is for show and opens the login page, as the client asked.
-2. **#profile, the scroll story.** The section stays pinned while a row of eight creators loses three to the brief, turns into columns by cost per 1,000 views, and leaves one pick. Scroll position sets `--p` and `scene.module.css` works out the rest. `brief.test.ts` fails if a changed sample makes the copy untrue.
-3. **#lookup.** A real look-up, beside Hairline's Hub.
-4. **#features.** Four panels that stack as the visitor scrolls, each with a demo to try. Contact data stays fictional.
-5. **#security.** Hairline's Lockers: opening one shuts the last, which is the rule for contacts.
-6. **#creators, #pricing, #faq and closing.** Plans stand on the black line and read their prices from configuration.
-
-With reduced motion, or on a screen under 560px tall, nothing pins and the same content follows in order.
+1. **Hero.** The headline and table arrive once. The table stands up as the visitor scrolls, types one search, moves the match to the top and unlocks it. A click on it opens the login page, as the client asked.
+2. **#profile.** Six creators side by side, one per niche. One is open and its reel plays, then the next opens. Pointing at one holds it. On phones they are cards to swipe.
+3. **Platforms.** The four sites the look-up reads, with signals that keep running into the heron while it is on screen.
+4. **#features.** Four numbered steps. On wide screens one panel stays put and changes with the step. On phones each step has its own.
+5. **Who it is for, creator sizes, #security.** Photos with a piece of the app on top, then the sizes drawn on one follower scale. Sizes match the app's.
+6. **Free tools, #pricing, #faq and closing.** Plans read from configuration. The closing section opens out to full width.
 
 Use `useStill` from `motion.tsx` when markup differs with motion off; `useReducedMotion` there breaks hydration.
 
@@ -104,10 +99,9 @@ Use `useStill` from `motion.tsx` when markup differs with motion off; `useReduce
 
 Motion either orchestrates one moment or answers what someone did.
 
+- **Continuous motion** (the homepage reels and platform signals) runs only while on screen, has a pause button, and is off with reduced motion.
 - **On load, once:** the hero headline lines slide up out of their masks, then text, buttons and demo rise in a short CSS stagger (`rise`, `[--d:Nms]`, distance `[--rise:14px]`). No JavaScript needed, so the hero never waits on hydration.
 - **On scroll (as on Mixpanel):** section headings, their lead paragraphs and rows of cards rise into place with `reveal`, tied to the scroll in CSS. Stagger a row with `--i`. Browsers without scroll timelines simply show the content.
-- **Main buttons:** `GoArrow` after the label; its shaft draws in on hover.
-- **Homepage:** on load the ring of reels swings into place and the search types itself once. The scroll story, the feather bands, the stacked panels and the plans follow the scroll. Use `transform` and `opacity` only.
 - **Answers to the user:** the heron nods when you point at the logo; tabs slide their indicator; menus fade; buttons change colour on hover and scale to 0.98 on press.
 - One easing curve, `cubic-bezier(0.22, 1, 0.36, 1)`. Prefer colour, opacity and transform. Use SVG strokes for trends.
 - `prefers-reduced-motion` turns it all off (global CSS plus `MotionConfig reducedMotion="user"`).
@@ -127,7 +121,7 @@ Motion either orchestrates one moment or answers what someone did.
 
 ## 9. Responsive and accessibility
 
-- Mobile first; no horizontal scroll at 375px. On phones the heron perches on the creators during the scroll story.
+- Mobile first; no horizontal scroll at 375px. On phones the homepage table shows fewer columns.
 - Real buttons, links and labels; visible focus rings; 44px touch targets; text at 4.5:1.
 
 ## 10. Before you ship a UI change

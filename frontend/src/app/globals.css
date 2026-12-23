@@ -119,8 +119,8 @@
 
 /* Green-tinted neutrals shared across the marketing site. */
 .marketing {
-  --background: #f5f6f2;
-  --subtle: #ebeee8;
+  --background: #fafbf8;
+  --subtle: #f0f3ed;
   --raised: #e4e8e1;
   --foreground: #17201b;
   --body: #4a564f;
@@ -150,6 +150,19 @@
   from {
     opacity: 0;
     transform: translateY(var(--rise, 6px));
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes opens {
+  from {
+    clip-path: inset(0 5% round 32px);
+  }
+  to {
+    clip-path: inset(0 0% round 0px);
   }
 }
 @keyframes word-up {
@@ -222,11 +235,43 @@
     }
   }
 }
+/* A bar that grows from its left end, and a section that opens out to full width. Both follow the scroll, like `reveal`. */
+@utility grow-x {
+  transform-origin: left;
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: grow-x linear both;
+      animation-timing-function: var(--ease-out);
+      animation-timeline: view();
+      animation-range: entry 60% cover 38%;
+    }
+  }
+}
+@utility opens {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: opens linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 90%;
+    }
+  }
+}
+/* The hero's grid. Set --line on dark. */
+@utility grid-lines {
+  background-image: linear-gradient(to right, var(--line, var(--border)) 1px, transparent 1px), linear-gradient(to bottom, var(--line, var(--border)) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-position: calc(50% + 28px) 0; /* A line runs down the centre. */
+}
+@utility text-link {
+  @apply focus-ring touch-target inline-flex w-fit items-center rounded font-medium text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary;
+}
 /* Line masks for the hero headline: each line slides up out of its own box. */
 @utility line-up {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.06em;
+  /* Room for descenders, taken back so the lines keep their spacing. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
   & > span {
     display: block;
     animation: word-up 1s var(--ease-out) var(--d, 0s) both;
@@ -237,12 +282,10 @@
   font-weight: 500;
   letter-spacing: -0.025em;
 }
-@utility poster {
-  font-family: var(--font-poster), var(--font-heading);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0;
-  line-height: 0.92;
+/* Numbers in columns. Geist, because Schibsted's aligned figures space the commas too wide. */
+@utility figures {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 @utility no-scrollbar {
   scrollbar-width: none;

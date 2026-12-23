@@ -7,7 +7,6 @@ export const landingFaqs: [string, string][] = [
   ["Where does the data come from?", "Public posts provide the activity and engagement figures. Analysts contact creators to confirm rates and contact details. Profiles distinguish estimated prices from confirmed quotes."],
   ["What if a rate changes?", "Check the verification date on the profile. Confirm the final price and deliverables with the creator before agreeing to a campaign. Use Report incorrect data to flag an outdated quote."],
   ["How do you spot fake followers?", "We check for unusual changes in follower count and differences between views and reactions. Those patterns can have several causes. Review recent posts before drawing conclusions."],
-  ["How does the preview compare rates?", "The names, images and figures are examples. We divide each sample reel price by the median views of seven reels and multiply by 1,000. This helps you compare quotes. Future views can vary."],
   ["Can I download the database?", "No. No plan has a bulk download. You can view unlocked creators and approved lists inside the app at any time. This protects creators' contact details."],
   ["How long does a list approval take?", "Our team reviews list requests during working hours, usually within one working day. A clear campaign name and purpose speeds it up."],
   ["Which platforms do you cover?", "Discover focuses on Indian Instagram creators. If you already have a profile link, Look up also supports YouTube, X and LinkedIn."],
