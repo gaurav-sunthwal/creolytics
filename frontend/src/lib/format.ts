@@ -48,3 +48,8 @@ export const maskName = (name: string) => {
   return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : `${first.slice(0, 3)}•••`; // A one-word name is often the handle itself.
 };
 export const maskHandle = (handle: string) => `@${handle.slice(0, 2)}••••••`;
+
+
+/** Median views of recent videos, the same number the profile shows. Records typed in by an analyst only have an average, so it says so. */
+export const typicalViews = (c: { medianViews?: number | null; avgReelViews: number | null }) =>
+  c.medianViews != null ? num(c.medianViews) : c.avgReelViews != null ? `${num(c.avgReelViews)} avg` : "—";

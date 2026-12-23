@@ -741,6 +741,9 @@ def _leave(db: Db, a: CreatorAccount, why: str, request: Request) -> None:
         if a.platform == "youtube" and a.token:
             youtube_login.revoke(vault.decrypt_value(uid, "yt_token", a.token))
         db.delete(a)
+        db.flush()
+        if not db.scalar(select(CreatorAccount.uid).where(CreatorAccount.uid == uid).limit(1)):
+            db.get(Profile, uid).whatsapp = None  # Nothing left to tell them about.
         audit(db, uid, "creator", "Creator account deleted", why, request=request, actor_id=uid)
         db.commit()
 

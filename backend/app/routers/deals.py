@@ -13,7 +13,7 @@ from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import classify
+from app import classify, whatsapp
 from app.auth import AdminMe, ClientMe, CreatorMe, CurrentProfile, Db, load_settings
 from app.creator_input import In
 from app.deals import NEEDS_TEXT, OPEN, OTHER, STEPS, allowed, has_contact, mismatch, pay_text, result, rupees, terms
@@ -130,6 +130,8 @@ def create(body: CampaignIn, me: ClientMe, db: Db, request: Request):
         raise HTTPException(403, "Your account is under review, so you can't make campaigns right now.")
     c = Campaign(id=_id("cmp"), client_id=client.id, **body.model_dump())
     db.add(c)
+    if c.status == "open":
+        whatsapp.campaign_opened(db, c, client)
     log(db, client.company, "client", "Campaign created", f"{c.title} ({c.status})", request)
     db.commit()
     return _campaign(c)
@@ -146,10 +148,12 @@ def change(campaign_id: str, body: CampaignIn, me: ClientMe, db: Db, request: Re
     fixed = body.deliverables != c.deliverables or body.pay != c.pay or body.commission != c.commission
     if fixed and db.scalar(select(Deal.id).where(Deal.campaign_id == c.id, Deal.status.in_((*OPEN, "done"))).limit(1)):
         raise HTTPException(409, "Creators have already answered this campaign, so what to post and how you pay can't change. Make a new campaign instead.")
-    if body.status == "open" and not (c.status == "open" and c.apply_by >= _today()):
+    if opens := body.status == "open" and not (c.status == "open" and c.apply_by >= _today()):
         _may_post(db, client)
     for k, v in body.model_dump().items():
         setattr(c, k, v)
+    if opens:
+        whatsapp.campaign_opened(db, c, client)
     log(db, client.company, "client", "Campaign changed", c.title, request)
     db.commit()
     return _campaign(c)
@@ -190,15 +194,16 @@ def _start(db: Db, c: Campaign, creator: Creator, side: str, price: int, note: s
 
 def _say(db: Db, d: Deal, side: str, text: str = "", event: str | None = None) -> None:
     now = datetime.now(timezone.utc)
+    whatsapp.deal_moved(db, d, side, event)
     db.add(DealMessage(deal_id=d.id, by=side, event=event, text=text.strip(), at=now))
     d.updated_at = now
     setattr(d, f"{side}_seen_at", now)
 
 
-def _unlocked(db: Db, client: Client, creator: Creator, request: Request) -> None:
+def _unlocked(db: Db, client: Client, creator: Creator, request: Request, by: Profile) -> None:
     """One credit, the first time this brand deals with this creator."""
     if not has_access(db, client.id, creator.id):
-        charge(db, client, creator, request)
+        charge(db, client, creator, request, by)
 
 
 def _commit(db: Db, message: str) -> None:
@@ -211,7 +216,7 @@ def _commit(db: Db, message: str) -> None:
 
 @router.post("/campaigns/{campaign_id}/offers")
 def offer(campaign_id: str, body: OfferIn, me: ClientMe, db: Db, request: Request):
-    _, client = me
+    profile, client = me
     c = _own_campaign(db, client, campaign_id)
     if client.status != "active":
         raise HTTPException(403, "Your account is under review, so you can't send offers right now.")
@@ -221,7 +226,7 @@ def offer(campaign_id: str, body: OfferIn, me: ClientMe, db: Db, request: Reques
     if not creator or creator.status != "live" or not db.scalar(joined_creators([creator.id])):
         raise HTTPException(409, "This creator doesn't take offers here. Unlock them and write to them yourself.")
     d = _start(db, c, creator, "brand", _price(c, body.price), body.note)
-    _unlocked(db, client, creator, request)
+    _unlocked(db, client, creator, request, profile)
     log(db, client.company, "client", "Offer sent", f"@{creator.handle} in {c.title}", request)
     _commit(db, "This offer was already sent.")
     return {"id": d.id}
@@ -257,7 +262,7 @@ class BulkIn(In):
 @router.post("/campaigns/{campaign_id}/offers/bulk")
 def offer_many(campaign_id: str, body: BulkIn, me: ClientMe, db: Db, request: Request):
     """The same offer to many. All of them go, or none does: nobody should have to work out who was charged for."""
-    _, client = me
+    profile, client = me
     c = _own_campaign(db, client, campaign_id)
     if client.status != "active":
         raise HTTPException(403, "Your account is under review, so you can't send offers right now.")
@@ -281,7 +286,7 @@ def offer_many(campaign_id: str, body: BulkIn, me: ClientMe, db: Db, request: Re
         raise HTTPException(403, f"You can open {limit} new creators an hour, and you have {max(0, limit - used)} left. Pick fewer, or send the rest later.")
     for creator in creators:
         _start(db, c, creator, "brand", price, body.note)
-        _unlocked(db, client, creator, request)
+        _unlocked(db, client, creator, request, profile)
     log(db, client.company, "client", "Offers sent", f"{len(creators)} creators in {c.title}", request)
     _commit(db, "One of these creators just got an offer in another tab. Nothing was sent. Try again.")
     return {"sent": len(creators), "skipped": len(ids) - len(creators)}
@@ -441,7 +446,7 @@ def move(deal_id: str, body: MoveIn, profile: CurrentProfile, db: Db, request: R
     if side == "brand" and client.status == "suspended":
         raise HTTPException(403, "Your account is suspended. Contact support to restore it.")
     if side == "brand" and body.action in ("accept", "counter"):
-        _unlocked(db, client, creator, request)
+        _unlocked(db, client, creator, request, profile)
     elif side == "brand" and body.action == "message" and not has_access(db, client.id, creator.id):
         raise HTTPException(402, "Accept or offer another price first. That uses 1 credit and opens their full profile.")
 

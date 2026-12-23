@@ -90,7 +90,7 @@ def _checks(body: LookupIn, history: list) -> list[dict]:
     too_big = body.followers > max(score.ENGAGEMENT)  # Nothing to compare with, so a warning would be a guess about a real person.
     for c in checks:
         if too_big and c["label"] in ("Followers react", "Followers watch"):
-            c |= {"ok": None, "text": "We only have fair comparisons for accounts up to 30 lakh followers."}
+            c |= {"ok": None, "text": "We only have fair comparisons for accounts up to 3 crore followers."}
         elif c["ok"] is None and c["label"] == "No sudden follower jumps":
             c["text"] = "This needs follower readings that cover at least a week."
     return checks

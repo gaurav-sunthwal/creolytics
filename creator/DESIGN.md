@@ -97,11 +97,14 @@ Text must reach 4.5:1. Never put sage or sand text on white. Never show status b
 
 ## 5b. App screens (client, analyst, admin)
 
-- **Shell:** 256px sidebar on `subtle` (a drawer on mobile, same tint). Logo, then an eyebrow "{Role} workspace", then nav. The active item is a white pill with a border and hairline shadow that slides between items; icons scale up slightly on hover. The sidebar foot is a `frame-brand` card with the heron and the demo-data note.
+- **Sign-in screens:** the same in all four portals. A white card in a pale frame, centred on forest green, with creator portraits joined by moving lines and a pause button. Schibsted Grotesk and Instrument Serif load here only. Phones show the lines without the portraits. A change to one portal's sign-in belongs in all four. The join page keeps its words beside the form, so it shows no pictures and the lines fade out before the text.
+- **Shell:** the same in all four portals. 256px sidebar on `rail`, a light tint of the homepage's mist (a drawer on phones, same tint): logo, then short groups of pages under quiet sentence-case labels. The active page is a white pill that slides between items. No picture in the sidebar.
 - **Top bar:** 64px, white at 85% with background blur. Client search is a rounded-full field on `subtle`.
 - **Content:** white page, max 1320px, 40px padding on desktop. Page titles use the heading font at 28–36px (`PageHeader`).
 - **Panels:** `Panel` cards: white, 1px border, 16px radius, heading-font titles.
-- **Stats:** `Stats` / `Stat`: separate 16px-radius cards in a 2 → 4 column grid, heading-font numbers at 32px that count up, lifting slightly on hover.
+- **Stats:** one bordered strip split by hairlines (`Stats`, `Stat`): label, number, note. No icons, no filled card.
+- **Feather bar** (`Bands`): the signature of the app screens. One bar in the heron's feather colours, split by real shares, with every part named and counted below. At most one on a page.
+- **Home pages:** what is waiting for this person comes first, then their numbers, then charts.
 - **Charts** (`charts.tsx`): forest bars with 6px rounded tops, moss on hover; trend lines are forest with a sage gradient fill.
 - Every list keeps its empty, loading (skeleton) and error states.
 

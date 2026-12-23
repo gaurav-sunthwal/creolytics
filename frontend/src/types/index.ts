@@ -119,6 +119,20 @@ export type Filters = {
   clear: boolean;
   /** Runs their own profile here, so they can get an offer. */
   joined: boolean;
+  platform: "" | "instagram" | "youtube";
+  /** A word in recent captions; "#tag" for a hashtag. */
+  caption: string;
+  bio: string;
+  /** Posted in the last this many days. */
+  postedWithin: number | null;
+  hasEmail: boolean;
+  hasPhone: boolean;
+  /** 30-day follower growth, %. */
+  minGrowth: number | null;
+  /** Worked with, and never worked with, from their paid posts. */
+  brand: string;
+  noBrand: string;
+  barter: boolean;
 };
 
 export type Sort = "relevance" | "followers" | "engagement" | "quality" | "price" | "newest";
@@ -144,6 +158,8 @@ export type ClientCreator = Omit<Creator, "ratePerReel" | "ratePerStory" | "emai
   /** Brands named in their sponsored posts. */
   brands?: string[];
   medianViews?: number | null;
+  /** 25th to 75th percentile of recent videos' views. */
+  viewRange?: [number, number] | null;
   /** Median views of their sponsored videos and of the others. Null when there are too few to compare. */
   adViews?: number | null;
   normalViews?: number | null;

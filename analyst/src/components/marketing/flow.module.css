@@ -1,0 +1,6 @@
+.scene { --flow-state: paused; }
+.scene[data-running="true"] { --flow-state: running; }
+.pulse path { animation-fill-mode: both; animation-play-state: var(--flow-state, running); }
+@media (prefers-reduced-motion: reduce) {
+  .pulse { display: none; }
+}

@@ -47,6 +47,7 @@ class ClientCreator(Out):
     content_types: list[str] = []
     brands: list[str] = []  # Named in their sponsored posts.
     median_views: int | None = None
+    view_range: list[int] | None = None  # 25th to 75th percentile of recent videos' views.
     ad_views: int | None = None  # Median views of sponsored videos and of the rest. Null when there are too few of either.
     normal_views: int | None = None
     stats_at: Ms | None = None
@@ -100,6 +101,7 @@ class Benchmark(Out):
 class CreatorPage(Out):
     total: int
     items: list[ClientCreator]
+    widen: dict[str, Any] | None = None  # With no results: {field, total} for the filter that removes the most people.
 
 
 class CreatorDetail(Out):
@@ -109,6 +111,9 @@ class CreatorDetail(Out):
     reported: bool
     benchmark: Benchmark | None
     similar: list[ClientCreator]
+    key_numbers: dict[str, Any] | None = None  # app.signs.key_numbers: each against similar creators, with strengths and concerns.
+    signs: list[dict[str, Any]] = []  # Warning signs, each with its reason.
+    new_score: dict[str, Any] | None = None  # The trial score with its parts. Only after an unlock, like the current score's parts.
 
 
 class ContactValue(Out):

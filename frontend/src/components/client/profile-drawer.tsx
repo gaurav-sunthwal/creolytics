@@ -32,9 +32,9 @@ export function ProfileDrawer({ id, onOpen, onClose, onUnlock, busy, listMenu }:
   return (
     <CreatorSheet key={id} name={query.data?.creator.name ?? "Creator profile"} onClose={onClose}>
       <Loaded query={query} skeleton={<DrawerSkeleton />}>
-        {({ creator, page, benchmark, similar, reported, mediaKit }) => (
+        {({ creator, page, benchmark, similar, reported, mediaKit, ...insight }) => (
           <div className="space-y-6">
-            <CreatorProfile creator={creator} page={page} mediaKit={mediaKit} actions={listMenu(creator)}
+            <CreatorProfile creator={creator} page={page} mediaKit={mediaKit} actions={listMenu(creator)} insight={insight}
               unlock={<UnlockButton size="default" busy={busy} onClick={() => onUnlock(creator.id)} />}
               benchmark={benchmark && creator.ratePerReel != null && creator.ratePerReel > 0 ? <RateBenchmark rate={creator.ratePerReel} benchmark={benchmark} /> : null} />
 

@@ -20,8 +20,8 @@ export function FlowScene({ label, className, children }: { label: string; class
     <div ref={root} className={cn("relative", styles.scene, className)} data-running={visible && !paused}>
       <Running.Provider value={visible && !paused}>{children}</Running.Provider>
       <button type="button" aria-label={action} title={action} onClick={() => setPaused(!paused)}
-        className="absolute right-1.5 bottom-1.5 z-10 grid size-11 place-items-center rounded-full text-white/80 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:hidden sm:right-3 sm:bottom-3">
-        <span className="grid size-8 place-items-center rounded-full border border-white/30 bg-black/15 transition-colors hover:bg-white/15"><Icon size={14} fill="currentColor" /></span>
+        className="absolute right-1.5 bottom-1.5 z-10 grid size-11 place-items-center rounded-full text-current opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current motion-reduce:hidden sm:right-3 sm:bottom-3">
+        <span className="grid size-8 place-items-center rounded-full border border-current/30 bg-current/5 transition-colors hover:bg-current/15"><Icon size={14} fill="currentColor" /></span>
       </button>
     </div>
   );

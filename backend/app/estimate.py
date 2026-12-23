@@ -16,7 +16,11 @@ YOUTUBE = {10_000: (15_000, 30_000), 100_000: (60_000, 120_000), 500_000: (150_0
 SHARE_OF_REEL = {"story": 0.3, "post": 0.5}
 KEYS = {"instagram": ("reel", "story", "post"), "youtube": ("youtube",)}
 
-SPONSORED = re.compile(r"#ad\b|#sponsored|\bsponsor|paid partner|\bin (?:partnership|association|collaboration) with|\bpartner(?:ed|ing|ship)? with|#gifted|\bgifted\b", re.I)
+# Paid-post evidence, strongest first (docs/logic/estimates.md). Only PAID_AT or above counts as paid.
+SPONSORED = re.compile(r"#(?:ad|ads|sponsored|paidpartnership|paidpromotion|collab)\b|\bpaid partnership\b|\bsponsored by\b|\bin (?:paid )?(?:partnership|association|collaboration) with\b", re.I)
+BRAND_TAG = re.compile(r"(?<![\w.])@[\w.]{2,30}")
+LINK_IN_BIO = re.compile(r"\blink in (?:my )?bio\b", re.I)
+PAID_AT = 0.8
 AFFILIATE = re.compile(r"\b(?:use|with) (?:my )?(?:code|coupon)\b|\baffiliate\b|\bdiscount code\b", re.I)
 GIFTED = re.compile(r"#gifted|\bgifted\b|\bbarter\b", re.I)
 
@@ -67,8 +71,19 @@ def sync_rates(c: Creator) -> None:
             setattr(c, column, 0)
 
 
+def paid_confidence(caption: str) -> float:
+    """0.8: a paid hashtag or phrase with a brand tag. 0.5: the same without a tag, or a tag with a code or link-in-bio offer.
+    0.2: a tag alone, which is a mention. Instagram's own paid-partnership label (1.0) isn't in the data we can read."""
+    tagged = bool(BRAND_TAG.search(caption))
+    if SPONSORED.search(caption):
+        return 0.8 if tagged else 0.5
+    if tagged:
+        return 0.5 if AFFILIATE.search(caption) or LINK_IN_BIO.search(caption) else 0.2
+    return 0.0
+
+
 def is_ad(caption: str) -> bool:
-    return bool(SPONSORED.search(caption) or AFFILIATE.search(caption))
+    return paid_confidence(caption) >= PAID_AT
 
 
 def payment_types(p: PublicProfile) -> list[str]:

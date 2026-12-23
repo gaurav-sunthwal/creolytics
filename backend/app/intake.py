@@ -9,10 +9,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import classify, contacts as vault, estimate, metrics, public_contacts, score
+from app import classify, contacts as vault, estimate, metrics, public_contacts, score, signs
 from app.auth import load_settings
 from app.db import elevated
-from app.models import ApiUsage, Creator, CreatorSnapshot, EntryHistory, Lead, Profile
+from app.models import ApiUsage, Benchmark, Creator, CreatorSnapshot, EntryHistory, Lead, Profile
+from app.rules import canonical_category
 from app.platforms import ADAPTERS, Post, PublicProfile, Unavailable
 from app.views import IST, alert
 
@@ -129,6 +130,7 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
     now = datetime.now(timezone.utc)
     m = metrics.compute(p.posts, p.followers, complete=p.posts_complete, now=now)
     m |= metrics.ads_against_rest(p.posts, estimate.is_ad, now)
+    m["basis"]["source"] = f"{c.platform} API"
     if c.platform == "youtube" and not cfg["youtubeEngagement"]:
         m["engagementRate"] = None
     c.handle, c.name, c.profile_url = p.handle, c.name or p.name[:200], p.url  # A name someone corrected is kept.
@@ -143,7 +145,7 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
     snap.followers, snap.avg_reel_views, snap.engagement_rate, snap.media_count = c.followers, c.avg_reel_views, c.engagement_rate, c.posts
     # Enough to work the numbers out again if a formula changes. No captions.
     newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:50]
-    snap.posts = [{"at": x.at.isoformat(), "views": x.views, "likes": x.likes, "comments": x.comments, "url": x.url, "video": x.is_video, "kind": x.kind, "ad": estimate.is_ad(x.caption)} for x in newest]
+    snap.posts = [{"at": x.at.isoformat(), "views": x.views, "likes": x.likes, "comments": x.comments, "url": x.url, "video": x.is_video, "kind": x.kind, "ad": estimate.is_ad(x.caption), "paid": estimate.paid_confidence(x.caption)} for x in newest]
     db.add(snap)
     db.flush()  # The history below includes today.
     m["facts"] = {**p.facts, "follows": p.follows}
@@ -155,7 +157,7 @@ def public_page(p: PublicProfile) -> dict:
     link = lambda u: u if u.startswith(("https://", "http://")) else None  # noqa: E731
     newest = sorted(p.posts, key=lambda x: x.at, reverse=True)[:50]
     return {"avatar": link(p.avatar), "bio": p.bio[:2000], "posts": [
-        {"at": x.at.isoformat(), "kind": x.kind, "url": x.url, "text": x.caption[:1000], "thumb": link(x.thumb), "views": x.views, "likes": x.likes, "comments": x.comments, "ad": estimate.is_ad(x.caption)} for x in newest]}
+        {"at": x.at.isoformat(), "kind": x.kind, "url": x.url, "text": x.caption[:1000], "thumb": link(x.thumb), "views": x.views, "likes": x.likes, "comments": x.comments, "ad": estimate.is_ad(x.caption), "paid": estimate.paid_confidence(x.caption)} for x in newest]}
 
 
 def saved_profile(c: Creator) -> PublicProfile:
@@ -172,7 +174,22 @@ def rate_creator(db: Session, c: Creator, posts: list[Post], m: dict, cfg: dict,
     c.quality_score = got.pop("score")
     c.follower_growth_30d = score.growth(history, history[-1][0]) if scored and history else None
     c.is_rising = (c.follower_growth_30d or 0) >= score.RISING_PCT
-    c.metrics = {**m, **got}
+    bench = benchmarks_for(db, c)
+    found = signs.unusual_reach(posts) + signs.follower_jump(history, posts) + signs.against_peers(
+        c.engagement_rate, (got.get("report") or {}).get("commentsPer100Likes"), bench) if scored else []
+    trial = signs.new_score(c.engagement_rate, got.get("audience"), m.get("viewRange"), bench, found) if scored else None
+    c.metrics = {**m, **got, "signs": found, "newScore": trial}
+
+
+def benchmarks_for(db: Session, c: Creator) -> dict[str, dict]:
+    """The benchmarks for this creator's platform, size and category, or across categories where theirs has too few creators."""
+    band = metrics.size(c.followers)
+    rows = db.scalars(select(Benchmark).where(Benchmark.platform == c.platform, Benchmark.size == band,
+                                              Benchmark.category.in_((canonical_category(c.category), "All")))).all() if band else []
+    out: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: r.category == "All"):  # Their own category first.
+        out.setdefault(r.metric, {k: getattr(r, k) for k in ("category", "size", "p5", "p10", "p25", "p50", "p75", "p95", "sample_size")})
+    return out
 
 
 def recalculate(db: Session, c: Creator, cfg: dict) -> None:
@@ -181,8 +198,9 @@ def recalculate(db: Session, c: Creator, cfg: dict) -> None:
     if not snap or snap.posts is None or not c.metrics or not c.stats_at:
         return
     posts = [Post(at=datetime.fromisoformat(x["at"]), is_video=x.get("video", True), views=x["views"], likes=x["likes"], comments=x["comments"], url=x["url"], kind=x.get("kind", "")) for x in snap.posts]
-    ads = {x["url"] for x in snap.posts if x.get("ad")}
+    ads = {x["url"] for x in snap.posts if x.get("ad")}  # Snapshots have no captions, so the rule they were saved under stays.
     m = metrics.compute(posts, snap.followers, complete=True, now=c.stats_at)
+    m["basis"]["source"] = f"{c.platform} API"
     if c.platform == "youtube" and not cfg["youtubeEngagement"]:
         m["engagementRate"] = None
     kept = ("lastPostedAt", "postsPerWeek", "adViews", "normalViews")  # These need photos or captions, which snapshots don't have.

@@ -1,6 +1,7 @@
 """Scheduled work. Run from a scheduler, never from a web request.
 
-uv run python -m app.jobs refresh      daily: new numbers for every creator added from a link. Never uses the LLM.
+uv run python -m app.jobs refresh      daily: new numbers for creators that are due (see due_days). Never uses the LLM.
+uv run python -m app.jobs benchmarks   daily is fine: rebuilds the size benchmarks once a week, from live creators' measured numbers.
 uv run python -m app.jobs classify     daily: fills creators the LLM missed, and asks again about any not asked for 29 days. Stays within the monthly budget.
 uv run python -m app.jobs recalculate  after a formula change: works the numbers out again from stored snapshots.
 """
@@ -8,14 +9,15 @@ uv run python -m app.jobs recalculate  after a formula change: works the numbers
 import sys
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import Integer, case, cast, delete, func, or_, select, union
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import intake
+from app import intake, metrics
 from app.auth import self_managed
 from app.db import SessionLocal
-from app.models import Creator, CreatorSnapshot, JobRun, LookupReading, SavedLookup
+from app.models import Benchmark, Creator, CreatorSnapshot, Deal, JobRun, LookupReading, SavedLookup, ShortlistItem, Unlock
+from app.rules import canonical_category
 from app.platforms import ADAPTERS, Unavailable
 from app.views import alert, move
 
@@ -30,17 +32,32 @@ def _lookup(c: Creator) -> str:
     return c.external_id if c.platform == "youtube" else c.handle
 
 
+def due_days():
+    """How often a creator's numbers are read: daily in a live campaign, every 3 days when shortlisted or unlocked, else every 14."""
+    live = select(Deal.creator_id).where(Deal.status.in_(("agreed", "posted")))
+    watched = union(select(ShortlistItem.creator_id), select(Unlock.creator_id))
+    return case((Creator.id.in_(live), 1), (Creator.id.in_(watched), 3), else_=14)
+
+
+def is_due():
+    now = func.now() + timedelta(hours=4)  # A run a little earlier than yesterday's still counts as a day later.
+    # After a failure, wait 1, 2, 4, 8 then 14 days before asking again.
+    waited = or_(Creator.refresh_failures == 0, Creator.refresh_tried_at.is_(None),
+                 Creator.refresh_tried_at < now - func.make_interval(0, 0, 0, cast(func.least(func.power(2, Creator.refresh_failures - 1), 14), Integer)))
+    return or_(Creator.page.is_(None), Creator.stats_at.is_(None), Creator.stats_at < now - func.make_interval(0, 0, 0, due_days())) & waited
+
+
 def refresh(db: Session, run: JobRun) -> None:
     cfg = intake.config(db)
-    today = datetime.now(timezone.utc) - timedelta(hours=20)
     for platform in ADAPTERS:
-        for cid in _ids(db, Creator.platform == platform, or_(Creator.stats_at < today, Creator.page.is_(None))):
+        for cid in _ids(db, Creator.platform == platform, is_due()):
             c = db.get(Creator, cid)
             try:
                 p = intake.fetch(db, platform, _lookup(c))
                 if p.external_id != c.external_id:
                     raise Unavailable("not_found", "This handle now belongs to someone else.")
                 intake.apply_stats(db, c, p, cfg)
+                c.refresh_failures, c.refresh_tried_at = 0, datetime.now(timezone.utc)
                 run.done += 1
                 db.commit()
             except Unavailable as e:
@@ -51,6 +68,7 @@ def refresh(db: Session, run: JobRun) -> None:
                     run.note += f"{ADAPTERS[platform].LABEL}: {e.message} "
                     break
                 c.stats_unavailable = e.message[:200]
+                c.refresh_failures, c.refresh_tried_at = c.refresh_failures + 1, datetime.now(timezone.utc)
                 run.failed += 1
                 db.commit()
             except IntegrityError:  # Their new handle is still on another record.
@@ -113,7 +131,28 @@ def recalculate(db: Session, run: JobRun) -> None:
     db.commit()
 
 
-JOBS = {"refresh": refresh, "classify": classify, "recalculate": recalculate}
+def benchmarks(db: Session, run: JobRun, force: bool = False) -> None:
+    """Replaces every benchmark at once, so a size that dropped below 30 creators stops being shown."""
+    last = db.scalar(select(func.max(Benchmark.calculated_at)))
+    if last and not force and last > datetime.now(timezone.utc) - timedelta(days=6):
+        run.note = "Benchmarks are less than a week old."
+        return
+    rows = []
+    for c in db.scalars(select(Creator).where(Creator.status == "live", Creator.archived_at.is_(None), Creator.external_id.is_not(None))):
+        m = c.metrics or {}
+        views = m.get("medianViews")
+        rows.append((c.platform, canonical_category(c.category), c.followers, {
+            "engagement": c.engagement_rate, "median_views": views, "views_per_follower": views / c.followers if views and c.followers else None,
+            "comments_per_like": (m.get("report") or {}).get("commentsPer100Likes")}))
+    out = metrics.benchmark_rows(rows)
+    db.execute(delete(Benchmark))
+    db.add_all(Benchmark(**r) for r in out)
+    run.done = len(out)
+    run.note = f"From {len(rows)} creators."
+    db.commit()
+
+
+JOBS = {"refresh": refresh, "classify": classify, "recalculate": recalculate, "benchmarks": benchmarks}
 
 
 def run_job(name: str) -> JobRun:

@@ -28,7 +28,7 @@ export function DemoProfile({ creator, actions }: { creator?: Sample; actions?: 
   return <>
     <MediaKit kit={kit} demo person={person} actions={actions} chartFallback={chart}
       unlock={!unlocked && <Button variant="outline" className="text-primary" onClick={spend}>Unlock for 1 sample credit</Button>}
-      sections={{ Performance: (!jai || !unlocked) && chart, Work: (!jai || !unlocked) && chart }}>
+      sections={{ Performance: (!jai || !unlocked) && chart }}>
       {unlocked && <DemoReport creator={sample} />}
     </MediaKit>
     <p className="mt-6 border-t pt-4 text-small text-body">Fictional profile and sample results. No real credits are spent.</p>

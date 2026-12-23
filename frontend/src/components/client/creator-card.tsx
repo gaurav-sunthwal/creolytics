@@ -4,7 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { AudienceChip, Joined, LastVerified, QualityBadge, Rising } from "@/components/badges";
 import { UnlockButton } from "@/components/client/unlock";
 import { Button } from "@/components/ui/button";
-import { num, pct, rate } from "@/lib/format";
+import { num, pct, rate, typicalViews } from "@/lib/format";
 import type { ExampleListing } from "@/lib/discover-demo";
 import type { ClientCreator } from "@/types";
 
@@ -25,7 +25,7 @@ export function CreatorCard({ creator: c, onOpen, onUnlock, busy, children }: {
         {children}
       </div>
       <dl className="my-4 grid grid-cols-3 gap-2 border-y py-3.5">
-        {[[c.platform === "youtube" ? "Subscribers" : "Followers", num(c.followers)], [c.platform === "youtube" ? "Video views" : "Reel views", num(c.avgReelViews)], ["Engagement", pct(c.engagementRate)]].map(([k, v]) => (
+        {[[c.platform === "youtube" ? "Subscribers" : "Followers", num(c.followers)], [c.platform === "youtube" ? "Median video views" : "Median Reel views", typicalViews(c)], ["Engagement", pct(c.engagementRate)]].map(([k, v]) => (
           <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-mono text-sm">{v}</dd></div>
         ))}
       </dl>

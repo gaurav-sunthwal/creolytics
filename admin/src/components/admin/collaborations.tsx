@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import { count, day, num } from "@/lib/format";
 
 type Joined = {
-  uid: string; name: string; handle: string | null; email: string | null; followers: number | null; proof: "instagram" | "bio" | null; listing: "live" | "pending" | "changes" | "rejected" | "inactive" | "hidden" | null;
+  uid: string; platform: "instagram" | "youtube"; name: string; handle: string | null; email: string | null; followers: number | null; proof: "instagram" | "bio" | null; listing: "live" | "pending" | "changes" | "rejected" | "inactive" | "hidden" | null;
   problem: string | null; joinedAt: number; suspended: boolean;
 };
 type Posted = { id: string; title: string; brief: string; company: string; status: "open" | "private" | "closed" | "ended"; closedReason: string | null; applyBy: string; total: number };
@@ -68,9 +68,9 @@ function Content({ d }: { d: Overview }) {
           {d.creators.length ? (
             <ul className="divide-y border-t">
               {d.creators.map((c) => (
-                <li key={c.uid} className={row}>
+                <li key={`${c.uid}-${c.platform}`} className={row}>
                   <div className="min-w-0 flex-1 basis-72">
-                    <p className="truncate font-medium">{c.handle ? `@${c.handle}` : "No Instagram yet"}{c.name && <span className="font-normal text-body">, {c.name}</span>}</p>
+                    <p className="truncate font-medium">{c.handle ? `@${c.handle}` : `No ${c.platform === "youtube" ? "YouTube" : "Instagram"} yet`}{c.name && <span className="font-normal text-body">, {c.name}</span>}</p>
                     <p className="truncate text-small text-muted-foreground">{[c.email ?? "Signs in with Instagram", c.followers && `${num(c.followers)} followers`, `joined ${day(c.joinedAt)}`].filter(Boolean).join(", ")}</p>
                     {c.problem && <p className="mt-1 text-small text-warning">{c.problem}</p>}
                   </div>

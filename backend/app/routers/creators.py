@@ -5,19 +5,19 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
-from sqlalchemy import and_, case, func, literal, or_, select, update
+from sqlalchemy import Text, and_, case, cast, func, literal, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import media_kit
+from app import intake, media_kit, signs
 from app.auth import current_client, load_settings, require
 from app.db import get_db
-from app.models import AuditEvent, Client, Creator, CreatorAccount, CreatorContact, ListRequest, Profile, SearchEvent, Shortlist, Unlock
+from app.models import AuditEvent, Client, ContactItem, Creator, CreatorAccount, CreatorContact, ListRequest, Member, Profile, SearchEvent, Shortlist, Unlock
 from app.contacts import CLIENT_FIELDS, decrypt_contacts, masked, sellable
 from app.public_contacts import hide
-from app.rules import benchmark, for_client, unlock_blocker
+from app.rules import benchmark, category_names, for_client, unlock_blocker
 from app.schemas import ClientCreator, ContactValue, CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
-from app.views import client_ip
+from app.views import IST, client_ip
 
 router = APIRouter(prefix="/creators", tags=["creators"])
 Db = Annotated[Session, Depends(get_db)]
@@ -46,6 +46,16 @@ class Filters(BaseModel):
     recent: bool = False
     clear: bool = False
     joined: bool = False
+    platform: Literal["", "instagram", "youtube"] = ""
+    caption: str = Field(default="", max_length=60)  # A word in their recent captions; "#tag" for a hashtag.
+    bio: str = Field(default="", max_length=60)
+    posted_within: int | None = Field(default=None, ge=1, le=365)  # Days.
+    has_email: bool = False
+    has_phone: bool = False
+    min_growth: float | None = None  # 30-day follower growth, %.
+    brand: str = Field(default="", max_length=60)  # Worked with, from their paid posts.
+    no_brand: str = Field(default="", max_length=60)  # Never worked with.
+    barter: bool = False
     sort: Literal["relevance", "followers", "engagement", "quality", "price", "newest"] = "relevance"
     page: int = Field(1, ge=1)
     page_size: int = Field(24, ge=1, le=100)
@@ -113,7 +123,9 @@ def _where(f: Filters, client_id: str):
         conds.append(c.id.in_(access_ids(client_id)))
     if f.joined:
         conds.append(joined_creators([]).where(CreatorAccount.creator_id == c.id).exists())
-    for value, col in [(f.category, c.category), (f.city, c.city), (f.tier, c.tier), (f.gender, c.gender)]:
+    if f.category:
+        conds.append(func.lower(c.category).in_(category_names(f.category)))
+    for value, col in [(f.city, c.city), (f.tier, c.tier), (f.gender, c.gender)]:
         if value:
             conds.append(col == value)
     if f.language:
@@ -128,6 +140,25 @@ def _where(f: Filters, client_id: str):
             conds.append(cond(value))
     if f.rising:
         conds.append(c.is_rising)
+    if f.platform:
+        conds.append(c.platform == f.platform)
+    if word := f.caption.strip():
+        conds.append(func.lower(cast(c.page["posts"], Text)).contains(word.lower(), autoescape=True))
+    if word := f.bio.strip():
+        conds.append(func.lower(c.page["bio"].astext).contains(word.lower(), autoescape=True))
+    if f.posted_within:
+        conds.append(c.metrics["lastPostedAt"].astext >= (datetime.now(timezone.utc) - timedelta(days=f.posted_within)).isoformat())
+    for wanted, kinds in ((f.has_email, ("email", "manager_email")), (f.has_phone, ("phone", "whatsapp", "manager_phone"))):
+        if wanted:  # Only that one exists; the value stays locked.
+            conds.append(select(ContactItem.creator_id).where(ContactItem.creator_id == c.id, ContactItem.type.in_(kinds)).exists())
+    if f.min_growth is not None:
+        conds.append(c.follower_growth_30d >= f.min_growth)
+    if f.brand.strip():
+        conds.append(func.lower(cast(c.collabs, Text)).contains(f.brand.strip().lower(), autoescape=True))
+    if f.no_brand.strip():
+        conds.append(~func.lower(cast(c.collabs, Text)).contains(f.no_brand.strip().lower(), autoescape=True))
+    if f.barter:
+        conds.append(c.payment_types.contains(["barter"]))
     if f.clear:
         conds.append(c.metrics["audience"].astext == "clear")
     if f.recent:
@@ -176,6 +207,17 @@ def _shown(db: Session, client_id: str, creators: list[Creator]):
     return out
 
 
+def _widen(db: Session, f: Filters, client_id: str) -> dict | None:
+    """With no results: the one filter whose removal shows the most creators, and how many."""
+    best = None
+    for name in f.model_dump(exclude={"sort", "page", "page_size"}, exclude_defaults=True):
+        looser = f.model_copy(update={name: Filters.model_fields[name].default})
+        n = db.scalar(select(func.count()).select_from(Creator).where(distinct_creators(_where(looser, client_id))))
+        if n and (best is None or n > best["total"]):
+            best = {"field": to_camel(name), "total": n}
+    return best
+
+
 @router.get("", response_model=CreatorPage)
 def search(f: Annotated[Filters, Query()], me: Me, db: Db):
     _, client = me
@@ -186,12 +228,13 @@ def search(f: Annotated[Filters, Query()], me: Me, db: Db):
         opened = Creator.id.in_(access_ids(client.id))
         order = case((opened, func.nullif(Creator.rate_per_reel, 0))).asc().nulls_last()
     total = db.scalar(select(func.count()).select_from(Creator).where(where))
+    widen = _widen(db, f, client.id) if not total else None
     rows = list(db.scalars(select(Creator).where(where).order_by(order, Creator.id).offset((f.page - 1) * f.page_size).limit(f.page_size)))
     if f.page == 1:  # Counts a search once, not once per page.
         used = f.model_dump(exclude={"sort", "page", "page_size"}, exclude_defaults=True)
         db.add(SearchEvent(client_id=client.id, filters=used, results=total))
         db.commit()
-    return CreatorPage(total=total, items=_shown(db, client.id, rows))
+    return CreatorPage(total=total, items=_shown(db, client.id, rows), widen=widen)
 
 
 @router.get("/categories", response_model=list[str])
@@ -279,14 +322,25 @@ def detail(db, creator: Creator, viewer: ClientCreator, peers: list[Creator], si
             kit["rates"] = rates
         elif rates:
             viewer.confirmed_rates = rates
-    return CreatorDetail(creator=viewer, media_kit=kit, page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator) if viewer.unlocked else None, similar=similar)
+    m = creator.metrics or {}
+    views = m.get("medianViews")
+    numbers = signs.key_numbers({"median_views": views, "engagement": creator.engagement_rate,
+                                 "views_per_follower": round(views / creator.followers, 3) if views and creator.followers else None}, intake.benchmarks_for(db, creator))
+    return CreatorDetail(creator=viewer, media_kit=kit, page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator) if viewer.unlocked else None,
+                         similar=similar, key_numbers=numbers, signs=m.get("signs") or [], new_score=m.get("newScore") if viewer.unlocked else None)
 
 
 def _log(n: int) -> float:
     return math.log(max(n, 1))
 
 
-def charge(db: Session, client: Client, creator: Creator, request: Request) -> int:
+def spent_this_month(db: Session, uid: str) -> int:
+    """Credits one person spent since the 1st of this month, Indian time."""
+    start = datetime.now(IST).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.action == "Creator unlocked", AuditEvent.actor_id == uid, AuditEvent.at >= start)) or 0
+
+
+def charge(db: Session, client: Client, creator: Creator, request: Request, by: Profile) -> int:
     """Takes one credit and opens the creator to this client. The caller commits. Returns the credits left."""
     # Serialize concurrent clicks on different channels of the same profile.
     db.refresh(client, with_for_update=True)
@@ -296,6 +350,9 @@ def charge(db: Session, client: Client, creator: Creator, request: Request) -> i
     last_hour = db.scalar(select(func.count()).select_from(Unlock).where(Unlock.client_id == client.id, Unlock.via == "single", Unlock.at >= hour_ago))
     if blocker := unlock_blocker(client, load_settings(db), last_hour):
         raise HTTPException(402 if "credits" in blocker else 403, blocker)
+    member = db.scalar(select(Member).where(Member.client_id == client.id, Member.email == (by.email or "").lower()))
+    if member and member.monthly_credits is not None and spent_this_month(db, by.uid) >= member.monthly_credits:
+        raise HTTPException(403, f"You've used your {member.monthly_credits} credits for this month. Ask your account owner to raise your limit.")
 
     # Deducts only if a credit is still there, so two clicks can't spend the same credit.
     credits = db.scalar(
@@ -306,7 +363,7 @@ def charge(db: Session, client: Client, creator: Creator, request: Request) -> i
         db.rollback()
         raise HTTPException(402, "You're out of credits. Top up or move to a bigger plan.")
     db.add(Unlock(client_id=client.id, creator_id=creator.id, via="single"))
-    db.add(AuditEvent(actor=client.company, role="client", action="Creator unlocked", detail=f"@{creator.handle} for 1 credit", ip=request.client.host if request.client else ""))
+    db.add(AuditEvent(actor=client.company, role="client", action="Creator unlocked", detail=f"@{creator.handle} for 1 credit", ip=request.client.host if request.client else "", actor_id=by.uid))
     return credits
 
 
@@ -321,7 +378,7 @@ def unlock(creator_id: str, me: Me, db: Db, request: Request):
         raise HTTPException(409, "This creator is already unlocked or no longer listed.")
     if not sellable(db, [creator_id]):
         raise HTTPException(409, "We don't have this creator's contact details yet, so there is nothing to unlock. You weren't charged.")
-    credits = charge(db, client, creator, request)
+    credits = charge(db, client, creator, request, _profile)
     try:
         db.commit()
     except IntegrityError:  # Unlocked by a parallel request; the rollback puts the credit back.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ConnectReturn } from "@/components/auth";
+import { AuthCard } from "@/components/auth-card";
 import { PageSkeleton } from "@/components/page";
 
 // Instagram's and Google's redirect URL: the Meta app, the Google client and the API's CREATOR_URL name this page.
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Connecting your account", robots: { 
 export const instant = false;
 
 export default function Page({ searchParams }: PageProps<"/connect">) {
-  return <div className="mx-auto max-w-xl"><Suspense fallback={<PageSkeleton />}><Return searchParams={searchParams} /></Suspense></div>;
+  return <AuthCard><Suspense fallback={<PageSkeleton />}><Return searchParams={searchParams} /></Suspense></AuthCard>;
 }
 
 async function Return({ searchParams }: { searchParams: PageProps<"/connect">["searchParams"] }) {

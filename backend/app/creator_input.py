@@ -13,6 +13,7 @@ from app import contacts as vault, estimate, intake
 from app.db import elevated
 from app.models import Creator, CreatorContact
 from app.platforms.instagram import parse as parse_handle
+from app.rules import canonical_category
 
 Short = Field(default=None, min_length=1, max_length=200)
 CONTENT_TYPES = ("reels", "static", "carousels", "long_video", "stories")
@@ -99,7 +100,7 @@ PLAIN = {
 def set_category(db: Session, creator: Creator, category: str) -> None:
     """For a creator added from a link: the category must be on the list and have room."""
     if not creator.external_id:
-        creator.category = category
+        creator.category = canonical_category(category)
         return
     cfg = intake.config(db)
     if category not in cfg["categories"]:
@@ -131,7 +132,7 @@ def apply(db: Session, creator: Creator, body: CreatorPatch, actor_id: str) -> N
         if sent[key] is not None:
             setattr(creator, key, sent[key].strip() if isinstance(sent[key], str) else sent[key])
     if sent.get("niches") and not creator.external_id:
-        creator.category = sent["niches"][0]  # Brands still filter on one category.
+        creator.category = canonical_category(sent["niches"][0])  # Brands still filter on one category.
     if "niches" in sent and creator.external_id:  # The main category always comes first.
         creator.niches = list(dict.fromkeys(n for n in (creator.category, *(sent["niches"] or [])) if n))
     if "rate_card" in sent:

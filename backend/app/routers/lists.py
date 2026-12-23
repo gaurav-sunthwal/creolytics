@@ -67,7 +67,7 @@ def all_lists(me: ClientMe, db: Db):
         mine = [i for i in items if i.list_id == x.id]
         request = latest.get(x.id)
         out.append({
-            "id": x.id, "clientId": x.client_id, "name": x.name, "createdAt": int(x.created_at.timestamp() * 1000),
+            "id": x.id, "clientId": x.client_id, "name": x.name, "createdAt": int(x.created_at.timestamp() * 1000), "campaignId": x.campaign_id,
             "creatorIds": [i.creator_id for i in mine],
             "notes": {i.creator_id: i.note for i in mine if i.note},
             "creators": [shown[i.creator_id] for i in mine if i.creator_id in shown],

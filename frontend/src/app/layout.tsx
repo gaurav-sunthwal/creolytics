@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Figtree, Geist, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
+import { Figtree, Geist, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import { AppProvider } from "@/components/app-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { JsonLd } from "@/components/marketing/json-ld";
@@ -12,8 +12,6 @@ const display = Figtree({ variable: "--font-display", subsets: ["latin"] });
 // The marketing site: a grotesk with newspaper roots, exact and a little warm.
 const marketing = Schibsted_Grotesk({ variable: "--font-marketing", subsets: ["latin"] });
 const numbers = Geist_Mono({ variable: "--font-numbers", subsets: ["latin"] });
-// Poster type for the landing hero and closing call, the client's Modash reference.
-const poster = Anton({ variable: "--font-poster", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
   title: { default: `${site.name}: India's human-verified creator database`, template: `%s | ${site.name}` },
@@ -28,7 +26,7 @@ export const viewport: Viewport = { themeColor: "#2f594b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${body.variable} ${display.variable} ${marketing.variable} ${numbers.variable} ${poster.variable} antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${body.variable} ${display.variable} ${marketing.variable} ${numbers.variable} antialiased`}>
       <body>
         <JsonLd data={{
           "@context": "https://schema.org",

@@ -9,6 +9,8 @@ import { Chip, LastVerified, type Tone } from "@/components/badges";
 import { Bars, Columns } from "@/components/charts";
 import { ChannelDashboard } from "@/components/channel-dashboard";
 import { MediaKit } from "./media-kit";
+import { CreatorNotes, ProfileReading } from "@/components/client/creator-notes";
+import { KeyNumbers } from "@/components/client/key-numbers";
 import { OfferButton } from "@/components/client/offer";
 import { WriteToCreator } from "@/components/client/outreach";
 import { AlsoOn, Box, ChartBox, KINDS, Pair, Range, ScoreCard, SharedAudience } from "@/components/client/report";
@@ -22,7 +24,7 @@ import { count, day, inr, isEstimate, num, pct, rate } from "@/lib/format";
 import { findings, lastDays, level, rangesFor } from "@/lib/insights";
 import { profileKit, type Kit } from "@/lib/media-kit";
 import { costPerThousand } from "@/lib/plan";
-import { creatorService } from "@/lib/services/creators";
+import { creatorService, type Detail } from "@/lib/services/creators";
 import { fromRecord, PLATFORMS, summarise } from "@/lib/social";
 import { cn } from "@/lib/utils";
 import type { Analysis, ClientCreator, CreatorPublicPage, Insights } from "@/types";
@@ -43,7 +45,7 @@ export function CreatorPage({ id }: { id: string }) {
     </div>
     <Loaded query={query}>{data => (
     <div className="@container rounded-2xl border bg-card p-4 sm:p-6 print:border-0 print:p-0 print:[print-color-adjust:exact] print:[&_section_section]:break-inside-avoid">
-      {data.creator.unlocked ? <CreatorProfile creator={data.creator} page={data.page} mediaKit={data.mediaKit} /> :
+      {data.creator.unlocked ? <CreatorProfile creator={data.creator} page={data.page} mediaKit={data.mediaKit} insight={data} /> :
         <Empty title="This report is locked" action={<Button asChild variant="outline"><Link href={`/app/discover?q=${encodeURIComponent(data.creator.handle)}`}>Find this creator</Link></Button>}>
           Unlock this creator in Discover to open their full report.
         </Empty>}
@@ -52,8 +54,8 @@ export function CreatorPage({ id }: { id: string }) {
 }
 
 /** The same view in Discover and in a direct report link, including older records. */
-export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark, unlock, preview }: {
-  unlock?: React.ReactNode; preview?: boolean;
+export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark, unlock, preview, insight }: {
+  unlock?: React.ReactNode; preview?: boolean; insight?: Pick<Detail, "keyNumbers" | "signs" | "newScore">;
   creator: ClientCreator; page: CreatorPublicPage | null; mediaKit: Kit | null;
   actions?: React.ReactNode; benchmark?: React.ReactNode;
 }) {
@@ -89,6 +91,9 @@ export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark,
     </>}
     sections={{
       Overview: <>
+        {insight && <KeyNumbers detail={insight} />}
+        {insight && !preview && <CreatorNotes creatorId={c.id} />}
+        {insight && !preview && c.unlocked && <ProfileReading creatorId={c.id} />}
         {channels.length > 1 && <section>
           <h3 className="mb-3 text-lg">Connected channels</h3>
           <div className="grid gap-4 @xl:grid-cols-2">{channels.map(x => <article key={x.id} className="min-w-0 rounded-xl border p-4">
@@ -133,7 +138,14 @@ export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark,
         </section>)}
       </div> : null,
       Work: hasPosts ? <PostGrid posts={profile.recent} platform={profile.platform} /> :
-        c.recentPosts.length ? <div>{chart}{c.recentPosts.map((p,i) => p.url && <a key={i} href={p.url} className="mr-4 text-primary underline" target="_blank" rel="noreferrer">{p.label}</a>)}</div> : null,
+        c.recentPosts.length ? <section>
+          <h3 className="mb-3 text-lg">Recent {yt ? "videos" : "posts"}</h3>
+          <ul className="divide-y rounded-xl border">{c.recentPosts.map((p, i) => <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 p-3">
+            {p.url ? <a href={p.url} className="font-medium text-primary underline" target="_blank" rel="noreferrer">{p.label}</a> : <span className="font-medium">{p.label}</span>}
+            <span className="font-mono text-small text-body">{num(p.views)} views · {num(p.likes)} likes · {num(p.comments)} comments</span>
+          </li>)}</ul>
+          {!c.unlocked && <p className="mt-2 text-small text-body">Links to each post open after an unlock.</p>}
+        </section> : null,
       Partnerships: hasPartnerships ? <Brands c={c} profile={profile} mentions={[]} /> : null,
       Pricing: hasEstimates || benchmark ? <>
         {hasEstimates && <Box title="Estimated rates" note="These estimates are excluded from the budget calculator.">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const ACCENT = "var(--primary)";
 const tick = { fontSize: 12, fill: "var(--muted-foreground)" };
@@ -56,24 +56,6 @@ export function Columns(props: Props) {
           <YAxis axisLine={false} tickLine={false} tick={tick} width={48} tickCount={4} allowDecimals={false} tickFormatter={format} />
           <Tooltip {...tooltip} cursor={{ fill: "var(--subtle)" }} formatter={(v) => [format(Number(v)), name]} />
           <Bar dataKey="value" fill={ACCENT} maxBarSize={22} radius={[6, 6, 0, 0]} activeBar={{ fill: "var(--moss)" }} animationDuration={600} />
-        </BarChart>
-      </ResponsiveContainer>
-    </Chart>
-  );
-}
-
-export function Bars(props: Props) {
-  const { rows, name, format = String } = props;
-  return (
-    <Chart {...props}>
-      <ResponsiveContainer width="100%" height={rows.length * 30}>
-        <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 40, top: 0, bottom: 0 }} accessibilityLayer={false}>
-          <XAxis type="number" hide />
-          <YAxis type="category" dataKey="label" width={88} axisLine={false} tickLine={false} tick={{ ...tick, fill: "var(--foreground)", fontSize: 13 }} interval={0} />
-          <Tooltip {...tooltip} cursor={{ fill: "var(--subtle)" }} formatter={(v) => [format(Number(v)), name]} />
-          <Bar dataKey="value" fill={ACCENT} barSize={12} radius={[0, 6, 6, 0]} animationDuration={600}>
-            <LabelList dataKey="value" position="right" style={{ fontSize: 12, fill: "var(--foreground)", fontFamily: "var(--font-mono)" }} />
-          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </Chart>

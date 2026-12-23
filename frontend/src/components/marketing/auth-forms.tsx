@@ -172,8 +172,8 @@ export function ForgotForm() {
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object({ email })), defaultValues: { email: "" } });
   if (sentTo)
     return (
-      <div role="status">
-        <MailCheck className="size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
+      <div role="status" className="text-center">
+        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
         <p className="mt-2 text-body">If {sentTo} has an account, a reset link is on its way.</p>
         <Button asChild variant="outline" className="mt-6"><Link href="/login">Back to log in</Link></Button>
       </div>
@@ -186,7 +186,7 @@ export function ForgotForm() {
         <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
         <Button type="submit" className="w-full" loading={send.busy}>Send reset link</Button>
       </form>
-      <p className="mt-6 text-small"><Link href="/login" className={textLink}>Back to log in</Link></p>
+      <p className="mt-6 text-center text-sm"><Link href="/login" className={textLink}>Back to log in</Link></p>
     </>
   );
 }

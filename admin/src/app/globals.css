@@ -11,6 +11,7 @@
   --font-heading: var(--font-display), var(--font-body);
   --font-mono: var(--font-numbers);
   --color-subtle: var(--subtle);
+  --color-rail: var(--rail);
   --color-body: var(--body);
   --color-primary-hover: var(--primary-hover);
   --color-destructive-soft: var(--destructive-soft);
@@ -30,7 +31,9 @@
   --color-border-strong: var(--border-strong);
   --animate-float: float 5s ease-in-out infinite;
   --animate-shimmer: shimmer 6s linear infinite;
+  --animate-flow: flow 2.6s ease-in infinite;
   --animate-nod: nod 0.7s ease-in-out;
+  --animate-bands: bands 0.9s var(--ease-out);
   --animate-blink: blink 1s ease-in-out infinite;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -74,6 +77,8 @@
 :root {
   --background: #ffffff;
   --subtle: #f8f7f3;
+  /* The sidebar: a light tint of the homepage's mist. */
+  --rail: #e8f0ea;
   --foreground: #141816;
   --body: #4b524e;
   --card: #ffffff;
@@ -121,6 +126,14 @@
     background-position: 200% center;
   }
 }
+@keyframes flow {
+  from {
+    stroke-dashoffset: 0.14;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
 @keyframes nod {
   30% {
     transform: rotate(-7deg);
@@ -135,6 +148,11 @@
   }
 }
 
+@keyframes bands {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 @keyframes page-in {
   from {
     opacity: 0;
@@ -243,31 +261,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Put the horizon behind the form and keep the action area opaque. */
-.auth-scene {
-  background: #f5f6f2 url(/backwaters.svg) center bottom / 100% clamp(480px, 85vh, 960px) no-repeat;
-}
-.auth-card {
-  padding: clamp(22px, 4vw, 40px);
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 28px;
-  box-shadow: 0 2px 4px #10241d06, 0 30px 70px -32px #10241d55;
-}
-.auth-card h1 {
-  font-size: clamp(30px, 4vw, 38px);
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-}
-.auth-card [data-slot="input"] {
-  height: 48px;
-  border-radius: 12px;
-  background-color: #fafbf9;
-}
-.auth-card button.w-full { min-height: 48px; }
-.auth-card input:focus-visible { background-color: white; }
-@media (max-width: 700px) {
-  .auth-scene { background-size: 100% 310px; }
 }

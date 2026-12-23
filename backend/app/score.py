@@ -18,8 +18,9 @@ from app.platforms import Post
 
 IST = ZoneInfo("Asia/Kolkata")
 # followers: what is usual in India at that size. Review twice a year.
-ENGAGEMENT = {30_000: 2.4, 300_000: 1.4, 3_000_000: 1.0}  # (likes + comments) / followers, %
-REACH = {30_000: 0.5, 300_000: 0.3, 3_000_000: 0.18}  # reel views / followers
+# 3 crore extends the 3 lakh to 30 lakh line one more step (x0.71 and x0.6), so the biggest accounts get checks too. No source measures it.
+ENGAGEMENT = {30_000: 2.4, 300_000: 1.4, 3_000_000: 1.0, 30_000_000: 0.71}  # (likes + comments) / followers, %
+REACH = {30_000: 0.5, 300_000: 0.3, 3_000_000: 0.18, 30_000_000: 0.11}  # reel views / followers
 WEIGHTS = {"engagement": 30, "reach": 30, "audience": 20, "steady": 10, "active": 10}
 MIN_VIDEOS, MIN_HISTORY_DAYS, RISING_PCT = 4, 7, 8
 HASHTAG = re.compile(r"#(\w{3,40})")

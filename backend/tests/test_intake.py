@@ -122,8 +122,8 @@ def test_window_ignores_pinned_and_old_posts():
     old = post(91, views=5_000_000)
     recent = [post(d, views=1000 + d) for d in (30, 9, 10, 14, 50, 16, 70, 8, 80, 85)]
     m = metrics.compute([pinned, old, post(1, views=None, video=False), *recent], 10_000, complete=True, now=NOW)
-    assert m["postsUsed"] == 8 and m["medianViews"] < 1100 and m["averageViews"] < 1100 and not m["outliers"]
-    assert [p.at for p in metrics.window([pinned, old, *recent], NOW)] == sorted((p.at for p in recent), reverse=True)[:8]
+    assert m["postsUsed"] == 10 and m["medianViews"] < 1100 and m["averageViews"] < 1100 and not m["outliers"]
+    assert [p.at for p in metrics.window([pinned, old, *recent], NOW)] == sorted((p.at for p in recent), reverse=True)[:12]
 
 
 def test_reels_under_a_week_old_wait():
@@ -134,11 +134,13 @@ def test_reels_under_a_week_old_wait():
 
 
 def test_metrics_formulas():
-    posts = [post(i, views=v, likes=90, comments=10) for i, v in enumerate([100, 200, 300, 1000], 1)]
+    posts = [post(i, views=v, likes=90, comments=10) for i, v in enumerate([100, 200, 300, 400, 1000], 1)]
     m = metrics.compute(posts, 10_000, complete=True, now=NOW)
-    assert (m["medianViews"], m["averageViews"], m["engagementRate"]) == (250, 400, 1.0)
+    assert (m["medianViews"], m["averageViews"], m["engagementRate"]) == (300, 400, 1.0)
+    assert m["viewRange"] == [200, 400] and m["engagementByViews"] == 33.33  # (90 + 10) / 300 views, the middle post.
+    assert m["basis"]["sampleSize"] == 5 and m["basis"]["type"] == "measured"
     assert [o["views"] for o in m["outliers"]] == [1000]
-    few = metrics.compute(posts[:3], 10_000, complete=True, now=NOW)
+    few = metrics.compute(posts[:4], 10_000, complete=True, now=NOW)
     assert few["enough"] is False and few["medianViews"] is few["averageViews"] is few["engagementRate"] is None
     unknown = metrics.compute([post(i, views=None, likes=None) for i in range(1, 6)], 10_000, complete=True, now=NOW)
     assert unknown["medianViews"] is None and unknown["engagementRate"] is None  # Missing is never zero.
@@ -152,7 +154,7 @@ def test_refresh_never_calls_llm(outside):
     h = new()
     submit(h)
     with SessionLocal() as db:
-        db.execute(text("update creators set stats_at = now() - interval '2 days' where external_id is not null"))
+        db.execute(text("update creators set stats_at = now() - interval '15 days' where external_id is not null"))
         db.commit()
     outside.llm_calls.clear()
     outside.profiles[h] = profile(h, followers=33_000)
@@ -165,7 +167,7 @@ def test_llm_stops_at_cap(outside):
     with SessionLocal() as db:
         spent = intake.llm_spent(db)
     cost = (1000 * 30 + 200 * 150) / 1_000_000
-    settings(llm={"monthlyCapInr": spent + cost * 2})
+    settings(llm={"monthlyCapInr": spent + cost * 1.5})  # Between two calls, so float rounding can't decide the result.
     outside.llm_calls.clear()
     handles = [new() for _ in range(4)]
     assert [submit(h)["result"] for h in handles] == ["saved", "saved", "review", "review"]
@@ -204,7 +206,7 @@ def test_analyst_edits_own_creator(outside):
     assert r.status_code == 204, r.text
     c = row(h)
     assert (c.name, c.city, c.category, c.niches, c.rate_per_reel, c.summary) == ("Riddhi M", "Nagpur", "Travel", ["Travel", "Fashion"], 5000, "My words.")
-    assert (c.followers, c.status, c.quality_score, c.rate_per_story) == (20_000, "live", 17, 0)
+    assert (c.followers, c.status, c.quality_score, c.rate_per_story) == (20_000, "live", 18, 0)  # 12-video window since Phase 1.
     assert put(contacts={"email": {"value": "r••••@mail.example"}}).status_code == 422
     assert put(instagramUrl="https://instagram.com/other").status_code == 422
     assert put(category="Nonsense").status_code == 422
@@ -582,9 +584,19 @@ def test_instagram_linked_under_videos_must_match_the_channel():
 
 
 def test_ads_are_compared_with_other_videos():
-    posts = [post(1, views=500, caption="Love it #ad"), post(2, views=700, caption="#ad again"), *(post(d, views=1000) for d in range(3, 7))]
+    posts = [post(1, views=500, caption="Love it #ad @brand"), post(2, views=700, caption="#ad again @brand"), post(3, views=600, caption="#sponsored by @brand"), *(post(d, views=1000) for d in range(4, 8))]
     assert metrics.ads_against_rest(posts, estimate.is_ad, NOW) == {"adViews": 600, "normalViews": 1000}
-    assert metrics.ads_against_rest(posts[1:], estimate.is_ad, NOW) == {"adViews": None, "normalViews": None}
+    assert metrics.ads_against_rest(posts[1:], estimate.is_ad, NOW) == {"adViews": None, "normalViews": None}  # Two paid videos are too few.
+
+
+def test_paid_needs_a_paid_word_and_a_brand_tag():
+    assert estimate.paid_confidence("New drop #ad @brand") == 0.8 and estimate.is_ad("New drop #ad @brand")
+    assert estimate.paid_confidence("In partnership with @brand") == 0.8
+    assert estimate.paid_confidence("New drop #ad") == 0.5 and not estimate.is_ad("New drop #ad")
+    assert estimate.paid_confidence("Use code RIDDHI10 at @brand") == 0.5
+    assert estimate.paid_confidence("Shot at @cafe, link in bio") == 0.5
+    assert estimate.paid_confidence("With @friend") == 0.2
+    assert estimate.paid_confidence("Sunday sourdough") == 0.0
 
 
 def test_youtube_price_is_for_a_video(outside):
@@ -698,7 +710,7 @@ def test_meta_refusing_us_stops_the_run_and_tells_the_admin(outside, monkeypatch
     a, b = new(), new()
     submit(a), submit(b)
     with SessionLocal() as db:
-        db.execute(text("update creators set stats_at = now() - interval '2 days' where handle in (:a, :b)"), {"a": a, "b": b})
+        db.execute(text("update creators set stats_at = now() - interval '15 days' where handle in (:a, :b)"), {"a": a, "b": b})
         db.commit()
     tried = []
     monkeypatch.setattr(instagram, "fetch", lambda h: tried.append(h) or (_ for _ in ()).throw(Unavailable("blocked", "Refused.")))
@@ -714,7 +726,7 @@ def test_meta_refusing_us_stops_the_run_and_tells_the_admin(outside, monkeypatch
 
 def test_insights_are_sold_with_the_unlock_and_filled_without_platform_calls(outside, monkeypatch):
     h = new()
-    outside.profiles[h] = profile(h, bio="mail me: bio@mail.example", posts=[post(d, caption="Love it #ad" if d == 9 else "Saree") for d in range(8, 20)])
+    outside.profiles[h] = profile(h, bio="mail me: bio@mail.example", posts=[post(d, caption="Love it #ad @brand" if d == 9 else "Saree") for d in range(8, 20)])
     cid = submit(h)["creatorId"]
     with SessionLocal() as db:  # Added before we asked for insights.
         c = db.get(Creator, cid)
@@ -752,3 +764,60 @@ def test_rules_set_to_zero_are_off():
     assert intake.refusal(old, cfg, "instagram") is None
     assert intake.refusal(old, {**cfg, "maxIdleDays": 30}, "instagram").result == "idle"
     assert intake.refusal(old, {**cfg, "minFollowers": {"instagram": 10}}, "instagram").result == "below_minimum"
+
+
+def test_refresh_is_due_by_how_much_a_creator_is_used(outside):
+    plain, watched = new(), new()
+    submit(plain), submit(watched)
+    with SessionLocal() as db:
+        db.merge(Unlock(client_id="CL-T", creator_id=row(watched).id))
+        db.execute(text("update creators set stats_at = now() - interval '4 days' where handle in (:a, :b)"), {"a": plain, "b": watched})
+        db.commit()
+    outside.profiles[plain], outside.profiles[watched] = profile(plain, followers=41_000), profile(watched, followers=42_000)
+    jobs.run_job("refresh")
+    assert row(watched).followers == 42_000 and row(plain).followers != 41_000  # Unlocked: every 3 days. Others: every 14.
+    with SessionLocal() as db:
+        db.execute(text("update creators set stats_at = now() - interval '15 days' where handle = :a"), {"a": plain})
+        db.commit()
+    jobs.run_job("refresh")
+    assert row(plain).followers == 41_000
+
+
+def test_a_failed_refresh_waits_longer_each_time(outside):
+    h = new()
+    submit(h)
+    with SessionLocal() as db:
+        db.execute(text("update creators set stats_at = now() - interval '15 days' where handle = :h"), {"h": h})
+        db.commit()
+    outside.profiles[h] = Unavailable("not_found", "Gone for now.")
+    jobs.run_job("refresh")
+    assert row(h).refresh_failures == 1
+    outside.profiles[h] = profile(h, followers=43_000)
+    jobs.run_job("refresh")  # Tried minutes ago, so it waits a day.
+    assert row(h).refresh_failures == 1 and row(h).followers != 43_000
+    with SessionLocal() as db:
+        db.execute(text("update creators set refresh_tried_at = now() - interval '25 hours' where handle = :h"), {"h": h})
+        db.commit()
+    jobs.run_job("refresh")
+    assert row(h).refresh_failures == 0 and row(h).followers == 43_000
+
+
+def test_size_bands_include_their_lower_limit():
+    assert [metrics.size(n) for n in (999, 1_000, 9_999, 10_000, 99_999, 100_000, 499_999, 500_000, 999_999, 1_000_000)] == [
+        None, "nano", "nano", "micro", "micro", "macro", "macro", "mega", "mega", "celebrity"]
+
+
+def test_benchmarks_need_30_creators():
+    rows = [("instagram", "Food & cooking", 20_000, {"engagement": float(i), "median_views": None}) for i in range(1, 31)]
+    out = metrics.benchmark_rows(rows)
+    food = next(r for r in out if r["category"] == "Food & cooking")
+    assert (food["size"], food["metric"], food["p50"], food["sample_size"]) == ("micro", "engagement", 15.5, 30)
+    assert (food["p5"], food["p95"]) == (2.45, 28.55)
+    assert {r["category"] for r in out} == {"Food & cooking", "All"} and all(r["metric"] == "engagement" for r in out)
+    assert metrics.benchmark_rows(rows[:29]) == []
+
+
+def test_benchmark_job_runs_weekly():
+    first = jobs.run_job("benchmarks")
+    assert "creators" in first.note
+    assert jobs.run_job("benchmarks").note == "Benchmarks are less than a week old."

@@ -6,10 +6,10 @@ Code: `backend/app/metrics.py`. Inputs come only from the platform APIs. A numbe
 
 1. Take every post the API returned and ignore the order it came in (pinned posts come first).
 2. Keep videos and reels published in the last **90 days**, by their own publish date.
-3. Leave out videos under **7 days** old: they are still collecting views. If fewer than 4 older ones exist, keep them all.
-4. Sort newest first and keep the **8** newest.
+3. Leave out videos under **7 days** old: they are still collecting views. If fewer than 5 older ones exist, keep them all.
+4. Sort newest first and keep the **12** newest.
 
-Fewer than **4** posts in the window: no views or engagement, and screens say "Not enough recent posts". The same limit applies per metric: four videos with hidden likes give views but no engagement.
+Fewer than **5** posts in the window: no views or engagement, and screens say "Not enough recent posts". The same limit applies per metric: five videos with hidden likes give views but no engagement.
 
 ## Formulas
 
@@ -19,9 +19,17 @@ Fewer than **4** posts in the window: no views or engagement, and screens say "N
 | Average views | sum of `views` ÷ number of posts with a view count. For reference; stored as `avg_reel_views` |
 | Viral outlier | a post in the window with `views > 3 × median views`. Listed separately, still counted above |
 | Engagement rate | per post `(likes + comments) ÷ followers × 100`, then the **median** over the window |
+| Engagement by views | per post `(likes + comments) ÷ views × 100`, then the median |
+| View range | 25th to 75th percentile of views in the window: what a typical video gets |
 | Last posted | newest publish date of any post, photos included |
-| Posts a week | posts in the last 90 days ÷ (90 ÷ 7), photos included. If the API's page doesn't reach back 90 days, it divides by the days the page does cover |
+| Posts a week | posts in the last 60 days ÷ (60 ÷ 7), photos included. If the API's page doesn't reach back 60 days, it divides by the days the page does cover |
+| Paid against normal | median views of paid videos and of the rest, over 90 days. Needs 3 of each |
 | Not posting | last posted more than 30 days ago |
+
+## Where each figure comes from
+
+`metrics.basis` records it for every creator: `type` (measured here; creator_reported and estimated elsewhere), `source`, `sampleSize`
+(posts used), `periodStart` and `periodEnd` (oldest and newest post used) and `fetchedAt`. Screens show the type and date beside a figure.
 
 ## Storage
 

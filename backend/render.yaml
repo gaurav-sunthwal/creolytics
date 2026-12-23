@@ -53,3 +53,7 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET  # Webhook URL: https://creolytics-api.onrender.com/webhooks/razorpay
         sync: false
+      - key: WHATSAPP_TOKEN  # WhatsApp alerts stay off until both are set. See docs/whatsapp.md.
+        sync: false
+      - key: WHATSAPP_PHONE_ID
+        sync: false

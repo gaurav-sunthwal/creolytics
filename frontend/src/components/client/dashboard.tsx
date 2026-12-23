@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { AtSign, Bookmark, ChevronRight, LockOpen, MessageSquare, Search, Send } from "lucide-react";
 import { ProfileSearch } from "@/components/marketing/profile-search";
-import { Loaded, PageHeader } from "@/components/page";
+import { Bands, Loaded, PageHeader, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { count } from "@/lib/format";
@@ -49,6 +49,20 @@ function Replies() {
   </Link>;
 }
 
+/** Where every deal in a running campaign stands. Nothing to show until the first offer. */
+function Deals() {
+  const { data } = useCampaigns();
+  const running = data?.filter(c => c.status === "open" || c.status === "private") ?? [];
+  const at = (stage: "offered" | "agreed" | "posted" | "done") => running.reduce((n, c) => n + (c.deals[stage] ?? 0), 0);
+  const parts = [{ label: "In talks", value: at("offered") }, { label: "Agreed", value: at("agreed") }, { label: "Posted", value: at("posted") }, { label: "Done", value: at("done") }];
+  if (!parts.some(p => p.value)) return null;
+  return (
+    <Panel title="Deals in running campaigns" note={count(running.length, "campaign")} actions={<Link href="/app/campaigns" className="focus-ring rounded text-small font-medium text-primary underline-offset-4 hover:underline">All campaigns</Link>}>
+      <div className="px-5 pt-1 pb-6"><Bands parts={parts} /></div>
+    </Panel>
+  );
+}
+
 export function ClientDashboard() {
   const query = useQuery({ queryKey: ["client-dashboard"], queryFn: creatorService.dashboard });
   const actions = useCreatorActions();
@@ -62,6 +76,7 @@ export function ClientDashboard() {
     </PageHeader>
     <div className="@container grid min-w-0 gap-5">
       <Replies />
+      <Deals />
       <Loaded query={query}>{data => <>
         <Activity {...data} />
         <DashboardCreators fresh={data.fresh} rising={data.rising} actions={actions} />

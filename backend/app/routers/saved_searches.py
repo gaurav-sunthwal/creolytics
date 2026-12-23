@@ -18,7 +18,7 @@ Me = Annotated[tuple[Profile, Client], Depends(current_client)]
 
 class SavedSearchIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    filters: dict[str, Any] = Field(max_length=30)  # A Filters object has 16 keys; this caps junk.
+    filters: dict[str, Any] = Field(max_length=40)  # A Filters object has 28 keys; this caps junk.
 
 
 @router.get("", response_model=list[SavedSearchOut])

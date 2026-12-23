@@ -5,12 +5,13 @@ import { useExampleCredit } from "@/hooks/use-example-credit";
 import dynamic from "next/dynamic";
 import { demoQuery, exampleListing, matchesDemo } from "@/lib/discover-demo";
 import { useSearchParams } from "next/navigation";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { Bookmark, ChevronLeft, ChevronRight, LayoutGrid, ListPlus, Rows3, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Columns3, LayoutGrid, ListPlus, Rows3, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { CompareDialog } from "@/components/client/compare";
 import { CreatorCard } from "@/components/client/creator-card";
 import { Checkbox, CreatorTable } from "@/components/client/creator-table";
-import { activeFilters, FilterSheet, QuickFilters } from "@/components/client/filters";
+import { activeFilters, FilterSheet, filterName, QuickFilters } from "@/components/client/filters";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Field } from "@/components/field";
 import { FilterPill } from "@/components/filter-pill";
@@ -25,7 +26,7 @@ import { count } from "@/lib/format";
 import { noFilters, parseQuery } from "@/lib/search";
 import { creatorService } from "@/lib/services/creators";
 import { cn } from "@/lib/utils";
-import type { Filters, Sort } from "@/types";
+import type { ClientCreator, Filters, Sort } from "@/types";
 
 const SampleDrawer = dynamic(() => import("./demo-profile").then(m => m.SampleDrawer));
 const PAGE = 12;
@@ -57,6 +58,13 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
   const example = matchesDemo(f, page) ? sample : undefined;
   const [sheet, setSheet] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [comparing, setComparing] = useState<ClientCreator[]>([]);
+  const queryClient = useQueryClient();
+  // Selections can span pages, so look in every search page already loaded.
+  const compare = () => {
+    const seen = new Map(queryClient.getQueriesData<{ items: ClientCreator[] }>({ queryKey: ["search"] }).flatMap(([, d]) => d?.items ?? []).map((c) => [c.id, c]));
+    setComparing(selected.flatMap((id) => seen.get(id) ?? []).slice(0, 5));
+  };
   const { unlock, unlockingId, openProfile, listMenu, overlays } = useCreatorActions();
   const open = (id: string) => id === sample.id ? setDemoOpen(true) : openProfile(id);
   const purchase = (id: string) => id === sample.id ? setDemoOpen(true) : unlock(id);
@@ -70,6 +78,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
   const quick = [f.category, f.city, f.language, f.maxPrice != null && `Up to ₹${f.maxPrice}`, f.minQuality != null && `Score ${f.minQuality}+`].filter(Boolean);
   const dirty = JSON.stringify(f) !== JSON.stringify(noFilters);
   const total = query.data?.total ?? 0;
+  const widen = query.data?.widen;
   const pages = Math.max(1, Math.ceil(total / PAGE));
 
   return (
@@ -123,7 +132,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
             <div className="mt-2 flex flex-wrap gap-2">
             {saved.map((s) => (
               <span key={s.id} className="flex items-center rounded-full border bg-card">
-                <button className="focus-ring touch-target min-h-8 rounded-full pr-1 pl-3 font-medium hover:text-primary" onClick={() => { setF(s.filters); setText(s.filters.q); setPage(1); }}>{s.name}</button>
+                <button className="focus-ring touch-target min-h-8 rounded-full pr-1 pl-3 font-medium hover:text-primary" onClick={() => { setF({ ...noFilters, ...s.filters }); setText(s.filters.q); setPage(1); }}>{s.name}</button>
                 <button className="focus-ring touch-target flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={`Delete saved search ${s.name}`} onClick={() => removeSearch.run([s.id])}><X className="size-3.5" /></button>
               </span>
             ))}
@@ -144,7 +153,13 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
         <Loaded query={query} skeleton={<TableSkeleton rows={8} />}>
           {({ items }) =>
             !items.length && !example ? (
-              <Empty icon={SearchX} title="No creators match" action={<Button variant="outline" onClick={clear}>Clear filters</Button>}>Remove a filter or widen a range to see more people.</Empty>
+              widen ? (
+                <Empty icon={SearchX} title="No creators match" action={<Button variant="outline" onClick={() => { set({ [widen.field]: noFilters[widen.field] }); if (widen.field === "q") setText(""); }}>Remove {filterName(f, widen.field)}</Button>}>
+                  {filterName(f, widen.field)} rules out the most people. Without it, {count(widen.total, "creator")} match.
+                </Empty>
+              ) : (
+                <Empty icon={SearchX} title="No creators match" action={<Button variant="outline" onClick={clear}>Clear filters</Button>}>Remove a filter or widen a range to see more people.</Empty>
+              )
             ) : view === "table" ? (
               <CreatorTable example={example} creators={items} onOpen={open} onUnlock={purchase} unlockingId={unlockingId} selected={selected} onSelect={setSelected} actions={(c) => listMenu([c.id])} />
             ) : (
@@ -175,12 +190,14 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25, ease }} className="fixed inset-x-0 bottom-5 z-20 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-2 rounded-xl bg-dark py-2 pr-2 pl-4 text-sm text-white shadow-float lg:translate-x-32">
             {count(selected.length, "creator")} selected
             {listMenu(selected, <Button size="sm"><ListPlus /> Add to shortlist</Button>, () => setSelected([]))}
+            {selected.length >= 2 && <Button size="sm" disabled={selected.length > 5} onClick={compare}><Columns3 /> {selected.length > 5 ? "Compare up to 5" : "Compare"}</Button>}
             <Button size="icon-sm" variant="dark" aria-label="Clear selection" onClick={() => setSelected([])}><X /></Button>
           </motion.div>
         )}
       </AnimatePresence>
       {overlays}
       {sheet && <FilterSheet f={f} set={set} total={total} onClear={clear} onClose={() => setSheet(false)} />}
+      {comparing.length > 1 && <CompareDialog creators={comparing} onClose={() => setComparing([])} />}
       {naming && <SaveSearch filters={f} onClose={() => setNaming(false)} />}
     </>
   );

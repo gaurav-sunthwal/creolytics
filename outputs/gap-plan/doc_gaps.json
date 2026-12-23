@@ -1,0 +1,1 @@
+{"title": "Gaps the PDF misses", "description": "Risks and decisions the PDF does not cover, from a review of the plan and the project's notes.", "source": {"kind": "file", "url": "/_blob/0b5c9b6895cf8d61bbb011646d7c34e2", "name": "gaps.json", "format": "json"}, "updated": {"at": "2026-12-22T12:21:09Z", "by": "Claude, from the PDF and a code check"}, "fixed": true}

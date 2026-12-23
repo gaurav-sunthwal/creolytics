@@ -18,11 +18,16 @@ export const demoQuery = {
   staleTime: Infinity,
 };
 
+// "Food" and "Food & cooking" are one category, as on the server.
+const sameCategory = (a: string, b: string) => a.toLowerCase().split(/[\s&,]/)[0] === b.toLowerCase().split(/[\s&,]/)[0];
+
 export function matchesDemo(f: Filters, page: number) {
   if (page !== 1 || f.joined || f.recent || f.clear || f.rising || f.maxFake != null || f.minQuality != null) return false;
+  // The sample has no posts, bio, contacts or brands to match the newer filters.
+  if (f.platform === "youtube" || f.caption || f.bio || f.postedWithin != null || f.hasEmail || f.hasPhone || f.minGrowth != null || f.brand || f.barter) return false;
   const text = [person.name, person.handle, person.category, person.city, ...person.languages].join(" ").toLowerCase();
   return f.q.trim().toLowerCase().split(/\s+/).every(word => text.includes(word))
-    && (!f.category || f.category === person.category)
+    && (!f.category || sameCategory(f.category, person.category))
     && (!f.city || f.city === person.city)
     && (!f.tier || f.tier === CITY_INFO[person.city].tier)
     && (!f.language || person.languages.includes(f.language))

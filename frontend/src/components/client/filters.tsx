@@ -25,7 +25,7 @@ export function useCategories(): string[] {
 
 /** The filters people reach for most, always visible. */
 export function QuickFilters({ f, set }: { f: Filters; set: Set }) {
-  const categories = [...new Set([...useCategories(), "Food"])].sort();
+  const categories = useCategories();
   return (
     <>
       <FilterPill label="Category" value={f.category} options={categories} onChange={(category) => set({ category })} />
@@ -40,6 +40,15 @@ export function QuickFilters({ f, set }: { f: Filters; set: Set }) {
 /** Keeps a custom value from the panel visible in the pill. */
 const withCurrent = (current: number | null, options: { value: string; label: string }[], label: (n: number) => string) =>
   current === null || options.some((o) => o.value === String(current)) ? options : [{ value: String(current), label: label(current) }, ...options];
+
+/** What a filter is called on screen, for the "remove it" hint when nothing matches. */
+export function filterName(f: Filters, field: keyof Filters): string {
+  const quick: Partial<Record<keyof Filters, string>> = {
+    q: `"${f.q}"`, category: f.category, city: f.city, language: f.language,
+    maxPrice: `Under ${inrShort(f.maxPrice ?? 0)}`, minQuality: `Score ${f.minQuality} or higher`,
+  };
+  return quick[field] ?? activeFilters(f).find((c) => field in c.clear)?.label ?? String(field);
+}
 
 /** A short label for each active filter that the quick pills don't show. */
 export function activeFilters(f: Filters): { label: string; clear: Partial<Filters> }[] {
@@ -57,6 +66,16 @@ export function activeFilters(f: Filters): { label: string; clear: Partial<Filte
   add(f.clear, "No warning signs", { clear: false });
   add(f.rising, "Rising", { rising: false });
   add(f.recent, "Verified in 30 days", { recent: false });
+  add(f.platform, f.platform === "youtube" ? "YouTube" : "Instagram", { platform: "" });
+  add(f.caption, `Posts mention "${f.caption}"`, { caption: "" });
+  add(f.bio, `Bio mentions "${f.bio}"`, { bio: "" });
+  add(f.postedWithin, `Posted in ${f.postedWithin} days`, { postedWithin: null });
+  add(f.hasEmail, "Has email", { hasEmail: false });
+  add(f.hasPhone, "Has phone", { hasPhone: false });
+  add(f.minGrowth, `Grew ${f.minGrowth}%+ in 30 days`, { minGrowth: null });
+  add(f.brand, `Worked with ${f.brand}`, { brand: "" });
+  add(f.noBrand, `Never worked with ${f.noBrand}`, { noBrand: "" });
+  add(f.barter, "Accepts barter", { barter: false });
   return out;
 }
 
@@ -76,7 +95,12 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
       </div>
     </fieldset>
   );
-  const toggle = (key: "rising" | "recent" | "clear" | "joined", label: string, note: string) => (
+  const text = (key: "caption" | "bio" | "brand" | "noBrand", label: string, placeholder: string) => (
+    <Field id={key} label={label}>
+      <Input id={key} maxLength={60} placeholder={placeholder} value={f[key]} onChange={(e) => set({ [key]: e.target.value })} />
+    </Field>
+  );
+  const toggle = (key: "rising" | "recent" | "clear" | "joined" | "hasEmail" | "hasPhone" | "barter", label: string, note: string) => (
     <label className="flex cursor-pointer items-start gap-3">
       <input type="checkbox" checked={f[key]} onChange={(e) => set({ [key]: e.target.checked })} className="focus-ring mt-1 size-4 accent-primary" />
       <span><span className="block text-sm font-medium">{label}</span><span className="block text-small text-muted-foreground">{note}</span></span>
@@ -89,6 +113,14 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
         <SheetDescription className="sr-only">Results update as you change each filter</SheetDescription>
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
           <div className="flex flex-wrap gap-2"><QuickFilters f={f} set={set} /></div>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">Platform</legend>
+            <div className="flex flex-wrap gap-2">
+              {([["instagram", "Instagram"], ["youtube", "YouTube"]] as const).map(([v, label]) => (
+                <button key={v} type="button" aria-pressed={f.platform === v} onClick={() => set({ platform: f.platform === v ? "" : v })} className="focus-ring touch-target min-h-9 rounded-full bg-muted px-3.5 text-small font-medium transition-colors hover:bg-muted-hover aria-pressed:bg-secondary aria-pressed:text-primary">{label}</button>
+              ))}
+            </div>
+          </fieldset>
           {choice("tier", "City tier", ["Metro", "Tier 2"])}
           {choice("gender", "Gender", GENDERS)}
           <div className="grid grid-cols-2 gap-4">
@@ -99,11 +131,24 @@ export function FilterSheet({ f, set, total, onClear, onClose }: { f: Filters; s
             {number("minViews", "Video views from", "10000")}
             {number("minEngagement", "Engagement from (%)", "3")}
             {number("minQuality", "Score from", "70", 100)}
+            {number("minGrowth", "30-day growth from (%)", "5")}
+            {number("postedWithin", "Posted in the last (days)", "14", 365)}
+          </div>
+          <div className="grid gap-4">
+            {text("caption", "Words or #hashtag in their posts", "#skincare")}
+            {text("bio", "Words in their bio", "dermatologist")}
+            <div className="grid grid-cols-2 gap-4">
+              {text("brand", "Worked with brand", "Nykaa")}
+              {text("noBrand", "Never worked with", "Mamaearth")}
+            </div>
           </div>
           {toggle("joined", "Takes offers here", "Creators who joined themselves. You can send them an offer and agree a price here")}
           {toggle("clear", "No warning signs", "No marks of bought followers, likes or views")}
           {toggle("rising", "Rising creators only", "Grew 8% or more in the last 30 days")}
           {toggle("recent", "Verified in the last 30 days", "Rates and contact checked recently")}
+          {toggle("hasEmail", "Has an email", "We hold an email for them. It shows after an unlock")}
+          {toggle("hasPhone", "Has a phone number", "We hold a phone or WhatsApp number. It shows after an unlock")}
+          {toggle("barter", "Accepts barter", "Their posts show gifted or barter work")}
         </div>
         <div className="flex gap-2 border-t p-5"><Button variant="outline" onClick={onClear}>Clear all</Button><Button className="flex-1" onClick={onClose}>Show {total} {total === 1 ? "creator" : "creators"}</Button></div>
       </SheetContent>

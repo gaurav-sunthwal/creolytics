@@ -143,10 +143,11 @@ def _schema() -> dict:
     return {"type": "OBJECT", "properties": fields, "required": list(fields)}
 
 
-def classify(p: PublicProfile, categories: list[str]) -> Answer:
+def ask(prompt: str, schema: dict, max_tokens: int = 4096) -> tuple[str | None, str, tuple[int, int]]:
+    """(the model's JSON text or None, the model that answered, (input, output) tokens)."""
     body = {
-        "contents": [{"role": "user", "parts": [{"text": build_prompt(p, categories)}]}],
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 4096, "responseMimeType": "application/json", "responseSchema": _schema()},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens, "responseMimeType": "application/json", "responseSchema": schema},
     }
     data, used_model = {}, ""
     for used_model in dict.fromkeys((model(), FALLBACK_MODEL)):  # One model is often "in high demand" while the other answers.
@@ -160,8 +161,16 @@ def classify(p: PublicProfile, categories: list[str]) -> Answer:
     used = data.get("usageMetadata", {})
     tokens = used.get("promptTokenCount", 0), used.get("candidatesTokenCount", 0) + used.get("thoughtsTokenCount", 0)
     try:
-        result = Classification.model_validate_json(data["candidates"][0]["content"]["parts"][0]["text"])
-    except (KeyError, IndexError, ValidationError):
+        return data["candidates"][0]["content"]["parts"][0]["text"], used_model, tokens
+    except (KeyError, IndexError, TypeError):
+        return None, used_model, tokens
+
+
+def classify(p: PublicProfile, categories: list[str]) -> Answer:
+    text, used_model, tokens = ask(build_prompt(p, categories), _schema())
+    try:
+        result = Classification.model_validate_json(text or "")
+    except ValidationError:
         return Answer(None, *tokens)
     # Only names from the admin's list count; anything else is treated as unclear.
     result.category = result.category if result.category in categories else ""

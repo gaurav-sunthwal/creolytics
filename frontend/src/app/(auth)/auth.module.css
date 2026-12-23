@@ -1,4 +1,5 @@
 .scene:global(.marketing) {
+  --ring: #c9efc3;
   background-color: #092f29;
   color: #fafbf3;
   isolation: isolate;
@@ -37,6 +38,7 @@
   box-shadow: 0 28px 64px -24px #00150f88;
 }
 .card {
+  --ring: #2f594b;
   padding: clamp(20px, 4vw, 38px);
   background: #fff;
   border-radius: 23px;

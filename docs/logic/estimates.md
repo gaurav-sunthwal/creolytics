@@ -38,3 +38,16 @@ checked only against upGrowth's reel, story and post bundle (1.6 to 2 times the 
 
 The price data is five rows, so a lookup gives the same answer for free. Embeddings would add a paid call and a vector index per creator.
 Once about 30 creators per category have real rates, use the median of similar creators in our own database instead of this table.
+
+## Paid posts
+
+Code: `paid_confidence` in `backend/app/estimate.py`. Strongest evidence first:
+
+| Evidence | Confidence |
+| --- | --- |
+| The platform's own paid-partnership label | 1.0 (not in the data Business Discovery gives us) |
+| `#ad`, `#sponsored`, `#paidpartnership`, `#collab`, "paid partnership", "sponsored by" or "in partnership with", with a brand tag | 0.8 |
+| The same words without a tag, or a brand tag with a discount code or a "link in bio" offer | 0.5 |
+| A brand tag alone: a mention, never paid | 0.2 |
+
+A post counts as paid only at 0.8 or more. Each stored post keeps its confidence (`paid`). Corrections by creators and admins are still to come.

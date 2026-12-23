@@ -1,132 +1,72 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { useInView } from "motion/react";
+import { Pause, Play } from "lucide-react";
+import { medianViews, tableSamples, type Sample } from "@/components/marketing/samples";
+import { useMedia, useStill } from "@/components/motion";
 import { Button } from "@/components/ui/button";
-import { useStill } from "@/components/motion";
-import { FlowPath, FlowScene, useFlowRunning } from "./flow";
-import { tableSamples } from "./samples";
-import styles from "./creator-browser.module.css";
+import { inr, maskName, num, pct } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-// Each point lies on one of the tracks in the 1440 × 520 viewBox.
-const points = [
-  { id: "isha", x: 220, y: 176, size: 132 },
-  { id: "arnav", x: 1175, y: 351, size: 112 },
-  { id: "vidhi", x: 110, y: 384, size: 76 },
-  { id: "pihu", x: 1322, y: 119, size: 82 },
-  { id: "jai", x: 334, y: 390, size: 89 },
-  { id: "nitara", x: 1190, y: 131, size: 107 },
-  { id: "neel", x: 75, y: 99, size: 59 },
-  { id: "aarohi", x: 1361, y: 307, size: 69 },
-].map(point => ({ ...point, category: tableSamples.find(row => row.id === point.id)!.category }));
+// Reels are Mixkit stock clips (free licence, no credit required) in public/videos/creators.
+const shown = ["Fashion", "Food", "Fitness", "Beauty", "Tech", "Travel"].map((n) => tableSamples.find((c) => c.category === n)!);
 
-// Each path ends behind a portrait. Signals arrive in staggered pairs on either side.
-const tracks = [
-  "M-30 41 Q34 45 75 99 T220 176",
-  "M1490 224 Q1436 220 1361 307 T1175 351",
-  "M390 -24 C140 27 288 284 110 384",
-  "M1150 -30 Q1250 9 1322 119",
-  "M-36 472 C84 456 164 347 334 390",
-  "M1460 70 C1380 175 1268 211 1190 131",
-  "M330 556 C60 434 0 253 75 99",
-  "M1030 552 C1190 511 1324 453 1361 307",
-];
-const mobileTracks = [
-  "M-10 114 Q80 66 200 60",
-  "M245 -8 Q151 5 124 69",
-  "M410 102 Q357 47 276 69",
-  "M-20 4 Q42 4 56 86",
-  "M400 16 Q397 68 344 86",
-];
-
-function Connections({ mobile = false }: { mobile?: boolean }) {
-  return (
-    <svg aria-hidden viewBox={mobile ? "0 0 400 160" : "0 0 1440 520"} preserveAspectRatio="none"
-      className={mobile ? styles.mobileLines : styles.lines}>
-      {(mobile ? mobileTracks : tracks).map((d, i) => (
-        <g key={d}>
-          <path d={d} fill="none" stroke="currentColor" strokeOpacity=".26" />
-          <FlowPath d={d} delay={-i * .74} duration={4.8} length={.11} width={mobile ? 1.8 : 2.6} className={styles.spark} />
-        </g>
-      ))}
-      {!mobile && [[102,316],[232,458],[1355,214],[1092,418],[1098,72],[1242,297],[305,411],[153,310]].map(([cx,cy],i) =>
-        <circle key={cx} cx={cx} cy={cy} r={i % 3 === 0 ? 4 : 2.3} fill="currentColor" opacity={i % 3 === 0 ? .8 : .45} />)}
-    </svg>
-  );
-}
-
-type Props = { onSelect: (category: string) => void };
-
-export function CreatorBrowser(props: Props) {
-  return (
-    <FlowScene label="creator network" className={styles.network}>
-      <Network {...props} />
-    </FlowScene>
-  );
-}
-
-function Network({ onSelect }: Props) {
-  const stage = useRef<HTMLDivElement>(null);
-  const [hovered, setHovered] = useState("");
+/**
+ * One example creator per niche, as a client sees it before unlocking. Side by side on wide screens: one is open and its reel plays,
+ * then the next opens. Pointing at one opens it and holds it there. On phones they are cards to swipe, and the one in view plays.
+ */
+export function CreatorBrowser({ children }: { children: React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const inView = useInView(root, { amount: 0.4 });
   const still = useStill();
-  const running = useFlowRunning();
-  const [spotlight, setSpotlight] = useState(0);
-  // The general headline gets the first beat. Hover or keyboard focus takes priority.
-  useEffect(() => {
-    if (!running || still || hovered) return;
-    const timer = setTimeout(() => {
-      const last = window.matchMedia("(width < 48rem)").matches ? 5 : points.length - 1;
-      setSpotlight(spotlight >= last ? 0 : spotlight + 1);
-    }, spotlight ? 2900 : 3900);
-    return () => clearTimeout(timer);
-  }, [running, still, hovered, spotlight]);
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const x = useSpring(pointerX, { stiffness: 90, damping: 19 });
-  const y = useSpring(pointerY, { stiffness: 90, damping: 19 });
-  const { scrollYProgress } = useScroll({ target: stage, offset: ["start start", "end start"] });
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.24]);
-  const opacity = useTransform(scrollYProgress, [0, 0.85], [1, 0]);
-  const featured = hovered || (!still && spotlight ? points[spotlight - 1].id : "");
-
+  const wide = useMedia("(min-width: 64rem)");
+  const [open, setOpen] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
+  const playing = !paused && !still;
   return (
-    <div ref={stage} className={styles.stage}
-      onPointerMove={event => {
-        if (still || event.pointerType !== "mouse") return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        pointerX.set((event.clientX - bounds.left - bounds.width / 2) * .016);
-        pointerY.set((event.clientY - bounds.top - bounds.height / 2) * .032);
-      }}
-      onPointerLeave={() => { pointerX.set(0); pointerY.set(0); }}>
-      <motion.div className={styles.sky} style={still ? undefined : { x, y, scale, opacity }}>
-        <Connections />
-        <Connections mobile />
-        {points.map(({ id, category, x, y, size }, i) => (
-          <button key={id} type="button" aria-label={`Show ${category} creator examples`} aria-controls="profile"
-            data-featured={featured === id} className={styles.portrait} style={{ "--x": x / 14.4 + "%", "--y": y / 5.2 + "%", "--size": size / 14.4 + "%", "--i": i, "--arrival": (3.65 - i * .74) + "s" } as React.CSSProperties}
-            onFocus={() => setHovered(id)} onBlur={() => setHovered("")}
-            onPointerEnter={e => { if (e.pointerType === "mouse") setHovered(id); }} onPointerLeave={() => setHovered("")}
-            onClick={() => { setHovered(""); onSelect(category); }}>
-            <Image src={`/portraits/${id}.webp`} width={360} height={360} alt="" loading="eager" unoptimized />
-            <span>{category} <ArrowDown size={12} /></span>
-          </button>
-        ))}
-      </motion.div>
-      <div className={styles.intro}>
-        <h1 id="home-title">
-          <span className={styles.line}>Stop <span className={styles.word}><em>Guessing.</em></span></span>
-          <span className={styles.line}>Scale Your Influencer Campaigns</span>
-          <span className={styles.line}>with Real Insights.</span>
-        </h1>
-        <p>Discover vetted creators, inspect deep audience analytics, and manage your entire outreach and campaign pipeline from one platform.</p>
-        <div className={styles.actions}>
-          <Button asChild size="lg"><a href="#profile" onClick={() => onSelect("")}>Explore creators<ArrowDown /></a></Button>
-          <Button asChild variant="outline" size="lg"><Link href="/book-demo">Book a demo<ArrowUpRight /></Link></Button>
-        </div>
+    <div ref={root}>
+      <div className="wrap reveal flex items-end justify-between gap-8">
+        <div className="flex-1 lg:grid lg:grid-cols-[1.25fr_1fr] lg:items-end lg:gap-12">{children}</div>
+        <Button variant="outline" size="icon" aria-label={paused ? "Play the reels" : "Pause the reels"} onClick={() => setPaused(!paused)} className="motion-reduce:hidden">{paused ? <Play /> : <Pause />}</Button>
       </div>
+      <ul onPointerLeave={() => setHeld(false)} onBlur={() => setHeld(false)} className="wrap no-scrollbar mt-10 flex snap-x gap-3 overflow-x-auto [scroll-padding-inline:1rem] sm:[scroll-padding-inline:1.5rem] lg:h-[500px] lg:overflow-visible">
+        {shown.map((c, i) => (
+          <Panel key={c.id} c={c} open={open === i} wide={wide} playing={playing && inView} held={held}
+            onOpen={() => { setOpen(i); setHeld(true); }} onEnd={() => setOpen((i + 1) % shown.length)} timed={!still} />
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function Panel({ c, open, wide, playing, held, timed, onOpen, onEnd }: { c: Sample; open: boolean; wide: boolean; playing: boolean; held: boolean; timed: boolean; onOpen: () => void; onEnd: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const centred = useInView(ref, { amount: 0.85 });
+  const [ready, setReady] = useState(false);
+  const file = `/videos/creators/${c.category.toLowerCase()}`;
+  const stats = [["Followers", num(c.followers)], ["Engagement", pct(c.engagement)], ["Median views", num(medianViews(c))], ["Per reel", inr(c.price)]];
+  return (
+    <li ref={ref} className={cn("group relative h-[440px] w-[80vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-2xl bg-raised text-white transition-[flex-grow] duration-700 ease-out lg:h-full lg:w-auto lg:max-w-none lg:min-w-0 lg:shrink lg:basis-0", open ? "lg:grow-[4]" : "lg:grow")}>
+      {/* As wide as the open panel, so opening uncovers the picture instead of stretching it. */}
+      <div className="absolute inset-y-0 left-1/2 w-full -translate-x-1/2 lg:w-[540px]">
+        <Image src={`${file}.jpg`} alt="" fill sizes="540px" className="object-cover" />
+        {playing && (wide ? open : centred) && <video src={`${file}.mp4`} autoPlay muted loop playsInline aria-hidden onPlaying={() => setReady(true)} onEmptied={() => setReady(false)} className={cn("absolute inset-0 size-full object-cover transition-opacity duration-500", !ready && "opacity-0")} />}
+      </div>
+      <div aria-hidden className={cn("absolute inset-0 bg-linear-to-t from-deep/95 via-deep/20 via-50% to-transparent transition-colors duration-500", !open && "lg:bg-deep/25 lg:group-hover:bg-transparent")} />
+      <span className={cn("absolute bottom-6 left-1/2 -translate-x-1/2 rotate-180 text-lg font-medium transition-opacity duration-300 [writing-mode:vertical-rl] max-lg:hidden", open && "opacity-0")} aria-hidden>{c.category}</span>
+      <div className={cn("absolute bottom-0 left-0 w-full p-5 transition-opacity lg:w-[440px] lg:p-7", open ? "duration-500 lg:delay-200" : "duration-150 lg:opacity-0")}>
+        <p className="text-small text-white/80">{c.category}, {c.city}</p>
+        <h3 className="mt-0.5 text-2xl lg:text-3xl">{maskName(c.name)}</h3>
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/20 pt-4 text-small lg:grid-cols-4">
+          {stats.map(([k, v]) => <div key={k}><dt className="text-white/75">{k}</dt><dd className="figures mt-0.5 text-base font-medium">{v}</dd></div>)}
+        </dl>
+      </div>
+      <button type="button" aria-pressed={open} aria-label={`Show the ${c.category.toLowerCase()} creator`} onClick={onOpen} onFocus={onOpen} onPointerEnter={(e) => e.pointerType === "mouse" && onOpen()} className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-white/70 focus-visible:ring-inset max-lg:hidden" />
+      {/* The line along the bottom is the timer: when it is full, the next one opens. */}
+      {open && timed && <span aria-hidden onAnimationEnd={onEnd} style={{ animationPlayState: playing && !held ? "running" : "paused" }} className="absolute inset-x-0 bottom-0 h-1 origin-left animate-[grow-x_6s_linear_both] bg-white/80 max-lg:hidden" />}
+    </li>
   );
 }
