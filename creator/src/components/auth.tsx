@@ -26,6 +26,12 @@ const GoogleMark = () => (
   </svg>
 );
 
+/** The page they were sent to log in from, such as a chat opened from WhatsApp. Only our own pages. */
+function nextPage() {
+  const next = new URLSearchParams(location.search).get("next");
+  return next && /^\/(messages|campaigns|deals)\b/.test(next) ? next : "/home";
+}
+
 /** Sign up and log in are one form: only the words and the name field differ. */
 export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const router = useRouter();
@@ -34,7 +40,7 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const signup = mode === "signup";
-  const open = (me: Me) => { queries.setQueryData(["session"], me); router.push("/home"); };
+  const open = (me: Me) => { queries.setQueryData(["session"], me); router.push(nextPage()); };
   const google = useMutation({ mutationFn: withGoogle, onSuccess: open });
   const email = useMutation({ mutationFn: () => (signup ? signUp(f.name.trim(), f.email.trim(), f.password) : logIn(f.email.trim(), f.password)), onSuccess: open });
   const error = google.error ?? email.error;

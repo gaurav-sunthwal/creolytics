@@ -12,6 +12,7 @@
   --font-mono: var(--font-numbers);
   --color-hero: #2f594b;
   --color-subtle: var(--subtle);
+  --color-rail: var(--rail);
   --color-body: var(--body);
   --color-primary-hover: var(--primary-hover);
   --color-destructive-soft: var(--destructive-soft);
@@ -31,6 +32,7 @@
   --color-border-strong: var(--border-strong);
   --color-raised: var(--raised);
   --animate-nod: nod 0.7s ease-in-out;
+  --animate-bands: bands 0.9s var(--ease-out);
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: var(--radius);
@@ -75,6 +77,8 @@
 :root {
   --background: #ffffff;
   --subtle: #f8f7f3;
+  /* The sidebar: a light tint of the homepage's mist. */
+  --rail: #e8f0ea;
   --foreground: #141816;
   --body: #4b524e;
   --card: #ffffff;
@@ -137,6 +141,11 @@
   }
 }
 
+@keyframes bands {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 @keyframes page-in {
   from {
     opacity: 0;

@@ -23,6 +23,7 @@ os.environ.update(
     BLIND_INDEX_KEY=base64.b64encode(os.urandom(32)).decode(),
     DEV_AUTH="1",
     CORS_ORIGINS="http://test",
+    WHATSAPP_TOKEN="",  # Set and empty, so real keys in .env can't send anything from a test.
 )
 os.environ.pop("META_ACCESS_TOKEN", None)
 os.environ.pop("META_IG_USER_ID", None)

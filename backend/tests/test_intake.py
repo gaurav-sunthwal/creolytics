@@ -167,7 +167,7 @@ def test_llm_stops_at_cap(outside):
     with SessionLocal() as db:
         spent = intake.llm_spent(db)
     cost = (1000 * 30 + 200 * 150) / 1_000_000
-    settings(llm={"monthlyCapInr": spent + cost * 2})
+    settings(llm={"monthlyCapInr": spent + cost * 1.5})  # Between two calls, so float rounding can't decide the result.
     outside.llm_calls.clear()
     handles = [new() for _ in range(4)]
     assert [submit(h)["result"] for h in handles] == ["saved", "saved", "review", "review"]

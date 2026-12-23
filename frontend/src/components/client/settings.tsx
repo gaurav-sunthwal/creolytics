@@ -13,6 +13,7 @@ import { TeamCredits } from "@/components/client/team-credits";
 import { Chip } from "@/components/badges";
 import { Field } from "@/components/field";
 import { Loaded, PageHeader, Panel } from "@/components/page";
+import { WhatsappAlerts } from "@/components/whatsapp-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
@@ -32,6 +33,7 @@ export function ClientSettings() {
             <Profile key={`${client.company} ${me?.phone}`} client={client} phone={me?.phone ?? ""} />
             <Team client={client} members={members} />
             <TeamCredits />
+            <WhatsappAlerts what="Get a message when a creator applies, answers an offer, sends a post or writes to you. For you only, not your team." />
           </div>
         )}
       </Loaded>

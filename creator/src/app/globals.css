@@ -11,6 +11,7 @@
   --font-heading: var(--font-display), var(--font-body);
   --font-mono: var(--font-numbers);
   --color-subtle: var(--subtle);
+  --color-rail: var(--rail);
   --color-body: var(--body);
   --color-primary-hover: var(--primary-hover);
   --color-destructive-soft: var(--destructive-soft);
@@ -32,6 +33,7 @@
   --animate-shimmer: shimmer 6s linear infinite;
   --animate-flow: flow 2.6s ease-in infinite;
   --animate-nod: nod 0.7s ease-in-out;
+  --animate-bands: bands 0.9s var(--ease-out);
   --animate-blink: blink 1s ease-in-out infinite;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -75,6 +77,8 @@
 :root {
   --background: #ffffff;
   --subtle: #f8f7f3;
+  /* The sidebar: a light tint of the homepage's mist. */
+  --rail: #e8f0ea;
   --foreground: #141816;
   --body: #4b524e;
   --card: #ffffff;
@@ -144,6 +148,11 @@
   }
 }
 
+@keyframes bands {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 @keyframes page-in {
   from {
     opacity: 0;

@@ -41,6 +41,7 @@ class Profile(Base):
     status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")  # active | suspended
     last_seen_at: Mapped[datetime | None] = mapped_column(Now)  # For the idle timeout; written at most once a minute.
     last_auth_at: Mapped[datetime | None] = mapped_column(Now)  # Firebase auth_time of the last sign-in we saw.
+    whatsapp: Mapped[str | None] = mapped_column(String(20))  # Where their alerts go, as +91 and ten digits. Null: they haven't turned them on.
 
 
 class Member(Base):
@@ -394,6 +395,22 @@ class DealMessage(Base):
     by: Mapped[str] = mapped_column(String(10))  # brand | creator
     event: Mapped[str | None] = mapped_column(String(200))
     text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
+
+
+class WhatsappAlert(Base):
+    """One WhatsApp message to one person (app.whatsapp). The number isn't kept here, so turning alerts off stops waiting ones too."""
+
+    __tablename__ = "whatsapp_alerts"
+    __table_args__ = (Index("ix_whatsapp_alerts_queued", "id", postgresql_where=text("status = 'queued'")),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    uid: Mapped[str] = mapped_column(String(128), index=True)
+    template: Mapped[str] = mapped_column(String(40))
+    ref: Mapped[str] = mapped_column(String(40), index=True)  # The deal or campaign it is about, and the end of its link.
+    params: Mapped[list[str]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(10), default="queued", server_default="queued")  # queued | sent (Meta took it) | failed | skipped
+    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error: Mapped[str | None] = mapped_column(String(300))
     at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
 

@@ -1,0 +1,225 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.gp{display:grid;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans)}
+.gp h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0}
+.gp h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs)}
+.gp-lede{max-width:68ch;margin:var(--cds-gap-sm) 0 0;color:var(--color-fg-muted)}
+.gp-sub{margin:0 0 var(--cds-gap-md);color:var(--color-fg-muted);max-width:68ch}
+.gp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--cds-gap-md)}
+.gp-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.gp-kpi span{display:block;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.gp-kpi b{display:block;font-family:var(--font-anthropic-serif);font-weight:400;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums;min-height:44px}
+.gp-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.gp-bars{display:grid;gap:10px;min-height:280px}
+.gp-row{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 36px;gap:12px;align-items:center}
+.gp-row .lab{font-size:var(--cds-font-size-caption)}
+.gp-row .lab small{display:block;color:var(--color-fg-muted)}
+.gp-track{display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--color-bg)}
+.gp-track i{display:block;height:100%}
+.gp-row .n{font-variant-numeric:tabular-nums;text-align:right;color:var(--color-fg-muted)}
+.gp-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:var(--cds-gap-md);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.gp-tools{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);margin-bottom:var(--cds-gap-md)}
+.gp-tools label{display:grid;gap:4px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.gp-wrap{overflow-x:auto}
+.gp table{width:100%;border-collapse:collapse;font-size:var(--cds-font-size-body)}
+.gp th{text-align:left;font-weight:var(--cds-font-weight-medium);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);padding:8px 10px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+.gp td{padding:10px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.gp td.id{font-variant-numeric:tabular-nums;color:var(--color-fg-muted);white-space:nowrap}
+.gp td.st{white-space:nowrap}
+.gp .muted{color:var(--color-fg-muted)}
+.gp-gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--cds-gap-md);list-style:none;margin:0;padding:0}
+.gp-gaps h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 6px}
+.gp-gaps p{margin:0 0 8px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.gp-gaps p.act{color:var(--color-fg);margin:0}
+.gp details{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+@media (max-width:600px){.gp-plan thead{display:none}.gp-plan tr{display:grid;padding-block:8px;border-bottom:1px solid var(--color-border-line)}.gp-plan td{border:0;padding:3px 0}}
+@media print{.gp-tools{display:none}}
+</style>
+
+<div class="gp">
+  <header id="top">
+    <h1>Creolytics vs Qoruz: gap plan</h1>
+    <p class="gp-lede">Of <b data-draw="total" data-source="totals" data-field="total">—</b> items in the plan, <b data-draw="built" data-source="totals" data-field="built">—</b> are built and waiting to go live, <b data-draw="partly" data-source="totals" data-field="partly">—</b> are partly built and <b data-draw="notStarted" data-source="totals" data-field="notStarted">—</b> have not started. The biggest gap is still data: Discover has 16 live creators.</p>
+  </header>
+
+  <section class="gp-kpis" id="kpis" data-embeddable>
+    <div class="gp-card gp-kpi"><span><i class="gp-dot" style="background:var(--color-ok)"></i>Done</span><b data-draw="k-done" data-source="totals" data-field="done" class="dash-skeleton">—</b></div>
+    <div class="gp-card gp-kpi"><span><i class="gp-dot gp-built"></i>Built, not live</span><b data-draw="k-built" data-source="totals" data-field="built" class="dash-skeleton">—</b></div>
+    <div class="gp-card gp-kpi"><span><i class="gp-dot" style="background:var(--color-warn)"></i>Partly built</span><b data-draw="k-partly" data-source="totals" data-field="partly" class="dash-skeleton">—</b></div>
+    <div class="gp-card gp-kpi"><span><i class="gp-dot" style="background:var(--cds-chart-muted)"></i>Not started</span><b data-draw="k-not" data-source="totals" data-field="notStarted" class="dash-skeleton">—</b></div>
+    <div class="gp-card gp-kpi"><span><i class="gp-dot" style="background:var(--color-bad)"></i>Blocked outside our control</span><b data-draw="k-blocked" data-source="totals" data-field="blocked" class="dash-skeleton">—</b></div>
+  </section>
+
+  <section class="gp-card" id="phases" data-embeddable>
+    <h2>Progress by phase</h2>
+    <p class="gp-sub">Each phase in the PDF's build order, with how many of its items are done, partly built or not started.</p>
+    <div class="gp-bars" data-draw="phases" data-source="byPhase" role="img" aria-label="Items per phase by status"></div>
+    <div class="gp-legend">
+      <span><i class="gp-dot" style="background:var(--color-ok)"></i>Done</span>
+      <span><i class="gp-dot gp-built"></i>Built, not live</span>
+      <span><i class="gp-dot" style="background:var(--color-warn)"></i>Partly built</span>
+      <span><i class="gp-dot" style="background:var(--cds-chart-muted)"></i>Not started</span>
+      <span><i class="gp-dot" style="background:var(--color-bad)"></i>Blocked</span>
+    </div>
+  </section>
+
+  <section id="plan">
+    <h2>Every item, what exists today and the next step</h2>
+    <p class="gp-sub">"Today" was checked against the code on 22 Dec 2026, not only against the client screens the PDF saw. "Needs" names what must come first.</p>
+    <div class="gp-tools">
+      <label for="f-phase">Phase
+        <select id="f-phase" class="dash-select">
+          <option value="">All phases</option>
+          <option>Phase 0</option><option>Phase 1</option><option>Phase 2</option><option>Phase 3</option>
+          <option>Phase 4</option><option>Phase 5</option><option>Phase 6</option><option>Phase 7</option><option>Rules</option>
+        </select>
+      </label>
+      <label for="f-status">Status
+        <select id="f-status" class="dash-select">
+          <option value="">All statuses</option>
+          <option>Done</option><option>Built, not live</option><option>Partly built</option><option>Not started</option><option>Blocked</option>
+        </select>
+      </label>
+    </div>
+    <div class="gp-wrap">
+      <table class="gp-plan" data-source="plan" data-row-key="id">
+        <thead><tr>
+          <th data-field="id">#</th><th data-field="feature">Item</th><th data-field="status">Status</th>
+          <th data-field="today">Today</th><th data-field="next">Next step</th><th data-field="needs">Needs</th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="missed" data-embeddable>
+    <h2>Gaps the PDF does not cover</h2>
+    <p class="gp-sub">These decide whether the plan can run at all. Most need a decision from you or the founder, not code.</p>
+    <ul class="gp-gaps" data-draw="gaps" data-source="gaps"></ul>
+  </section>
+
+  <details>
+    <summary>What the statuses mean</summary>
+    <p>Done: live and tested. Built, not live: finished and tested, waiting to be deployed. Partly built: some of it exists in the code or on a portal, but not what the PDF asks for. Not started: nothing in the code. Blocked: waiting on an outside party, such as a payment partner.</p>
+  </details>
+</div>
+
+<script>
+{
+  const C = {'Done': 'var(--color-ok)', 'Built, not live': dash.colors[0], 'Partly built': 'var(--color-warn)', 'Not started': 'var(--cds-chart-muted)', 'Blocked': 'var(--color-bad)'};
+  const ORDER = ['Phase 0', 'Phase 1', 'Phase 2', 'Phase 3', 'Phase 4', 'Phase 5', 'Phase 6', 'Phase 7', 'Rules'];
+  const NAMES = {'Phase 0': 'Fix what is broken', 'Phase 1': 'Data foundation', 'Phase 2': 'Profile, filters, compare', 'Phase 3': 'Campaign tracking', 'Phase 4': 'Planning, fit, CRM', 'Phase 5': 'AI scout and reading', 'Phase 6': 'Ideas, trends, rivals', 'Phase 7': 'Our edge', 'Rules': 'Rules for every feature'};
+
+  dash.calc('totals', {
+    title: 'Items by status',
+    description: 'Counts plan items in each status.',
+    inputs: ['plan'],
+    fn: (plan) => [{
+      total: plan.length,
+      done: plan.filter((r) => r.status === 'Done').length,
+      built: plan.filter((r) => r.status === 'Built, not live').length,
+      partly: plan.filter((r) => r.status === 'Partly built').length,
+      notStarted: plan.filter((r) => r.status === 'Not started').length,
+      blocked: plan.filter((r) => r.status === 'Blocked').length,
+    }],
+  });
+
+  dash.calc('byPhase', {
+    title: 'Items per phase by status',
+    description: 'Counts plan items in each phase and status.',
+    inputs: ['plan'],
+    fn: (plan) => ['Phase 0', 'Phase 1', 'Phase 2', 'Phase 3', 'Phase 4', 'Phase 5', 'Phase 6', 'Phase 7', 'Rules']
+      .map((phase) => {
+        const p = plan.filter((r) => r.phase === phase);
+        return {phase, total: p.length, done: p.filter((r) => r.status === 'Done').length, built: p.filter((r) => r.status === 'Built, not live').length, partly: p.filter((r) => r.status === 'Partly built').length, notStarted: p.filter((r) => r.status === 'Not started').length, blocked: p.filter((r) => r.status === 'Blocked').length};
+      })
+      .filter((r) => r.total),
+  });
+
+  for (const d of document.querySelectorAll('.gp-built')) d.style.background = C['Built, not live'];
+
+  const num = (field) => (el) => {
+    const t = dash.data('totals');
+    if (t.status !== 'loading') el.classList.remove('dash-skeleton');
+    el.textContent = t.status === 'ok' && t.data[0] ? String(t.data[0][field]) : '—';
+  };
+  dash.draw('total', num('total'));
+  dash.draw('partly', num('partly'));
+  dash.draw('notStarted', num('notStarted'));
+  dash.draw('k-done', num('done'));
+  dash.draw('k-built', num('built'));
+  dash.draw('built', num('built'));
+  dash.draw('k-partly', num('partly'));
+  dash.draw('k-not', num('notStarted'));
+  dash.draw('k-blocked', num('blocked'));
+
+  dash.draw('phases', (el) => {
+    const d = dash.data('byPhase');
+    el.replaceChildren();
+    if (d.status === 'error') { el.textContent = 'The plan file did not load.'; return; }
+    if (d.status !== 'ok' || !d.data) return;
+    const max = Math.max(...d.data.map((r) => r.total));
+    for (const r of d.data) {
+      const row = document.createElement('div'); row.className = 'gp-row';
+      row.dataset.source = 'byPhase'; row.dataset.where = 'phase=' + encodeURIComponent(r.phase);
+      const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = r.phase;
+      const sm = document.createElement('small'); sm.textContent = NAMES[r.phase] || ''; lab.append(sm);
+      const track = document.createElement('div'); track.className = 'gp-track';
+      track.style.width = (r.total / max * 100) + '%';
+      for (const [k, s] of [['done', 'Done'], ['built', 'Built, not live'], ['partly', 'Partly built'], ['notStarted', 'Not started'], ['blocked', 'Blocked']]) {
+        if (!r[k]) continue;
+        const i = document.createElement('i'); i.style.width = (r[k] / r.total * 100) + '%'; i.style.background = C[s];
+        i.title = `${s}: ${r[k]}`; track.append(i);
+      }
+      const n = document.createElement('div'); n.className = 'n'; n.textContent = String(r.total);
+      n.dataset.field = 'total';
+      row.append(lab, track, n); el.append(row);
+    }
+  });
+
+  const filt = {phase: '', status: ''};
+  for (const [id, key] of [['f-phase', 'phase'], ['f-status', 'status']]) {
+    for (const sel of document.querySelectorAll('#' + id)) sel.addEventListener('change', () => { filt[key] = sel.value; dash.draw('rows'); });
+  }
+
+  dash.draw('rows', (tb) => {
+    const d = dash.data('plan');
+    tb.replaceChildren();
+    const msg = (t) => { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 6; td.className = 'muted'; td.textContent = t; };
+    if (d.status === 'error') return msg('The plan file did not load.');
+    if (d.status !== 'ok') return;
+    const rows = d.data.filter((r) => (!filt.phase || r.phase === filt.phase) && (!filt.status || r.status === filt.status))
+      .sort((a, b) => ORDER.indexOf(a.phase) - ORDER.indexOf(b.phase));
+    if (!rows.length) return msg('No items match these filters.');
+    for (const r of rows) {
+      const tr = tb.insertRow(); tr.dataset.key = r.id;
+      const add = (txt, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = txt || ''; return td; };
+      add(r.id, 'id');
+      const f = add(r.feature); const ph = document.createElement('div'); ph.className = 'muted'; ph.textContent = r.phase + ' · ' + r.group; f.append(ph);
+      const st = add('', 'st'); const dot = document.createElement('i'); dot.className = 'gp-dot'; dot.style.background = C[r.status] || 'var(--cds-chart-muted)'; st.append(dot, document.createTextNode(r.status));
+      add(r.today, 'muted'); add(r.next); add(r.needs || '—', 'muted');
+    }
+  });
+
+  dash.draw('gaps', (ul) => {
+    const d = dash.data('gaps');
+    ul.replaceChildren();
+    if (d.status === 'error') { ul.textContent = 'The gaps file did not load.'; return; }
+    if (d.status !== 'ok') return;
+    for (const g of d.data) {
+      const li = document.createElement('li'); li.className = 'gp-card';
+      li.dataset.source = 'gaps'; li.dataset.where = 'id=' + encodeURIComponent(g.id);
+      const h = document.createElement('h3'); h.textContent = g.gap;
+      const p = document.createElement('p'); p.textContent = g.why;
+      const a = document.createElement('p'); a.className = 'act'; a.textContent = 'Do: ' + g.action;
+      li.append(h, p, a); ul.append(li);
+    }
+  });
+
+  addEventListener('claude:export', (e) => {
+    const d = dash.data('plan');
+    if (d.status === 'ok') e.detail.setRows('.gp-plan', d.data.map((r) => ({'#': r.id, Phase: r.phase, Item: r.feature, Status: r.status, Today: r.today, 'Next step': r.next, Needs: r.needs})));
+  });
+}
+</script>

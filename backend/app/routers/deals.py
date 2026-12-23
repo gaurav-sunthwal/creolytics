@@ -13,7 +13,7 @@ from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import classify
+from app import classify, whatsapp
 from app.auth import AdminMe, ClientMe, CreatorMe, CurrentProfile, Db, load_settings
 from app.creator_input import In
 from app.deals import NEEDS_TEXT, OPEN, OTHER, STEPS, allowed, has_contact, mismatch, pay_text, result, rupees, terms
@@ -130,6 +130,8 @@ def create(body: CampaignIn, me: ClientMe, db: Db, request: Request):
         raise HTTPException(403, "Your account is under review, so you can't make campaigns right now.")
     c = Campaign(id=_id("cmp"), client_id=client.id, **body.model_dump())
     db.add(c)
+    if c.status == "open":
+        whatsapp.campaign_opened(db, c, client)
     log(db, client.company, "client", "Campaign created", f"{c.title} ({c.status})", request)
     db.commit()
     return _campaign(c)
@@ -146,10 +148,12 @@ def change(campaign_id: str, body: CampaignIn, me: ClientMe, db: Db, request: Re
     fixed = body.deliverables != c.deliverables or body.pay != c.pay or body.commission != c.commission
     if fixed and db.scalar(select(Deal.id).where(Deal.campaign_id == c.id, Deal.status.in_((*OPEN, "done"))).limit(1)):
         raise HTTPException(409, "Creators have already answered this campaign, so what to post and how you pay can't change. Make a new campaign instead.")
-    if body.status == "open" and not (c.status == "open" and c.apply_by >= _today()):
+    if opens := body.status == "open" and not (c.status == "open" and c.apply_by >= _today()):
         _may_post(db, client)
     for k, v in body.model_dump().items():
         setattr(c, k, v)
+    if opens:
+        whatsapp.campaign_opened(db, c, client)
     log(db, client.company, "client", "Campaign changed", c.title, request)
     db.commit()
     return _campaign(c)
@@ -190,6 +194,7 @@ def _start(db: Db, c: Campaign, creator: Creator, side: str, price: int, note: s
 
 def _say(db: Db, d: Deal, side: str, text: str = "", event: str | None = None) -> None:
     now = datetime.now(timezone.utc)
+    whatsapp.deal_moved(db, d, side, event)
     db.add(DealMessage(deal_id=d.id, by=side, event=event, text=text.strip(), at=now))
     d.updated_at = now
     setattr(d, f"{side}_seen_at", now)

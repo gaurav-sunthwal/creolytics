@@ -1,0 +1,492 @@
+[
+ {
+  "id": "F1",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Category synonyms (Food = Food & cooking)",
+  "today": "Built 22 Dec: one synonym table on the server for search and saved records; Food finds Food & cooking",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F2",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Zero results names the blocking filter",
+  "today": "Built 22 Dec: no results names the filter that removed the most people, with a button to remove it",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F3",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "One view number: median everywhere",
+  "today": "Built 22 Dec: list and cards show median views, average only for hand-typed records, marked avg",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F4",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Work tab shows real posts",
+  "today": "Built 22 Dec: Work lists recent posts with views, likes and comments",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F5",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Compare button on Discover",
+  "today": "Built 22 Dec: Compare button for 2 to 5 selected creators; best value marked only when all are the same kind",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F6",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Checks above 30 lakh followers",
+  "today": "Built 22 Dec: checks now run up to 3 crore followers; the top figure is extended from smaller sizes, not measured",
+  "next": "Deploy, then check on the live site",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "F7",
+  "phase": "Phase 0",
+  "group": "Fix first",
+  "feature": "Profile photos instead of initials",
+  "today": "Code already shows a stored photo. The initials come from the 15 test creators, which have no photos",
+  "next": "Remove test creators (G2); real imports bring photos",
+  "status": "Partly built",
+  "needs": "G2"
+ },
+ {
+  "id": "D1",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Creator database at scale",
+  "today": "Built 22 Dec: bulk import by pasted links or CSV, refresh by use (1, 3 or 14 days) with longer waits after failures. Still 16 live creators",
+  "next": "Decide the data source (G1), then import",
+  "status": "Partly built",
+  "needs": "Data source decision"
+ },
+ {
+  "id": "D2",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Audience data on every profile",
+  "today": "Creator-connected insights on unlocked profiles; none on look-ups",
+  "next": "Connected insights first, licensed estimates labelled as estimates",
+  "status": "Partly built",
+  "needs": "Meta app review, licensed provider"
+ },
+ {
+  "id": "D3",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Metric provenance (source, sample, dates, type)",
+  "today": "Built 22 Dec: every creator's numbers carry type, source, posts used, first and last post date and read time",
+  "next": "Deploy; show them beside figures in Phase 2",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "D4",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Follower tiers and weekly benchmarks",
+  "today": "Built 22 Dec: size bands nano to celebrity, weekly p25/p50/p75 per platform, category and size, published at 30+ creators",
+  "next": "Deploy; benchmarks appear once groups reach 30 creators",
+  "status": "Built, not live",
+  "needs": "D1"
+ },
+ {
+  "id": "D5",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Paid post detection",
+  "today": "Built 22 Dec: confidence ladder 0.8/0.5/0.2, paid at 0.8+, paid vs normal needs 3 each",
+  "next": "Let creators and admins correct a post's label",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "D6",
+  "phase": "Phase 1",
+  "group": "Build now",
+  "feature": "Linked accounts confirmed",
+  "today": "Links table and 'same person' review exist; look-up guesses handles",
+  "next": "Suggest from bio links, confirm by creator or admin only",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "S1",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Audience filters",
+  "today": "None",
+  "next": "Credibility, location, gender, age, language, interest with live counts",
+  "status": "Not started",
+  "needs": "D2"
+ },
+ {
+  "id": "S2",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Content filters",
+  "today": "Built 22 Dec: caption, hashtag, bio words, posted within",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "S3",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Other search filters",
+  "today": "Built 22 Dec: platform, has email/phone, growth, worked with / never worked with a brand, barter",
+  "next": "Deploy; live result count not built",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "S4",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Creator comparison table",
+  "today": "Built 22 Dec: usual view range, paid vs normal views, copy as CSV, save as PDF",
+  "next": "Audience match, cost per 1,000 views, terms and conflicts rows",
+  "status": "Partly built",
+  "needs": "F5"
+ },
+ {
+  "id": "S5",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Brand history",
+  "today": "Brands named in paid posts; competitor clash in the campaign plan (90 days)",
+  "next": "Brand timeline and industry filter",
+  "status": "Partly built",
+  "needs": "D5"
+ },
+ {
+  "id": "S6",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "New creator score with parts",
+  "today": "Built 22 Dec: trial score beside the old one, missing parts rescaled, capped at 60 on serious signs",
+  "next": "Deploy, then compare scores before switching",
+  "status": "Built, not live",
+  "needs": "D4"
+ },
+ {
+  "id": "S7",
+  "phase": "Phase 2",
+  "group": "Build now",
+  "feature": "Warning signs",
+  "today": "Built 22 Dec: unusual reach, follower jump, engagement outliers against peers",
+  "next": "Deploy; audience mismatch needs audience data",
+  "status": "Built, not live",
+  "needs": "D4"
+ },
+ {
+  "id": "C1",
+  "phase": "Phase 3",
+  "group": "Build now",
+  "feature": "Campaign report",
+  "today": "Built 22 Dec: spend, views, engagement, clicks, people, orders, cost per result, read-only share link",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "C2",
+  "phase": "Phase 3",
+  "group": "Build now",
+  "feature": "Link tracking with clicks and orders",
+  "today": "Built 22 Dec: short tracked link per creator with UTM tags, bot filter, anonymous visitors, orders entered by the brand",
+  "next": "Deploy; shop connection for orders",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "C3",
+  "phase": "Phase 3",
+  "group": "Build now",
+  "feature": "Deliverable steps and post verification",
+  "today": "Deals: agree price, share post links, approve, confirm payment",
+  "next": "Draft to paid steps, reminders at 48h and 24h, verify by tag or hashtag",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "C4",
+  "phase": "Phase 3",
+  "group": "Build next",
+  "feature": "Google Sheets sync and CSV",
+  "today": "Copy as CSV on the report and comparison",
+  "next": "Google Sheets sync",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "P1",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Several lists per campaign with totals",
+  "today": "Built 22 Dec: several shortlists inside a campaign with fee, typical views, fit and clash totals",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "P2",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Result forecast before booking",
+  "today": "Built 22 Dec: sum of 25th to 75th percentile views, called typical views",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": "D4"
+ },
+ {
+  "id": "P3",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Brand fit score",
+  "today": "Built 22 Dec: audience 30, category 25, budget 15, score 15, no clash 15, with reasons; clash makes it 0",
+  "next": "Deploy; audience part uses city and language until audience data exists",
+  "status": "Built, not live",
+  "needs": "D2"
+ },
+ {
+  "id": "P4",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Fair price check",
+  "today": "Built 22 Dec: 25th to 75th percentile of agreed fees per 1,000 typical views",
+  "next": "Shows once 10 deals are agreed",
+  "status": "Built, not live",
+  "needs": "Accepted deal data"
+ },
+ {
+  "id": "P5",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Bulk outreach with tracking",
+  "today": "Built 22 Dec: sent, seen, replied, accepted, declined per campaign; duplicates already blocked",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "P6",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Creator CRM",
+  "today": "Built 22 Dec: tags, owner, rating, custom fields, note, CSV import with line errors",
+  "next": "Deploy; change history not built",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "P7",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Combined reports",
+  "today": "Built 22 Dec: by month, category, size or campaign; unique creators",
+  "next": "Deploy; brand roll-up for agencies",
+  "status": "Built, not live",
+  "needs": "C1"
+ },
+ {
+  "id": "P8",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Credit controls per person",
+  "today": "Built 22 Dec: credits by person, monthly limit per person set by the owner",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "P9",
+  "phase": "Phase 4",
+  "group": "Build next",
+  "feature": "Ready-made groups",
+  "today": "New this week, Rising",
+  "next": "Evidence-based labels, curated city and category lists",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "A1",
+  "phase": "Phase 5",
+  "group": "Build later",
+  "feature": "AI scout from a brief",
+  "today": "Built 22 Dec: SQL finds up to 30, AI only orders them with a reason; score order without AI",
+  "next": "Deploy with the AI key",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "A2",
+  "phase": "Phase 5",
+  "group": "Build later",
+  "feature": "AI profile reading",
+  "today": "Built 22 Dec: summary, style, fit; each claim must link to real posts; kept 30 days",
+  "next": "Deploy with the AI key",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "A3",
+  "phase": "Phase 5",
+  "group": "Build later",
+  "feature": "Comment analysis in Hinglish",
+  "today": "Not possible with our data",
+  "next": "The platform APIs we use don't return comment text",
+  "status": "Blocked",
+  "needs": ""
+ },
+ {
+  "id": "T1",
+  "phase": "Phase 6",
+  "group": "Build later",
+  "feature": "Campaign ideas library",
+  "today": "Built 22 Dec: brand + hashtag + 45 days + 5 creators; opens at 50 creators per category",
+  "next": "Deploy; no category has 50 creators yet",
+  "status": "Built, not live",
+  "needs": "D1"
+ },
+ {
+  "id": "T2",
+  "phase": "Phase 6",
+  "group": "Build later",
+  "feature": "Festival trend reports",
+  "today": "Not built",
+  "next": "Needs a year of posts per creator; we keep the latest 50",
+  "status": "Blocked",
+  "needs": "D1"
+ },
+ {
+  "id": "T3",
+  "phase": "Phase 6",
+  "group": "Build later",
+  "feature": "Competitor tracking",
+  "today": "Built 22 Dec: up to 5 brands, creators, posts, paid posts, share, shared creators (90 days)",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": "D1"
+ },
+ {
+  "id": "E1",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Boosted-view warning",
+  "today": "Built 22 Dec as the unusual reach warning",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": "D4"
+ },
+ {
+  "id": "E2",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Audience overlap in a shortlist",
+  "today": "Not built",
+  "next": "Needs connected or licensed audience data",
+  "status": "Blocked",
+  "needs": "D2"
+ },
+ {
+  "id": "E3",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Exclusivity clash calendar",
+  "today": "Built 22 Dec: competitor posts, the creator's own commitments and declined categories, with end dates, in the campaign plan",
+  "next": "Deploy; calendar view",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "E4",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Repeat-booking signal",
+  "today": "Built 22 Dec: finished deals, on-time share, returning brands in the campaign plan",
+  "next": "Deploy; needs finished deals",
+  "status": "Built, not live",
+  "needs": "C3"
+ },
+ {
+  "id": "E5",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Milestone payments 50/50",
+  "today": "Not built; Razorpay one-time payments only",
+  "next": "Licensed partner holds and releases funds",
+  "status": "Blocked",
+  "needs": "Payment partner"
+ },
+ {
+  "id": "E6",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "WhatsApp updates",
+  "today": "Numbers stored as contacts only",
+  "next": "Meta business verification and approved templates",
+  "status": "Blocked",
+  "needs": "Meta business verification"
+ },
+ {
+  "id": "E7",
+  "phase": "Phase 7",
+  "group": "Our edge",
+  "feature": "Regional planner",
+  "today": "Built 22 Dec: creators, fees and typical views by language and city tier in the campaign plan",
+  "next": "Deploy",
+  "status": "Built, not live",
+  "needs": ""
+ },
+ {
+  "id": "R1",
+  "phase": "Rules",
+  "group": "Every feature",
+  "feature": "Charge credits once (idempotency key)",
+  "today": "Unlock charges once per creator; no idempotency key on requests",
+  "next": "Key per request, no charge on failed or empty result, tests",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "R2",
+  "phase": "Rules",
+  "group": "Every feature",
+  "feature": "Organisation scoping tests",
+  "today": "Rows tied to clients",
+  "next": "Tests that one organisation cannot read another's data",
+  "status": "Partly built",
+  "needs": ""
+ },
+ {
+  "id": "R3",
+  "phase": "Rules",
+  "group": "Every feature",
+  "feature": "Discover under 2s at 1 lakh creators",
+  "today": "Fine at 16 creators",
+  "next": "Pagination, indexes, text search; load test",
+  "status": "Not started",
+  "needs": "D1"
+ }
+]

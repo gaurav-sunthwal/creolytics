@@ -7,6 +7,7 @@ import { useSession } from "@/components/app-provider";
 import { Channel, Chip, type Tone } from "@/components/badges";
 import { Field } from "@/components/field";
 import { Loaded, PageHeader, Panel } from "@/components/page";
+import { WhatsappAlerts } from "@/components/whatsapp-alerts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ function Content({ list }: { list: Home[] }) {
       <Panel title="Notifications">
         <p className="px-5 pb-5 text-body">Offers, replies and new matching campaigns appear under the bell at the top of every page, each linking to what needs doing.</p>
       </Panel>
+      <WhatsappAlerts what="Get a message when a brand sends an offer, replies or writes to you, and when a new campaign fits you." />
       <DangerZone />
     </div>
   );

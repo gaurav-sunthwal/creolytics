@@ -20,3 +20,6 @@ CREATOR_URL = os.environ.get("CREATOR_URL", "http://localhost:3003" if DEV_AUTH 
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
+# WhatsApp alerts (docs/whatsapp.md). Without both, none are sent and the settings pages say they open soon.
+WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_ID = os.environ.get("WHATSAPP_PHONE_ID", "")

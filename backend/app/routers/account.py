@@ -8,7 +8,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, exists, func, select
 from starlette.concurrency import run_in_threadpool
 
-from app import contacts as vault, payments
+from app import contacts as vault, payments, whatsapp
 from app.config import RAZORPAY_KEY_ID
 from app.auth import ClientMe, CurrentProfile, Db, load_settings
 from app.deals import mismatch
@@ -247,6 +247,32 @@ def _deal_news(db: Db, side: str, owner_id: str) -> list[Notification]:
 @router.post("/notifications/read", status_code=204)
 def mark_read(profile: CurrentProfile, db: Db):
     profile.read_at = datetime.now(timezone.utc)
+    db.commit()
+
+
+@router.get("/notifications/whatsapp")
+def whatsapp_alerts(profile: CurrentProfile):
+    return {"ready": whatsapp.ready(), "phone": profile.whatsapp, "suggested": profile.phone}
+
+
+class WhatsappIn(BaseModel):
+    phone: str = Field(max_length=20)  # Empty turns alerts off.
+
+
+@router.put("/notifications/whatsapp", status_code=204)
+def set_whatsapp(body: WhatsappIn, profile: CurrentProfile, db: Db, request: Request):
+    """Saving a number is the permission Meta asks for, so each change is in the audit log."""
+    if profile.role not in ("client", "creator"):
+        raise HTTPException(403, "WhatsApp alerts are for brands and creators.")
+    if body.phone.strip():
+        if not whatsapp.ready():
+            raise HTTPException(503, "WhatsApp alerts open soon.")
+        if problem := vault.valid("phone", body.phone):
+            raise HTTPException(422, problem)
+        profile.whatsapp = f"+91{vault.normalise('phone', body.phone)}"
+    else:
+        profile.whatsapp = None
+    log(db, profile.name or profile.email or profile.uid, profile.role, f"WhatsApp alerts {'on' if profile.whatsapp else 'off'}", vault.mask("phone", profile.whatsapp or ""), request)
     db.commit()
 
 

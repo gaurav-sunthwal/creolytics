@@ -148,4 +148,4 @@ Both ways read public numbers through `META_IG_USER_ID` and `META_ACCESS_TOKEN`,
 
 ## Left out on purpose
 
-YouTube campaigns (campaigns list Instagram deliverables only), payments through us (escrow needs a licensed payment partner), invoices, email or WhatsApp alerts (no provider chosen yet), ratings, files in messages.
+YouTube campaigns (campaigns list Instagram deliverables only), payments through us (escrow needs a licensed payment partner), invoices, email alerts (no provider chosen yet; WhatsApp alerts are in [whatsapp.md](whatsapp.md)), ratings, files in messages.

@@ -1,0 +1,182 @@
+/* The scroll writes --p (0 to 1) on the stage. Everything below is worked out from it. */
+.track { height: 500svh; background: var(--mist); color: var(--ink); overflow-x: clip; position: relative; }
+
+.stage {
+  --p: 0;
+  /* Three moves with a pause after each: brief, columns, pick. */
+  --k2: clamp(0, (var(--p) - .1) / .13, 1);
+  --k3: clamp(0, (var(--p) - .35) / .17, 1);
+  --k4: clamp(0, (var(--p) - .7) / .15, 1);
+  --t2: calc(var(--k2) * var(--k2) * (3 - 2 * var(--k2)));
+  --t3: calc(var(--k3) * var(--k3) * (3 - 2 * var(--k3)));
+  --t4: calc(var(--k4) * var(--k4) * (3 - 2 * var(--k4)));
+  --band: 11svh;
+  position: sticky; top: 68px; height: calc(100svh - 68px);
+  overflow: clip;
+}
+.inner {
+  container-type: size;
+  position: relative;
+  width: 100%; max-width: 1248px; height: calc(100% - var(--band)); margin-inline: auto;
+}
+.steps, .field, .pick {
+  --pad: 24px;
+  --w: calc(100cqw - 2 * var(--pad));
+  --bird: min(66cqh, 42cqw);
+  --card: min(8.9cqw, 16cqh);
+  --tall: calc(var(--card) * 1.2 + 44px);
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 2.4cqh; }
+
+/* The four steps share one spot */
+.steps { position: absolute; inset: 6cqh var(--pad) auto; z-index: 2; pointer-events: none; }
+.steps li {
+  --in: clamp(0, (var(--t) - .45) * 2, 1);
+  --gone: clamp(0, var(--next) * 3, 1);
+  position: absolute; inset: 0 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: end; gap: 48px;
+  opacity: calc(var(--in) * (1 - var(--gone)));
+  translate: 0 calc((1 - var(--in)) * 40px - var(--gone) * 40px);
+}
+.steps li:nth-child(1) { --t: 1; --next: var(--k2); }
+.steps li:nth-child(2) { --t: var(--k2); --next: var(--k3); }
+.steps li:nth-child(3) { --t: var(--k3); --next: var(--k4); }
+.steps li:nth-child(4) { --t: var(--k4); --next: 0; }
+.steps h2 { font-size: clamp(2.5rem, min(7.6cqw, 13cqh), 6rem); line-height: 1; letter-spacing: -.045em; font-weight: 600; }
+.steps p { font-size: 1.1875rem; line-height: 1.45; max-width: 26rem; text-wrap: pretty; padding-bottom: .3em; }
+
+/* Heron and cards stand on the line. Whatever falls below it is gone. */
+.field { position: absolute; inset: 0; overflow-x: visible; overflow-y: clip; }
+.heron {
+  position: absolute; bottom: calc(var(--bird) * -.004); left: 0;
+  height: var(--bird); width: auto; aspect-ratio: 358 / 512;
+  z-index: 1;
+  translate: var(--pad) 0;
+}
+.cards { list-style: none; }
+.cards li {
+  --x1: calc(var(--w) * .245 + var(--i) * (var(--w) * .755 - var(--card)) / 7);
+  --x2: calc(var(--w) * .27 + var(--rank) * (var(--w) * .73 - var(--card) * 1.25) / 4);
+  --x4: calc(var(--w) * .27);
+  --y: calc(0px - var(--out) * var(--t2) * (var(--tall) + 40px)
+    + var(--cost) * 24cqh * var(--t3) * (1 - var(--t4)) - var(--lost) * var(--t4) * (var(--tall) * 1.3 + 40px));
+  --s: calc(1 + .25 * var(--t3) + (1 - var(--lost)) * .65 * var(--t4));
+  position: absolute; left: var(--pad); bottom: 0;
+  width: var(--card); height: var(--tall);
+  transform-origin: 0 100%;
+  transform:
+    translate(calc(var(--x1) + (var(--x2) - var(--x1)) * var(--t3) * (1 - var(--out)) + (var(--x4) - var(--x2)) * var(--t4) * (1 - var(--lost))), calc(var(--y) * -1))
+    scale(var(--s));
+}
+.cards img { width: 100%; height: calc(var(--card) * 1.2); object-fit: cover; border-radius: 10px 10px 0 0; background: var(--sage); }
+.cards p { height: 44px; padding: 4px 8px; background: var(--paper); font-size: 13px; line-height: 17px; font-weight: 600; }
+.cards p > span { display: grid; font-weight: 400; }
+.cards p > span > span { grid-area: 1 / 1; opacity: clamp(0, 1 - var(--k2) * 2, 1); }
+.cards p > span > span + span { opacity: clamp(0, var(--k2) * 2 - 1, 1); }
+/* The column hangs under the card, out of sight, until the card is lifted. */
+.cards b {
+  position: absolute; inset: 100% 0 auto; height: 30cqh; padding: 8px;
+  background: var(--moss); color: var(--paper); opacity: clamp(0, var(--k3) * 20, 1);
+  font-size: min(1.15rem, calc(var(--card) * .19)); font-weight: 600;
+}
+.cards li[style*="--rank:0"] b, .cards li[style*="--rank: 0"] b { background: var(--ink); }
+
+/* The winner's numbers */
+.pick {
+  position: absolute; right: var(--pad); bottom: 5cqh; width: calc(var(--w) * .47); z-index: 2;
+  opacity: clamp(0, (var(--k4) - .5) * 2.4, 1);
+  translate: 0 calc((1 - var(--t4)) * 60px);
+}
+.verdict { font-size: clamp(1.25rem, 2.3cqw, 1.75rem); letter-spacing: -.02em; line-height: 1; }
+.verdict strong { font-size: min(11cqw, 17cqh); letter-spacing: -.055em; font-weight: 600; margin-right: .06em; }
+.pick dl { display: grid; grid-template-columns: repeat(4, auto); margin-top: 2.5cqh; border-top: 2px solid var(--ink); padding-top: 12px; }
+.pick dt { font-size: .875rem; }
+.pick dd { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
+.reels { display: flex; align-items: flex-end; gap: 4px; height: 11cqh; margin-top: 2.5cqh; }
+.reels span { flex: 1; height: calc(var(--h) * 100%); background: var(--moss); transform-origin: bottom; transform: scaleY(clamp(0, (var(--k4) - .45 - var(--i) * .03) * 3.2, 1)); }
+.note { font-size: .875rem; margin-top: 8px; }
+.pick .actions { margin-top: 2.5cqh; }
+
+/* The logo's baseline, run across the whole page */
+.ground {
+  position: absolute; inset: auto 0 0; height: var(--band);
+  background: var(--sand);
+  border-top: min(calc(60svh * .034), 1.4vw, 18px) solid var(--ink);
+}
+.ground :global(.wrap) { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 100%; font-size: .875rem; }
+.progress { display: flex; gap: 4px; }
+.progress i { position: relative; width: 40px; height: 4px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.progress i::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(var(--fill)); }
+.progress i:nth-child(1) { --fill: 1; }
+.progress i:nth-child(2) { --fill: var(--t2); }
+.progress i:nth-child(3) { --fill: var(--t3); }
+.progress i:nth-child(4) { --fill: var(--t4); }
+
+@media (width < 768px), (width < 1100px) and (orientation: portrait) {
+  .steps, .field, .pick { --pad: 16px; --bird: min(36cqh, 78cqw); --card: min(17.4cqw, 12.5cqh); --tall: calc(var(--card) * 1.15 + 40px); }
+  .steps { inset-block-start: 4cqh; }
+  .steps li { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .steps p { font-size: 1.0625rem; }
+  /* No room beside the cards, so it perches: on the row, then on the cheapest column. */
+  .heron {
+    --perch: calc((var(--tall) * 2.4 + 12px) * (1 - var(--t3)) + (var(--cheapest) * 24cqh + var(--tall)) * var(--t3));
+    transform-origin: 0 100%;
+    translate: calc((1 - var(--t4)) * 20px - 4px) calc(var(--perch) * (1 - var(--t4)) * -1);
+    scale: calc(.5 + .5 * var(--t4));
+  }
+  .cards li {
+    --x1: calc(var(--col) * (var(--w) - var(--card) * 1.2) / 3);
+    --x2: calc(var(--rank) * (var(--w) - var(--card)) / 4);
+    --x4: calc(var(--w) - var(--card) * 1.7);
+    --y: calc(var(--row) * (var(--tall) * 1.2 + 12px) * (1 - var(--t3))
+      - var(--out) * var(--t2) * (var(--tall) * 2.6 + 60px)
+      + var(--cost) * 24cqh * var(--t3) * (1 - var(--t4)) - var(--lost) * var(--t4) * (var(--tall) + 40px));
+    --s: calc(1.2 - .2 * var(--t3) + (1 - var(--lost)) * .7 * var(--t4));
+  }
+  .cards p { height: 40px; padding: 4px 6px; font-size: 12px; line-height: 16px; }
+  .cards b { padding: 6px; font-size: 13px; }
+  .progress i { width: 18px; }
+  .pick { inset: 22cqh var(--pad) auto; width: auto; bottom: auto; }
+  .verdict strong { font-size: min(19cqw, 11cqh); }
+  .pick dl { grid-template-columns: repeat(4, auto); margin-top: 1.5cqh; }
+  .pick dt { font-size: .75rem; }
+  .pick dd { font-size: 1.0625rem; }
+  .reels, .note { display: none; }
+  .pick .actions { margin-top: 1.5cqh; }
+  .pick .actions > * { font-size: 14px; padding-inline: 16px; }
+}
+
+/* No pinning: the same content, one part after another. */
+@media (prefers-reduced-motion: reduce), (height < 560px) {
+  .track { height: auto; }
+  .stage { --p: 0 !important; position: static; height: auto; }
+  .inner { container-type: inline-size; height: auto; padding-top: 40px; }
+  .steps, .pick { position: static; opacity: 1; translate: none; margin-inline: var(--pad); }
+  .field { position: relative; height: max(420px, calc(var(--bird) * 1.1)); margin-top: 32px; }
+  .steps { margin-top: 48px; }
+  .steps li { position: static; opacity: 1; translate: none; padding-block: 20px; border-top: 2px solid var(--ink); }
+  .steps h2 { font-size: 2rem; }
+  .pick { width: auto; padding-block: 32px 48px; }
+  .reels { height: 96px; }
+  .reels span { transform: none; }
+  .ground { position: static; height: auto; }
+  .ground :global(.wrap) { min-height: 64px; }
+  .progress { display: none; }
+}
+
+/* Small phones */
+@media (width < 768px) and (560px <= height < 780px) {
+  .steps, .field, .pick { --bird: min(27cqh, 60cqw); }
+  .steps h2 { font-size: 2.125rem; }
+  .steps p { font-size: 1rem; line-height: 1.35; }
+}
+
+/* The creators drop onto the line as the section arrives. */
+@media (prefers-reduced-motion: no-preference) and (height >= 560px) {
+  @supports (animation-timeline: view()) {
+    .track { view-timeline: --story block; }
+    .cards li { animation: land linear both; animation-timeline: --story; animation-range: entry calc(52% + var(--i) * 3%) entry calc(76% + var(--i) * 3%); }
+    @keyframes land { from { opacity: 0; translate: 0 -30cqh; } }
+  }
+}

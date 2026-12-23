@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChartNoAxesColumn, Check, ContactRound, ListChecks, Megaphone } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Channel, Chip } from "@/components/badges";
 import { useLeads } from "@/components/campaigns";
 import { Connect } from "@/components/connect";
 import { dealsQuery, Due, feeLabel } from "@/components/deals";
-import { Loaded, PageHeader, Panel, Stat, Stats } from "@/components/page";
+import { Bands, Loaded, PageHeader, Panel, Stat, Stats } from "@/components/page";
 import { Profile } from "@/components/profile";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,7 +84,7 @@ function Overview({ home }: { home: HomeData }) {
   return (
     <>
       <div className="mb-7">
-        <h1 className="display text-[clamp(1.85rem,1.45rem+1.3vw,2.6rem)] leading-[1.1]">{first ? `Hello, ${first}` : "Overview"}</h1>
+        <h1 className="display text-[clamp(1.75rem,1.4rem+1vw,2.125rem)] leading-tight">{first ? `Hello, ${first}` : "Overview"}</h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">{channels.map(([p, x]) => <Channel key={p} platform={p} handle={x.handle} />)}</p>
       </div>
       <Notice home={home} />
@@ -97,7 +97,7 @@ function Overview({ home }: { home: HomeData }) {
       ) : action.length ? (
         <section aria-labelledby="todo" className="mb-8">
           <h2 id="todo" className="display mb-3 text-xl">Needs your action <span className="font-mono text-base text-muted-foreground tabular-nums">{action.length}</span></h2>
-          <ul className="space-y-3">{action.map((d, i) => <li key={d.id}><ActionCard d={d} primary={i === 0} /></li>)}</ul>
+          <ul className="divide-y rounded-2xl border bg-card">{action.map((d, i) => <li key={d.id}><ActionCard d={d} primary={i === 0} /></li>)}</ul>
         </section>
       ) : (
         <p className="mb-8 flex items-center gap-3 rounded-2xl border bg-subtle px-5 py-4 text-body"><Check aria-hidden className="size-5 shrink-0 text-success" /><span><span className="font-medium text-foreground">You&apos;re all caught up.</span> Nothing needs you right now. We&apos;ll notify you when a brand replies.</span></p>
@@ -131,17 +131,16 @@ function ActionCard({ d, primary }: { d: Row; primary: boolean }) {
     ["Next", n.who === "you" ? `You: ${n.text.toLowerCase()}` : d.unread ? "You: read the new message" : n.text],
   ];
   return (
-    <article className="rounded-2xl border bg-card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1 basis-64">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-medium">{d.brand.name}</span><Channel platform={d.platform} />{d.unread && <Chip tone="accent">New message</Chip>}</p>
-          <h3 className="mt-0.5 truncate text-body">{d.campaign.title}</h3>
-        </div>
-        <Button asChild variant={primary ? "default" : "outline"}><Link href={d.unread || d.status === "offered" ? `/messages?deal=${d.id}` : `/deals/${d.id}`}>{d.unread && d.status !== "offered" ? "View chat" : n.action ?? "Reply"} <ArrowRight /></Link></Button>
+    <article className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,2.4fr)_auto] xl:items-center xl:gap-6">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-medium">{d.brand.name}</span>{d.unread && <Chip tone="accent">New message</Chip>}</p>
+        <h3 className="mt-0.5 truncate text-sm font-normal tracking-normal text-body">{d.campaign.title}</h3>
+        <p className="mt-1"><Channel platform={d.platform} /></p>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t pt-4 text-small md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-small md:grid-cols-4">
         {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-muted-foreground">{k}</dt><dd className="mt-0.5 text-foreground">{v}</dd></div>)}
       </dl>
+      <Button asChild variant={primary ? "default" : "outline"} className="xl:min-w-40"><Link href={d.unread || d.status === "offered" ? `/messages?deal=${d.id}` : `/deals/${d.id}`}>{d.unread && d.status !== "offered" ? "View chat" : n.action ?? "Reply"} <ArrowRight /></Link></Button>
     </article>
   );
 }
@@ -151,11 +150,10 @@ function Payments({ rows }: { rows: Row[] }) {
   return (
     <Panel title="Payments" note="Brands pay you directly. Received means you recorded it.">
       {p.deals ? (
-        <dl className="grid border-t sm:grid-cols-3">
-          {([["Agreed", p.agreed], ["Received", p.received], ["Not recorded", p.open]] as const).map(([k, v]) => (
-            <div key={k} className="flex items-baseline justify-between gap-4 border-b px-5 py-3 last:border-b-0 sm:block sm:border-r sm:border-b-0 sm:py-4 sm:last:border-r-0"><dt className="text-small text-muted-foreground">{k}</dt><dd className="mt-1 font-mono text-lg font-medium tabular-nums [overflow-wrap:anywhere]">{inr(v)}</dd></div>
-          ))}
-        </dl>
+        <div className="px-5 pb-6">
+          <p className="display mb-4 text-4xl leading-tight [overflow-wrap:anywhere]">{inr(p.agreed)} <span className="text-base tracking-normal text-body">agreed</span></p>
+          <Bands format={inr} parts={[{ label: "Received", value: p.received }, { label: "Not recorded", value: p.open }]} />
+        </div>
       ) : <p className="px-5 pb-5 text-body">No paid deals yet. Barter and commission deals don&apos;t count here until a fee is known.</p>}
     </Panel>
   );
@@ -191,10 +189,10 @@ function Discovery({ home, matches }: { home: HomeData; matches: number }) {
     <section aria-labelledby="disc">
       <h2 id="disc" className="display mb-3 text-xl">Discovery</h2>
       <Stats>
-        <Stat icon={ContactRound} label="Contact unlocks" value={i.unlocked} note={`${i.unlockedThisMonth} in the last 30 days`} />
-        <Stat icon={ListChecks} label="Brand shortlists" value={i.shortlisted} note="Brands considering you" />
-        <Stat icon={Megaphone} label="Campaign matches" value={matches} note={<Link href="/campaigns" className="focus-ring rounded text-primary underline underline-offset-4">{matches ? "See them" : "See criteria"}</Link>} />
-        <Stat icon={ChartNoAxesColumn} label={`${PLATFORMS[home.platform].label} score`} value={home.score ?? "Not yet"} note={<Link href="/report" className="focus-ring rounded text-primary underline underline-offset-4">How it&apos;s worked out</Link>} />
+        <Stat label="Contact unlocks" value={i.unlocked} note={`${i.unlockedThisMonth} in the last 30 days`} />
+        <Stat label="Brand shortlists" value={i.shortlisted} note="Brands considering you" />
+        <Stat label="Campaign matches" value={matches} note={<Link href="/campaigns" className="focus-ring rounded text-primary underline underline-offset-4">{matches ? "See them" : "See criteria"}</Link>} />
+        <Stat label={`${PLATFORMS[home.platform].label} score`} value={home.score ?? "Not yet"} note={<Link href="/report" className="focus-ring rounded text-primary underline underline-offset-4">How it&apos;s worked out</Link>} />
       </Stats>
       <p className="text-small text-muted-foreground">
         {i.asked > 0 && `${count(i.asked, "brand")} asked us to add you. `}

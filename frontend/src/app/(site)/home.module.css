@@ -1,67 +1,14 @@
-.home { --forest: #092f29; color: var(--forest); }
-/* Keep the original full-colour heron. Only the navigation text and background change. */
-:global(.marketing):has(.home) > header {
-  background-color: #092f29;
-  border-color: #ffffff21;
-  color: #fff;
+/* The heron's own colours. Its outline is the ink; its feathers are the bands the page is built from. */
+:global(.marketing):has(.home) { --mist: #cfe1d7; --paper: #f7faf7; --ink: #111a16; }
+.home {
+  --sand: #d8cbb0;
+  --sage: #9db794;
+  --moss: #466d5b;
+  --forest: #1d4034;
+  --background: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
 }
-:global(.marketing):has(.home) > header :global(.site-link) { color: #e3efe9; }
-:global(.marketing):has(.home) > header :global(.site-link):hover { color: #cffab8; }
-:global(.marketing):has(.home) > header > div a[href="/signup"] {
-  color: #103d31;
-  background: #d3f2bf;
-}
-:global(.marketing):has(.home) > header > div a[href="/signup"]:hover { background: white; }
-:global(.marketing):has(.home) > header > div button[aria-controls="mobile-menu"]:hover { background: #ffffff15; }
-@media (360px <= width < 640px) {
-  :global(.marketing):has(.home) > header > div a[href="/signup"] {
-    display: inline-flex;
-    font-size: 14px;
-    padding-inline: 16px;
-  }
-}
-
-.home h2 {
-  font-size: clamp(2.5rem, 4.8vw, 4.8rem);
-  line-height: 1.03;
-  letter-spacing: -.055em;
-}
-.home h2 em {
-  font-family: var(--editorial), Georgia, serif;
-  font-size: 1.13em;
-  letter-spacing: -.02em;
-  font-weight: 400;
-  line-height: .85;
-}
-.home :global(#features) em, .close em { color: #d3f2bf; }
-.close { position: relative; isolation: isolate; overflow: hidden; background: var(--forest); color: white; }
-.close::before, .close::after {
-  content: "";
-  position: absolute;
-  width: 58vw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  top: 50%;
-  translate: -80% -50%;
-  border: 1px solid #c5e6cb52;
-  box-shadow: 0 0 0 42px var(--forest), 0 0 0 43px #c5e6cb40, 0 0 0 86px var(--forest), 0 0 0 87px #c5e6cb29;
-  z-index: -1;
-}
-.close::after { right: 0; translate: 80% -50%; }
-@media (width < 768px) {
-  .close::before, .close::after { width: 100vw; top: 113%; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .close::before, .close::after {
-      animation: open 1s linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 65%;
-    }
-    @keyframes open { from { scale: .5; } }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home :global(.rise) { animation: none; }
-}
+:global(.marketing):has(.home) > header { background: var(--paper); border-color: transparent; }
+:global(.marketing):has(.home) > header :global(.site-link) { color: var(--ink); }
+.home :global(#faq) h2 { font-size: clamp(2.5rem, 1.4rem + 3vw, 4rem); font-weight: 600; letter-spacing: -.045em; }
