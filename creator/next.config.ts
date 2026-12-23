@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "";
+// shortcut: live builds ignore the NEXT_PUBLIC_API_URL saved in Vercel, which still names the suspended Render server. Go back to the variable once Vercel has this address.
+const api = process.env.NODE_ENV === "development" ? (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000") : "https://creolytics-api-2475883072ad.herokuapp.com";
 // The media kit and "See as a brand" show the main site's /preview page in a frame.
 const main = process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://www.creolytics.in");
 // shortcut: scripts allow 'unsafe-inline' because Next's hydration scripts are inline. Move to per-request nonces
@@ -19,6 +20,7 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_API_URL: api },
   async headers() {
     return [{
       source: "/:path*",
