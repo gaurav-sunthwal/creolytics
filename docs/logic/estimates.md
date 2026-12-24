@@ -8,7 +8,7 @@ Every filled field is listed in `creators.estimated` until a person changes it. 
 | Field | How it is filled | AI cost |
 | --- | --- | --- |
 | Reel, story, post, YouTube video rates | Table by followers (below) | None |
-| Payment types | "Paid" for everyone above our minimum; commission and barter when their captions mention a code or a gift | None |
+| Payment types | "Paid" for everyone; commission and barter when their captions mention a code or a gift | None |
 | Past brand collaborations | A rule finds posts marked as ads or with a discount code. The AI names the brand in each; we keep it only if that caption really contains the name, and link the post | Same call |
 | City, state, gender | From the profile, or widely published facts about a well-known person. Never from a name alone. Marked as an estimate unless the place is in their own words | Same call |
 | Consent | **Never filled.** It is a record of what the creator agreed to | None |

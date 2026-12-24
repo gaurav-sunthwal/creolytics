@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { fromInstagram, fromLinkedIn, fromX, fromYouTube, PLATFORMS, type InstagramPage, type Platform, type SocialProfile } from "@/lib/social";
+import { accountsFrom, fromInstagram, fromLinkedIn, fromX, fromYouTube, PLATFORMS, type Account, type InstagramPage, type Platform, type SocialProfile } from "@/lib/social";
 
 /** One call to context.dev. Server only, because it sends the API key. Each successful call costs one credit. */
 export const scrape = (key: string, body: object) =>
@@ -61,14 +61,57 @@ export async function lookupProfile(platform: Platform, handle: string): Promise
   }
 }
 
-async function readProfile(platform: Platform, handle: string, readAt: string): Promise<Lookup> {
+/** The API key, counted against the hourly limit. Call it once per paid request. */
+function spendKey(): string {
   const key = process.env.CONTEXT_DEV_API_KEY;
   if (!key) throw new Error("CONTEXT_DEV_API_KEY is not set");
   const now = Date.now();
   recent = recent.filter((t) => now - t < 3_600_000);
   if (recent.length >= HOURLY_LIMIT) throw new Error("Hourly lookup limit reached");
   recent.push(now);
+  return key;
+}
 
+/** Other accounts on the same site with a similar name, from a web search. A search costs two credits, so each answer is kept for a day. */
+export async function similarAccounts(platform: Platform, handle: string): Promise<Account[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 86_400, expire: 172_800 });
+
+  return (await searchWeb(platform, handle, onSite(platform), 20)).filter((a) => a.handle !== handle);
+}
+
+/** Creators anywhere on a site, for a search such as "Fitness influencer Bengaluru". Costs up to 10 credits on Instagram and 20 on LinkedIn, so each answer is kept for a day. */
+export async function findAccounts(platform: Platform, query: string): Promise<Account[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 86_400, expire: 172_800 });
+
+  if (platform === "youtube") {
+    // YouTube's own search is free and has every channel's subscribers, but only so many a day. After that, the web search below.
+    const channels = await ourApi<{ handle: string; name: string; followers: number | null }[]>(`/youtube-channels?q=${encodeURIComponent(query)}`, {}, 20_000);
+    if (channels) return channels.map((c) => ({ ...c, platform, private: false, followers: c.followers === null ? null : SHORT.format(c.followers) }));
+    query += " YouTube channel";
+  }
+  // Web results for LinkedIn are mostly companies and jobs. The people index has only people, with their city.
+  const found = await (platform === "linkedin" ? searchWeb(platform, query, { id: "people" }, 20) : searchWeb(platform, query, onSite(platform), 100));
+  return found.filter((a) => !a.private);
+}
+
+const SHORT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const onSite = (platform: Platform) => ({ id: "web", includeDomains: [new URL(PLATFORMS[platform].url).hostname.replace("www.", "")] });
+
+async function searchWeb(platform: Platform, query: string, index: object, limit: number): Promise<Account[]> {
+  const res = await fetch("https://api.context.dev/v1/search", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${spendKey()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, index, limit }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`context.dev search: ${res.status}`);
+  return accountsFrom(platform, (await res.json()).results);
+}
+
+async function readProfile(platform: Platform, handle: string, readAt: string): Promise<Lookup> {
+  const key = spendKey();
   const instagram = platform === "instagram";
   const res = await scrape(key, {
     ...(instagram ? instagramProfile(handle) : { url: PLATFORMS[platform].url + encodeURIComponent(handle), formats: { markdown: true }, markdownParams: { includeImages: true } }),

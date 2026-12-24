@@ -104,7 +104,7 @@ export function PostGrid({ posts, platform }: { posts: SocialPost[]; platform: P
               </a>
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small text-muted-foreground">
                 <span>{p.when}</span>
-                {stats.map(([m, label, Icon]) => <span key={m} className="inline-flex items-center gap-1 tabular-nums"><Icon className="size-3.5" strokeWidth={1.75} aria-hidden /><span className="sr-only">{label}: </span>{num(p[m])}</span>)}
+                {stats.map(([m, label, Icon]) => <span key={m} className="inline-flex items-center gap-1"><Icon className="size-3.5" strokeWidth={1.75} aria-hidden /><span className="sr-only">{label}: </span>{num(p[m])}</span>)}
               </p>
             </li>
           );

@@ -11,7 +11,7 @@ export function PageHeader({ title, children, actions }: { title: string; childr
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <h1 className="display text-[clamp(1.75rem,1.4rem+1vw,2.125rem)] leading-tight">{title}</h1>
+        <h1 className="display text-2xl leading-tight">{title}</h1>
         {children && <p className="mt-1 max-w-prose text-sm leading-relaxed text-body">{children}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -43,7 +43,7 @@ export function Stat({ label, value, note, suffix, children }: { label: string; 
     <div className="min-w-0 bg-card p-4 sm:p-5">
       <dt className="text-sm text-body">{label}</dt>
       {/* The fixed height keeps typed and animated numbers on one line across the strip. */}
-      <dd className="display mt-1 flex min-h-[1.5em] items-center text-[clamp(1.55rem,2.6vw,2.2rem)] leading-none [overflow-wrap:anywhere]">
+      <dd className="display mt-1 flex min-h-[1.5em] items-center text-[clamp(1.375rem,2vw,1.75rem)] leading-none [overflow-wrap:anywhere]">
         {typeof value === "number" ? <NumberFlow value={value} locales="en-IN" suffix={suffix} /> : value}
       </dd>
       {note && <dd className="mt-1 text-small text-muted-foreground">{note}</dd>}
@@ -71,7 +71,7 @@ export function Bands({ parts, format = full }: { parts: { label: string; value:
         {parts.map((p, i) => (
           <div key={p.label} className="min-w-0">
             <dt className="flex items-center gap-2 text-small text-body"><span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", FEATHERS[i])} />{p.label}</dt>
-            <dd className="display mt-1 text-2xl leading-tight tabular-nums [overflow-wrap:anywhere]">{format(p.value)}</dd>
+            <dd className="display mt-1 text-2xl leading-tight [overflow-wrap:anywhere]">{format(p.value)}</dd>
           </div>
         ))}
       </dl>

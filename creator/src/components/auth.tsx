@@ -77,14 +77,14 @@ export function ForgotForm() {
   if (send.isSuccess)
     return (
       <div role="status" className="text-center">
-        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
+        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-2xl leading-tight">Check your inbox</h1>
         <p className="mt-2 text-body">If {email} has an account, a reset link is on its way.</p>
         <Button asChild variant="outline" className="mt-6"><Link href="/login">Back to log in</Link></Button>
       </div>
     );
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Reset your password</h1>
+      <h1 className="text-2xl leading-tight">Reset your password</h1>
       <p className="mt-2 text-body">Enter your email and we&apos;ll send you a link. If you joined with Instagram or Google, there is no password: use that button instead.</p>
       <form className="mt-7 space-y-5" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
         <Field id="email" label="Email"><Input id="email" type="email" placeholder="you@example.com" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>

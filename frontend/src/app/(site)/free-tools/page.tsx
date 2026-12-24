@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Free tools", description: "Free Inst
 export default function Page() {
   return (
     <>
-      <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24">
+      <div className="wrap pt-10 pb-14 lg:pt-12 lg:pb-20">
         <PageHero title="Free tools for creator campaigns">Check a price, a profile or an audience before you reply to that DM. No account needed.</PageHero>
         <ul className="mt-12 grid gap-5 md:grid-cols-3">
           {toolLinks.map(({ href, icon: Icon, title, text }) => (

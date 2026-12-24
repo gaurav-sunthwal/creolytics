@@ -33,7 +33,7 @@ export function CreatorSizes() {
               <div className="relative h-10">
                 <div className="grow-x absolute inset-y-0 rounded-md bg-primary" style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%`, "--i": i } as React.CSSProperties} />
                 {/* Beside its bar, on whichever side has room. */}
-                <span className="figures absolute inset-y-0 flex items-center px-2.5 text-small font-medium whitespace-nowrap" style={at(to) > 60 ? { right: `${100 - at(from)}%` } : { left: `${at(to)}%` }}><span className="bg-card px-1">{range}</span></span>
+                <span className="absolute inset-y-0 flex items-center px-2.5 text-small font-medium whitespace-nowrap" style={at(to) > 60 ? { right: `${100 - at(from)}%` } : { left: `${at(to)}%` }}><span className="bg-card px-1">{range}</span></span>
               </div>
             </li>
           ))}

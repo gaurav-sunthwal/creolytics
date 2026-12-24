@@ -8,7 +8,7 @@ const PASTELS = [
 ];
 
 /** Their picture when we have one. Otherwise initials on a pastel picked from the first name, so it stays the same before and after an unlock. */
-export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
+export function Avatar({ name, src, className, sizes = "56px" }: { name: string; src?: string | null; className?: string; sizes?: string }) {
   const words = name.replace(/[^\p{L}\s&]/gu, "").split(/[\s&]+/).filter(Boolean);
   const initials = words.slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   let h = 0;
@@ -16,7 +16,7 @@ export function Avatar({ name, src, className }: { name: string; src?: string | 
   const [background, color] = PASTELS[h % PASTELS.length];
   return (
     <span aria-hidden style={{ background, color }} className={cn("relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold", className)}>
-      <RemoteImage src={src} sizes="56px" fallback={initials} />
+      <RemoteImage src={src} sizes={sizes} fallback={initials} />
     </span>
   );
 }

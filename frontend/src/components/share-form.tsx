@@ -54,7 +54,7 @@ function Form({ token, link }: { token: string; link: Awaited<ReturnType<typeof 
   return (
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
       <div>
-        <h1 className="text-[28px] leading-[1.15] sm:text-4xl">Tell businesses your real price and audience</h1>
+        <h1 className="text-2xl leading-[1.15] sm:text-[28px]">Tell businesses your real price and audience</h1>
         <p className="mt-3 text-body">For {link.name || `@${link.handle}`} (@{link.handle} on {youtube ? "YouTube" : "Instagram"}). Small businesses use Creolytics to find creators to pay for {youtube ? "videos" : "reels and stories"}. Fill in what you can. The link works once, until {day(link.expiresAt)}.</p>
       </div>
 

@@ -1,7 +1,7 @@
 import type { Overview, SharedAudience } from "../lib/share.ts";
 
 export type Role = "client" | "analyst" | "admin";
-export type PlanName = "Free" | "Plus" | "Max";
+export type PlanName = "Basic" | "Plus" | "Pro" | "Max";
 export type Tier = "Metro" | "Tier 2";
 export type Gender = "Female" | "Male" | "Non-binary";
 export type CreatorStatus = "pending" | "changes" | "live" | "rejected" | "inactive";
@@ -60,6 +60,7 @@ export type Client = {
   seats: number;
   status: "active" | "limited" | "suspended";
   lastActiveAt: number;
+  needsSetup?: boolean; // New, and hasn't said what their role is yet.
 };
 
 export type Analyst = { id: string; name: string; email: string; avgMinutes: number; weeklyTarget: number; status: "active" | "invited" };
@@ -86,10 +87,11 @@ export type ListRequest = {
 export type AuditEvent = { id: string; at: number; actor: string; role: Role; action: string; detail: string; ip: string };
 export type SavedSearch = { id: string; clientId: string; name: string; filters: Filters };
 export type Invoice = { id: string; clientId: string; at: number; item: string; amount: number | null };
-export type Plan = { name: PlanName; price: number | null; credits: number; seats: number; blurb: string };
+/** `price` is for a month and `yearly` for 12 months, paid at once. `credits` are for a month. */
+export type Plan = { name: PlanName; price: number | null; yearly: number | null; credits: number; seats: number; blurb: string };
 
 export type Settings = {
-  plans: { name: PlanName; price: number | null; credits: number }[];
+  plans: Pick<Plan, "name" | "price" | "yearly" | "credits">[];
   /** Unlocks in any one hour. Flag marks the account for review, block stops further unlocks. */
   flagPerHour: number;
   blockPerHour: number;

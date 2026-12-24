@@ -28,7 +28,7 @@ export function QuickFilters({ f, set }: { f: Filters; set: Set }) {
   const categories = useCategories();
   return (
     <>
-      <FilterPill label="Category" value={f.category} options={categories} onChange={(category) => set({ category })} />
+      <FilterPill label="Category" value={f.category} options={!f.category || categories.includes(f.category) ? categories : [f.category, ...categories]} onChange={(category) => set({ category })} />
       <FilterPill label="City" value={f.city} options={CITIES} onChange={(city) => set({ city })} />
       <FilterPill label="Language" value={f.language} options={LANGUAGES} onChange={(language) => set({ language })} />
       <FilterPill label="Unlocked price" value={f.maxPrice?.toString() ?? ""} options={withCurrent(f.maxPrice, steps([5e3, 1e4, 25e3, 5e4, 1e5], (n) => `Under ${inrShort(n)}`), (n) => `Under ${inrShort(n)}`)} onChange={(v) => set({ maxPrice: asNumber(v) })} />

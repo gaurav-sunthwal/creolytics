@@ -4,16 +4,18 @@
 
 A campaign manager should see which creator needs a reply, return to a shortlist, or find someone new in one step. Keep all existing client URLs. Keep the creator and public portals separate.
 
-Use forest #2F594B for actions, deep green #10241D for emphasis, white #FFFFFF surfaces, soft mint #E6F0EC for selection and ink #141816 for text. Use Figtree for titles, Geist for controls and Geist Mono for comparable figures. Use left-aligned names and right-aligned numbers. Distinguish locked prices, missing data and estimates in words.
+Use forest #2F594B for actions, deep green #10241D for emphasis, white #FFFFFF surfaces, soft mint #E6F0EC for selection and ink #141816 for text. Use Schibsted Grotesk throughout. Use left-aligned names and right-aligned numbers. Distinguish locked prices, missing data and estimates in words.
 
-The old home page repeated the marketing lookup illustration above a row of totals. A replacement grid of totals would still hide the work. Prioritize replies and creator comparisons, keep real activity links compact, and open a public lookup on demand.
+The old home page repeated the marketing lookup illustration above a row of totals. A replacement grid of totals would still hide the work. Prioritize replies and creator comparisons, keep real activity links compact, and put the public lookup in the box that opens the dashboard.
 
 ```
 Workspace    | Search creators                         Credits   Alerts   Account
-Dashboard    | Dashboard                              [Plan] [Find creators]
+Dashboard    | Search box: look up a profile / search our creators
 Creators     | Campaigns needing a reply, when present
-             | Shortlists        Unlocked creators       List requests
-Campaigns    | New this week / Rising creators                     Browse all
+             | Deals by stage          Shortlists, unlocks, requests
+Campaigns    | Ready campaign briefs, by photo
+             | Rising creators, by picture                         See all
+             | New this week                                       Browse all
              | Creator          Audience       Views    Rate       Actions
 Account      | ...
 ```
@@ -22,15 +24,15 @@ Account      | ...
 
 | Client screen | Existing friction | Plan |
 | --- | --- | --- |
-| Dashboard | Decorative banner takes up the first screen. No campaign tasks. Locked rates look missing. | Put active work and creator comparisons first. Offer a compact lookup and link directly to campaigns awaiting replies. |
+| Dashboard | Decorative banner takes up the first screen. No campaign tasks. Locked rates look missing. | Put active work and creator comparisons first. Open with one search box, show look-up results under it, and link directly to campaigns awaiting replies. |
 | Discover | Two searches, long rows of saved filters, actions overlap prices, no mobile selection. | One search, collapsible saved searches, responsive columns, selectable mobile results. |
 | Creator report and drawer | A deep link can dead-end when locked. The large report competes with returning to results. | Provide a clear route back, preserve the in-place profile, public preview and private sections. |
-| Look up | A large social diagram repeats the platform picker. | Focus on one handle or link input and explain what a public lookup includes. |
+| Look up | A separate page and a pop-up did the same job. | Both removed on 24 Dec 2026. It lives on the dashboard only, and old links redirect there. |
 | Unlocked | A wide contact spreadsheet is hard to use on phones. All prices say reel. | Search by handle, show platform-aware rates and keep protected contact actions accessible. |
-| Shortlists | List cards occupy comparison space and a missing rate can look free. | Use a compact list switcher and show the subtotal and coverage of known rates. |
-| List requests | Each item repeats the full timeline. Pending requests have no direct return. | Prioritize status, next action and decision notes. Keep history available on demand. |
-| Plan a campaign | Long category choices and a blank results area obscure the prerequisites. | Make categories searchable and show what the plan uses, with a route to eligible profiles. |
-| Campaigns, briefs and deals | Actionable replies sit among closed work. Long forms lack context. | Filter by attention and lifecycle. Clarify creating, targeting and editing a campaign. Preserve deal links. |
+| Shortlists (now a section of Campaigns) | List cards occupy comparison space and a missing rate can look free. | Use a compact list switcher and show the subtotal and coverage of known rates. |
+| List requests (now under Shortlists) | Each item repeats the full timeline. Pending requests have no direct return. | Prioritize status, next action and decision notes. Keep history available on demand. |
+| Plan a campaign (now Campaigns, Find creators) | Long category choices and a blank results area obscure the prerequisites. | Make categories searchable and show what the plan uses, with a route to eligible profiles. |
+| Campaigns, briefs and deals | Actionable replies sit among closed work. Long forms lack context. | Filter by attention and lifecycle. Clarify creating, targeting and editing a campaign. Everything is on one page with five sections, and older addresses redirect to them. Ready briefs by occasion, product and goal fill in the new campaign form, and their blanks must be filled before posting. Preserve deal links. |
 | Billing | Balance competes with the monthly price. A help box splits usage from invoices. | Lead with available credits, keep usage and invoices together and put help after them. |
 | Settings | Owner identity can be confused with the signed-in member. Invites appear to send email. | Show the current user, seat availability, invitation instructions and confirm member removal. |
 

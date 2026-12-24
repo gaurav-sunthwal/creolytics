@@ -26,8 +26,8 @@ export const billingService = {
    * Pays for a plan in Razorpay's window. `opening` runs just before it shows (close any dialog: it would block clicks).
    * Resolves with the new plan once our server has confirmed the payment, or null if the person closed the window.
    */
-  buyPlan: async (plan: PlanName, opening: () => void) => {
-    const order = await api<Checkout>("/billing/plan", { method: "POST", json: { plan } });
+  buyPlan: async (plan: PlanName, yearly: boolean, opening: () => void) => {
+    const order = await api<Checkout>("/billing/plan", { method: "POST", json: { plan, yearly } });
     const Razorpay = await loadCheckout();
     opening();
     const paid = await new Promise<Paid | null>((resolve) => {
@@ -44,7 +44,10 @@ export const billingService = {
   },
 };
 
+type SetUp = { jobRole: string; type: Client["type"]; phone?: string };
+
 export const accountService = {
+  setUp: (answers: SetUp) => api<void>("/account/setup", { method: "POST", json: answers }),
   get: () => api<{ client: Client; members: Member[] }>("/account"),
   save: (company: string, phone?: string) => api<void>("/account", { method: "PATCH", json: { company, phone } }),
   invite: (name: string, email: string) => api<void>("/account/members", { method: "POST", json: { name, email } }),

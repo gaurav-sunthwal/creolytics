@@ -4,8 +4,10 @@ Needs META_IG_USER_ID (our own Instagram Business account) and META_ACCESS_TOKEN
 instagram_manage_insights and pages_read_engagement).
 """
 
+import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -69,6 +71,11 @@ def fetch_bio(handle: str) -> PublicProfile:
     return to_profile(_discover(handle, BIO_FIELDS))
 
 
+def fetch_newest(handle: str) -> PublicProfile:
+    """One page of posts, so half the cost of fetch for someone who posts a lot."""
+    return to_profile(_discover(handle, FIELDS))
+
+
 def fetch(handle: str) -> PublicProfile:
     """Two pages of posts for someone who posts more than 25 times in our window, otherwise one."""
     d = _discover(handle, FIELDS)
@@ -84,13 +91,23 @@ def fetch(handle: str) -> PublicProfile:
     return p
 
 
+_used = (0.0, 0)  # (when, the share of Meta's hourly limit used by then, %)
+
+
+def nearly_full() -> bool:
+    """Meta counts usage over an hour, so an old answer says nothing."""
+    return _used[1] >= 70 and time.time() - _used[0] < 900
+
+
 def _discover(handle: str, fields: str) -> dict:
+    global _used
     user, token = os.environ.get("META_IG_USER_ID"), os.environ.get("META_ACCESS_TOKEN")
     if not user or not token:
         raise Unavailable("error", "Instagram isn't connected yet. Ask the admin to add the Instagram keys.")
     try:
         res = httpx.get(f"{GRAPH}/{user}", params={"fields": fields.replace("{handle}", handle), "access_token": token}, timeout=12)
         body = res.json()
+        _used = (time.time(), max(json.loads(res.headers.get("x-app-usage") or "{}").values(), default=0))
     except (httpx.HTTPError, ValueError):
         raise Unavailable("error", "Couldn't reach Instagram. Try again.")
     if res.is_success and body.get("business_discovery"):

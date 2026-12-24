@@ -1,10 +1,11 @@
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic.alias_generators import to_camel
 from sqlalchemy import and_, exists, func, select
 from starlette.concurrency import run_in_threadpool
 
@@ -51,21 +52,26 @@ def top_up(_: ClientMe):
 
 class PlanIn(BaseModel):
     plan: str = Field(max_length=20)
+    yearly: bool = False
 
 
 @router.post("/billing/plan")
 def start_payment(body: PlanIn, me: ClientMe, db: Db, request: Request):
-    """Opens a Razorpay order for a plan. The price is read from settings here; the browser only names the plan."""
+    """Opens a Razorpay order for a plan. The price is read from settings here; the browser only names the plan and the period.
+
+    A year is one payment, so its 12 months of credits are added together."""
     profile, client = me
     if not payments.ready():
         raise HTTPException(503, PAYMENTS_SOON)
     plan = next((p for p in load_settings(db)["plans"] if p["name"] == body.plan), None)
-    if not plan or not plan.get("price"):
-        raise HTTPException(422, "Pick a paid plan. To move to Free, write to us.")
-    amount = round(plan["price"] * 100)
-    item = f"{plan['name']} plan, {plan['credits']:,} credits"
+    price = plan and plan.get("yearly" if body.yearly else "price")
+    if not price:
+        raise HTTPException(422, "Pick a paid plan. To move to Basic, write to us.")
+    amount = round(price * 100)
+    credits = plan["credits"] * (12 if body.yearly else 1)
+    item = f"{plan['name']} plan, 1 {'year' if body.yearly else 'month'}, {credits:,} credits"
     order = payments.call("POST", "/orders", {"amount": amount, "currency": "INR", "receipt": client.id[:40], "notes": {"client_id": client.id, "plan": plan["name"]}})
-    db.add(Order(id=order["id"], client_id=client.id, plan=plan["name"], item=item, credits=plan["credits"], amount_paise=amount))
+    db.add(Order(id=order["id"], client_id=client.id, plan=plan["name"], item=item, credits=credits, amount_paise=amount))
     log(db, client.company, "client", "Payment started", f"{item}, {order['id']}", request)
     db.commit()
     # The key id is public by design; the secret never leaves the server.
@@ -120,22 +126,46 @@ def account(me: ClientMe, db: Db):
 
 
 class CompanyIn(BaseModel):
-    company: str = Field(min_length=1, max_length=200)
+    company: str | None = Field(default=None, min_length=1, max_length=200)
     phone: str | None = Field(default=None, max_length=20)  # The signed-in person's own, for the watermark on their screens.
-    type: Literal["Brand", "Agency"] | None = None  # Set at sign-up.
+
+
+def _set_phone(profile: Profile, phone: str) -> None:
+    if problem := vault.valid("phone", phone):
+        raise HTTPException(422, problem)
+    profile.phone = f"+91{vault.normalise('phone', phone)}"
 
 
 @router.patch("/account", status_code=204)
 def rename(body: CompanyIn, me: ClientMe, db: Db, request: Request):
     profile, client = me
     if body.phone is not None:
-        if problem := vault.valid("phone", body.phone):
-            raise HTTPException(422, problem)
-        profile.phone = f"+91{vault.normalise('phone', body.phone)}"
-    client.company = body.company.strip()
-    if body.type:
-        client.type = body.type
+        _set_phone(profile, body.phone)
+    if body.company is not None:
+        client.company = body.company.strip()
     log(db, client.company, "client", "Company details updated", client.company, request)
+    db.commit()
+
+
+class SetupIn(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+    job_role: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    type: Literal["Brand", "Agency"]
+    phone: str | None = Field(default=None, max_length=20)  # Asked of people who signed up with Google.
+
+
+@router.post("/account/setup", status_code=204)
+def set_up(body: SetupIn, me: ClientMe, db: Db, request: Request):
+    """The last page of signing up."""
+    profile, client = me
+    if not client.needs_setup:  # A repeat of a request that already worked, or someone who joined a team that is set up.
+        return
+    if body.phone is not None:
+        _set_phone(profile, body.phone)
+    if not profile.phone:
+        raise HTTPException(422, "Enter your phone number.")
+    client.job_role, client.type, client.needs_setup = body.job_role, body.type, False
+    log(db, client.company, "client", "Account set up", f"{body.type}, {body.job_role}", request)
     db.commit()
 
 

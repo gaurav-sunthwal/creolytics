@@ -84,7 +84,7 @@ function Overview({ home }: { home: HomeData }) {
   return (
     <>
       <div className="mb-7">
-        <h1 className="display text-[clamp(1.75rem,1.4rem+1vw,2.125rem)] leading-tight">{first ? `Hello, ${first}` : "Overview"}</h1>
+        <h1 className="display text-2xl leading-tight">{first ? `Hello, ${first}` : "Overview"}</h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">{channels.map(([p, x]) => <Channel key={p} platform={p} handle={x.handle} />)}</p>
       </div>
       <Notice home={home} />
@@ -96,7 +96,7 @@ function Overview({ home }: { home: HomeData }) {
         <GetStarted home={home} matches={leads?.length ?? 0} />
       ) : action.length ? (
         <section aria-labelledby="todo" className="mb-8">
-          <h2 id="todo" className="display mb-3 text-xl">Needs your action <span className="font-mono text-base text-muted-foreground tabular-nums">{action.length}</span></h2>
+          <h2 id="todo" className="display mb-3 text-xl">Needs your action <span className="font-mono text-base text-muted-foreground">{action.length}</span></h2>
           <ul className="divide-y rounded-2xl border bg-card">{action.map((d, i) => <li key={d.id}><ActionCard d={d} primary={i === 0} /></li>)}</ul>
         </section>
       ) : (
@@ -127,7 +127,7 @@ function ActionCard({ d, primary }: { d: Row; primary: boolean }) {
   const facts: [string, React.ReactNode][] = [
     ["Deliverable", toPost(d.campaign.deliverables)],
     ["Post by", <Due key="d" iso={d.campaign.goLive} done={n.action === "Record payment"} />],
-    [feeLabel(d), <span key="f" className="font-mono font-medium tabular-nums">{price(d)}</span>],
+    [feeLabel(d), <span key="f" className="font-mono font-medium">{price(d)}</span>],
     ["Next", n.who === "you" ? `You: ${n.text.toLowerCase()}` : d.unread ? "You: read the new message" : n.text],
   ];
   return (

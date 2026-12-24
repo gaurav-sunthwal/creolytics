@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Geist, Geist_Mono } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import { AppProvider } from "@/components/app-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { site } from "@/config/site";
 import "./globals.css";
 
-const body = Geist({ variable: "--font-body", subsets: ["latin"] });
-// Headlines: a round geometric sans at weight 500, close to Mixpanel's Apercu.
-const display = Figtree({ variable: "--font-display", subsets: ["latin"] });
-const numbers = Geist_Mono({ variable: "--font-numbers", subsets: ["latin"] });
+// One typeface for the website and every portal, as the client asked.
+const body = Schibsted_Grotesk({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: `${site.name}: India's human-verified creator database`, template: `%s | ${site.name}` },
@@ -22,7 +20,7 @@ export const viewport: Viewport = { themeColor: "#2f594b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} ${numbers.variable} antialiased`}>
+    <html lang="en" className={`${body.variable} antialiased`}>
       <body>
         <AppProvider>
           {children}

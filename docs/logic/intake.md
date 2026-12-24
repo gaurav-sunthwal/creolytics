@@ -8,7 +8,7 @@ Order of checks. The first one that fails stops the link, and nothing is saved:
 2. Not a duplicate: same handle or platform id on this platform, in any status. A rejected creator counts, so it can't be added again.
    Also refused if another analyst has claimed the handle in Leads (claims last 7 days).
 3. The official API returns public data. Instagram gives the same answer for missing, private and personal accounts, so we can't say which.
-4. At least 10,000 followers or subscribers. A hidden subscriber count is refused.
+4. The minimum followers or subscribers, if an admin has set one. It is off (0) by default. When it is on, a hidden subscriber count is refused.
 5. A post in the last 30 days.
 6. The AI picks a category (below).
 7. That category has room on that platform. The count and the save share one lock, so two analysts can't both take the last place.

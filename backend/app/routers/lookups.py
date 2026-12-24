@@ -5,17 +5,18 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import score
+from app import intake, score
 from app.db import get_db
 from app.metrics import WINDOW_DAYS, settled
 from app.models import LookupReading, SavedLookup
-from app.platforms import Post
+from app.platforms import Post, Unavailable, youtube
+from app.routers import live
 from app.views import IST
 
 router = APIRouter(tags=["lookups"])
@@ -62,6 +63,19 @@ def save(platform: Literal["instagram", "youtube", "x", "linkedin"], handle: Ann
     row = insert(SavedLookup).values(platform=platform, handle=handle.lower(), result=body.result, read_at=body.readAt)
     db.execute(row.on_conflict_do_update(index_elements=["platform", "handle"], set_={"result": row.excluded.result, "read_at": row.excluded.read_at}))
     db.commit()
+
+
+@router.get("/youtube-channels", dependencies=[Depends(_our_site)])
+def youtube_channels(q: Annotated[str, Query(min_length=1, max_length=300)], db: Db):
+    """Channels on YouTube itself, in our database or not. Our site keeps each answer for a day."""
+    live.leave_room(db, "youtube")
+    try:
+        found = youtube.search(q)
+    except Unavailable as e:
+        intake.record(db, "youtube", units=youtube.SEARCH_UNITS, error=True)
+        raise HTTPException(503, e.message)
+    intake.record(db, "youtube", units=youtube.SEARCH_UNITS)
+    return found
 
 
 @router.post("/lookups", dependencies=[Depends(_our_site)])

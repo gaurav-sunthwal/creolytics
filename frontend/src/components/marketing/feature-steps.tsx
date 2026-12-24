@@ -37,7 +37,7 @@ export function FeatureSteps() {
             <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 sm:gap-6">
               <span aria-hidden className={cn("flex size-10 items-center justify-center rounded-full border bg-background font-medium transition-colors duration-300", active === i ? "lg:border-primary lg:bg-primary lg:text-white" : "text-muted-foreground")}>{i + 1}</span>
               <div className={cn("max-w-md transition-opacity duration-300", active !== i && "lg:opacity-45 lg:focus-within:opacity-100")}>
-                <h3 className="pt-0.5 text-[clamp(1.5rem,1.3rem+0.8vw,2rem)] leading-[1.15] text-balance">{s.title}</h3>
+                <h3 className="pt-0.5 text-[clamp(1.25rem,1.15rem+0.5vw,1.5rem)] leading-[1.15] text-balance">{s.title}</h3>
                 <p className="mt-4 text-base text-pretty text-body">{s.text}</p>
                 <Link href={s.link[1]} className="text-link mt-5">{s.link[0]}</Link>
               </div>

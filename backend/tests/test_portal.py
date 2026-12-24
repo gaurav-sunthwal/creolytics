@@ -15,7 +15,7 @@ from app.main import app
 from app.models import Analyst, AuditEvent, Client, ContactItem, Creator, Profile, Settings
 
 SETTINGS = {
-    "plans": [{"name": "Free", "price": 0, "credits": 10}], "flagPerHour": 30, "blockPerHour": 50, "reverifyDays": 90,
+    "plans": [{"name": "Basic", "price": 0, "credits": 10}], "flagPerHour": 30, "blockPerHour": 50, "reverifyDays": 90,
     "permissions": {"Add creators": {"analyst": True}, "Approve entries and lists": {"admin": True}, "Unlock creators": {"client": True}, "Search creators": {"client": True}},
 }
 
@@ -184,3 +184,35 @@ def test_first_requests_together_start_firebase_once(monkeypatch):
 def test_new_brand_starts_with_free_credits():
     me = http.get("/me", headers=as_(f"brand-{uuid.uuid4().hex[:8]}")).json()
     assert me["client"]["credits"] == 10
+
+
+def test_a_new_client_gives_their_role_once():
+    who = as_(f"brand-{uuid.uuid4().hex[:8]}")
+    assert http.get("/me", headers=who).json()["client"]["needsSetup"] is True
+    assert http.patch("/account", json={"phone": "98765 43210"}, headers=who).status_code == 204  # The number alone keeps the company name.
+    save = lambda **changes: http.post("/account/setup", json={"jobRole": " Agency ", "type": "Agency", **changes}, headers=who).status_code  # noqa: E731
+    for bad in ({"phone": "12345"}, {"jobRole": " "}, {"jobRole": "x" * 61}, {"type": "Admin"}):
+        assert save(**bad) == 422, bad
+    before = http.get("/me", headers=who).json()["client"]
+    assert before["needsSetup"] is True and before["company"]  # Nothing was half saved.
+    assert save() == 204
+    assert http.get("/me", headers=who).json()["client"] == {**before, "jobRole": "Agency", "type": "Agency", "needsSetup": False}
+    assert save(jobRole="Someone else") == 204  # A repeat changes nothing.
+    assert http.get("/me", headers=who).json()["client"]["jobRole"] == "Agency"
+
+
+def test_google_sign_up_needs_a_phone_number(monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "_verify", lambda token: {"uid": token, "email": f"{token}@t.example", "email_verified": True, "name": "Meera"})
+    who = {"Authorization": f"Bearer google-{uuid.uuid4().hex[:8]}"}
+    assert http.get("/me", headers=who).json()["phone"] is None
+    save = lambda **phone: http.post("/account/setup", json={"jobRole": "Marketing", "type": "Brand", **phone}, headers=who).status_code  # noqa: E731
+    assert save() == 422
+    assert save(phone="98765 43210") == 204
+    me = http.get("/me", headers=who).json()
+    assert (me["phone"], me["client"]["needsSetup"]) == ("+919876543210", False)
+
+
+def test_a_client_from_before_the_set_up_steps_is_not_asked():
+    assert http.get("/me", headers=as_("cl")).json()["client"]["needsSetup"] is False

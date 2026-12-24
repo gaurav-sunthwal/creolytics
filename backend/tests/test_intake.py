@@ -53,10 +53,11 @@ def outside(monkeypatch):
         return w.answer(p)
     for a in ADAPTERS.values():
         monkeypatch.setattr(a, "fetch", fetch)
+        monkeypatch.setattr(a, "fetch_newest", fetch)
     monkeypatch.setattr(instagram, "fetch_bio", fetch)
     monkeypatch.setattr(classify, "classify", ask)
     monkeypatch.setenv("GEMINI_API_KEY", "test")
-    settings(quotas={}, defaultQuota=1000, llm={"monthlyCapInr": 1000}, linksPerDay=10_000)
+    settings(quotas={}, minFollowers={}, defaultQuota=1000, llm={"monthlyCapInr": 1000}, linksPerDay=10_000)
     return w
 
 
@@ -271,7 +272,16 @@ def test_no_contact_reaches_the_llm(contact):
 # The rest of the flow ------------------------------------------------------------------------------------------------
 
 
+def test_any_follower_count_is_accepted_by_default(outside):
+    for n in (0, 1, 999, None):
+        h = new()
+        outside.profiles[h] = profile(h, followers=n)
+        assert submit(h)["result"] == "saved"
+        assert row(h).followers == (n or 0)
+
+
 def test_refusals_save_nothing(outside):
+    settings(minFollowers={"instagram": 10_000})  # Off unless an admin sets one.
     cases = {
         "below_minimum": profile("a", followers=9_999), "idle": profile("b", posts=[post(31)]),
         "not_found": Unavailable("not_found", "No such account."), "error": Unavailable("error", "Down."),
@@ -421,7 +431,7 @@ def test_admin_collection_and_spot_check():
     sample = http.get("/admin/spot-check", headers=as_("adm")).json()
     assert 1 <= len([c for c in sample if c["verifiedBy"] == "Asha"]) <= 5
     s = http.get("/admin/settings", headers=as_("adm")).json()
-    assert "Fashion" in s["categories"] and s["minFollowers"]["youtube"] == 10_000
+    assert "Fashion" in s["categories"] and s["minFollowers"]["youtube"] == 0
     assert http.put("/admin/settings", json={**s, "defaultQuota": 120}, headers=as_("adm")).status_code == 204
     assert http.get("/admin/settings", headers=as_("adm")).json()["defaultQuota"] == 120
 

@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand";
-import { authFonts } from "@/components/auth-fonts";
 import { FlowPath, FlowScene } from "@/components/flow";
 import { site } from "@/config/site";
 import styles from "@/components/auth.module.css";
@@ -48,7 +47,7 @@ function AuthNetwork() {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <FlowScene label="background" className={`marketing ${authFonts} ${styles.scene}`}>
+    <FlowScene label="background" className={`marketing ${styles.scene}`}>
       <AuthNetwork />
       <header className="border-b border-white/15">
         <div className="wrap flex h-[68px] items-center justify-between gap-3">

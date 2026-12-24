@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromInstagram, fromLinkedIn, fromX, fromYouTube, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
+import { accountsFrom, fromInstagram, fromLinkedIn, fromX, fromYouTube, parseCount, parseProfile, summarise, type InstagramPage } from "./social.ts";
 
 test("parseProfile reads links from each site and bare handles", () => {
   const is = (input: string, platform: string, handle: string) => assert.deepEqual(parseProfile(input, "instagram"), { platform, handle }, input);
@@ -28,7 +28,7 @@ test("LinkedIn profile page", () => {
   const post = (head: string, own: string, age: string, text: string, counts: string) =>
     `- [${head}](https://www.linkedin.com/in/sample-creator)\n\n ### Sample Creator\n\n ${age}\n\n [Sample Creator ${own}](https://www.linkedin.com/posts/${text.length}-activity-1)\n\n ${text}\n\n ${counts}\n\n [Comment](https://www.linkedin.com/signup/cold-join?trk=public_profile__posts_comment-cta)\n`;
   const counts = (r: string, c?: string) => `[${r}](https://x?trk=public_profile__posts_social-actions-reactions)${c ? ` [${c} Comments](https://x?trk=public_profile__posts_social-actions-comments)` : ""}`;
-  const md = `[Sign in](https://www.linkedin.com/login)\n\n# Sample Creator\n\n## Sign in to view Sample’s full profile\n\n## Food writer at Example\n\n### Pune, Maharashtra, India Contact Info\n\n1,204 followers 500+ connections\n\n [Company Website](https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fexample%2Ecom%2F&urlhash=k7&trk=public_profile_topcard-website)\n\n## About\n\nI write about food. Also on instagram.com/samplecreator\n\n## Activity\n\n### 1,204 followers\n\n${[
+  const md = `[Sign in](https://www.linkedin.com/login)\n\n# Sample Creator\n\n## Sign in to view Sample’s full profile\n\n## Food writer at Example\n\n### Pune, Maharashtra, India Contact Info\n\n1,204 followers 500+ connections\n\n [Company Website](https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fexample%2Ecom%2F&urlhash=k7&trk=public_profile_topcard-website)\n\n## About\n\nI write about food. Also on instagram.com/samplecreator\n\nsee more\n\n## Activity\n\n### 1,204 followers\n\n${[
     post("Sample Creator", "shared this", "1d", "Dinner with @friend #food", counts("1,000", "20")),
     post("Sample Creator reposted this", "reposted this", "2d", "Someone else's post", counts("9,999", "999")),
     post("Sample Creator liked this", "liked this", "2d", "Liked post", counts("9,999")),
@@ -101,4 +101,24 @@ test("X profile page", () => {
   assert.deepEqual(p.recent.map((x) => [x.text, x.kind, x.when, x.counted, x.likes]), [["Old", "Text", "Jul 13, 2020", false, null], ["Launch day 2026 #PSLV", "Photo", "Dec 11", true, 970], ["Only_three numbers", "Text", "4h ago", true, null]]);
   assert.equal(summarise(p).rate, 0.1);
   assert.equal(fromX("Something went wrong. Try reloading.", "isro"), null);
+});
+
+test("accountsFrom keeps one row per account and never passes on contact details", () => {
+  const ig = "https://www.instagram.com/";
+  assert.deepEqual(accountsFrom("instagram", [
+    { url: `${ig}asha/`, title: "Asha Rao (@asha) • Instagram photos and videos", description: "3,264 Followers, 1,457 Following - Email asha@example.org" },
+    { url: `${ig}asha/reels/`, title: "Asha Rao (@asha) - Instagram", description: "3,264 Followers" },
+    { url: `${ig}asha.k/`, title: "Asha K (@asha.k) • Instagram", description: "Follow asha.k in the app. 5.5K+ followers · 154 following." },
+    { url: `${ig}asha_/`, title: "Asha (@asha_) • Instagram", description: "This profile is private" },
+    { url: `${ig}p/ABC/`, title: "A post (@asha)", description: null },
+    { url: `${ig}long.name/`, title: "Long | Fitness | Bangalore ...", description: "310K Followers, 12 Following - Long | Fitness | Bangalore (@long.name) on Instagram" },
+    { url: `${ig}popular/asha/`, title: "Asha videos", description: null },
+  ]), [
+    { platform: "instagram", handle: "asha", name: "Asha Rao", followers: "3,264", private: false },
+    { platform: "instagram", handle: "asha.k", name: "Asha K", followers: "5.5K", private: false },
+    { platform: "instagram", handle: "asha_", name: "Asha", followers: null, private: true },
+    { platform: "instagram", handle: "long.name", name: "Long", followers: "310K", private: false },
+  ]);
+  assert.deepEqual(accountsFrom("linkedin", [{ url: "https://in.linkedin.com/in/asha-rao", title: "Asha Rao - Chef | LinkedIn", description: null }]).map((a) => [a.handle, a.name]), [["asha-rao", "Asha Rao"]]);
+  assert.equal(accountsFrom("linkedin", [{ url: "https://linkedin.com/in/asha", title: "Asha", description: null, entities: [{ role: { title: "Content Creator" }, location: { city: "Pune" } }] }])[0].about, "Content Creator / Pune");
 });

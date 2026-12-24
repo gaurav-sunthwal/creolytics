@@ -89,7 +89,7 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
       <header className="flex flex-wrap items-start gap-x-7 gap-y-5">
         <ProfilePicture src={p.avatar} name={p.name} />
         <div className="min-w-0 flex-1 basis-72">
-          <h1 className="flex items-center gap-2.5 text-2xl leading-tight in-[.marketing]:text-[clamp(2rem,1.5rem+2vw,3rem)] in-[.marketing]:leading-none"><span className="min-w-0 break-words">{p.name}</span>{p.verified && <BadgeCheck className="size-7 shrink-0 fill-primary text-white" role="img" aria-label={`Verified on ${site.label}`} />}</h1>
+          <h1 className="flex items-center gap-2.5 text-2xl leading-tight in-[.marketing]:text-h2"><span className="min-w-0 break-words">{p.name}</span>{p.verified && <BadgeCheck className="size-7 shrink-0 fill-primary text-white" role="img" aria-label={`Verified on ${site.label}`} />}</h1>
           <p className="mt-2 text-muted-foreground">@{p.handle}{p.location && `, ${p.location}`}</p>
           <p className="mt-1 text-small text-muted-foreground">Read from {site.label} on {new Date(readAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</p>
           {p.bio && <p className="mt-3 line-clamp-4 max-w-2xl whitespace-pre-line">{p.bio}</p>}
@@ -107,7 +107,7 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
         {others.map((x) => {
           const linked = p.linked.find((l) => l.platform === x);
           // Without a link from their own page, the same handle may belong to someone else, so it is worded as a search.
-          return <Link key={x} prefetch={false} href={`${home}/${x}/${encodeURIComponent(linked?.handle ?? p.handle)}`} className="focus-ring rounded text-body hover:text-foreground"><PlatformIcon platform={x} /> {linked ? `@${linked.handle}` : `Look for @${p.handle} on ${PLATFORMS[x].label}`}</Link>;
+          return <Link key={x} prefetch={false} href={`${home}${x}/${encodeURIComponent(linked?.handle ?? p.handle)}`} className="focus-ring rounded text-body hover:text-foreground"><PlatformIcon platform={x} /> {linked ? `@${linked.handle}` : `Look for @${p.handle} on ${PLATFORMS[x].label}`}</Link>;
         })}
       </nav>
 
@@ -143,9 +143,9 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
             <Suspense fallback={<Lines />}><Growth insights={insights} profile={p} /></Suspense>
           </Part>
 
-          {home === "/profile" && (
+          {home === "/profile/" && (
             <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl bg-dark p-7 text-white sm:p-9 print:hidden">
-              <div><h2 className="text-[32px] leading-tight">Need a price and a phone number?</h2><p className="mt-1.5 max-w-lg text-white/70">Those aren&apos;t public. Search the creators our team has already asked.</p></div>
+              <div><h2 className="text-2xl leading-tight">Need a price and a phone number?</h2><p className="mt-1.5 max-w-lg text-white/70">Those aren&apos;t public. Search the creators our team has already asked.</p></div>
               <Button asChild size="lg"><Link href="/signup">Start free</Link></Button>
             </div>
           )}

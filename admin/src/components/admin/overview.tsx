@@ -29,7 +29,7 @@ function Waiting({ d }: { d: Data }) {
         {rows.map((r) => (
           <li key={r.many}>
             <Link href={r.href} className="focus-ring group flex items-center gap-4 px-5 py-3 transition-colors hover:bg-subtle">
-              <span className="display min-w-10 text-3xl leading-tight tabular-nums">{full(r.n)}</span>
+              <span className="display min-w-10 text-3xl leading-tight">{full(r.n)}</span>
               <span className="flex-1 text-body group-hover:text-foreground">{r.n === 1 ? r.one : r.many}</span>
               <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -56,7 +56,7 @@ function Categories({ rows }: { rows: Data["byCategory"] }) {
         <ul className="grid gap-x-10 px-5 pb-5 sm:grid-cols-2">
           {rows.map((c) => (
             <li key={c.name} className="py-2">
-              <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate">{c.name || "No category"}</span><span className="font-mono tabular-nums">{full(c.count)}</span></p>
+              <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate">{c.name || "No category"}</span><span className="font-mono">{full(c.count)}</span></p>
               <span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-muted"><span className="block h-full animate-bands rounded-full bg-primary" style={{ width: `${(c.count / most) * 100}%` }} /></span>
             </li>
           ))}

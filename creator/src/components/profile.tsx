@@ -136,7 +136,7 @@ function Form({ list, missing }: { list: Data[]; missing: Platform[] }) {
             {list.map((x) => (
               <li key={x.platform} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                 <Channel platform={x.platform} handle={x.handle} className="min-w-0 flex-1 text-[15px] text-foreground" />
-                <span className="text-small text-body"><span className="font-mono tabular-nums">{x.followers == null ? "Not known" : full(x.followers)}</span> {PLATFORMS[x.platform].followers}</span>
+                <span className="text-small text-body"><span className="font-mono">{x.followers == null ? "Not known" : full(x.followers)}</span> {PLATFORMS[x.platform].followers}</span>
                 <span className="text-small text-body">{STATE_LABEL[x.state] ?? x.state}</span>
               </li>
             ))}

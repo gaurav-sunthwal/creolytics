@@ -47,18 +47,18 @@ These are the tells of generated pages. Don't add them back.
 | `moss`, `sage`, `sand` | `#466D5B`, `#8FAA87`, `#D4C8AE` | Chart hover and app accents only. Never surface washes, never text on white |
 | status | success `#17643A`, warning `#8A5A00`, danger `#B42318` on soft tints | Meaning only |
 
-The app (client, creator, analyst, admin) keeps the plain neutral ramp in `:root`; people look at it for hours, so only the sidebar is tinted (`rail`) and the content carries the colour.
+The app (client, creator, analyst, admin) keeps the plain neutral ramp in `:root`; people look at it for hours, so the content carries the colour. In the client portal the sidebar is `deep`, and `marigold` (`#F2B441`) is a small second accent for the active icon, growth and one button on a dark panel.
 
 ### Type
-- **Marketing: Schibsted Grotesk** for headings and body, weights 400 and 500. Every homepage section heading is `text-h2` in one colour. Numbers in columns use `figures` (Geist, aligned), never a monospace face. Instrument Serif stays on the sign-in screens.
-- **App:** Geist for the interface, Figtree for page titles, Geist Mono for figures in tables.
+- **Schibsted Grotesk everywhere**, on the website and in all four portals, numbers included, weights 400 to 600. The client asked for one typeface on 24 Dec 2026, so don't add a second.
+- Keep headings small: the client wants the content on the first screen. App page titles are 24px.
 - Sentence case everywhere. Tracking −0.025em only on headings 28px and up; zero below 16px.
 
 | Style | Size / line height |
 |---|---|
-| Hero headline | 44 → 84px / 1.03 on the homepage |
-| Section heading (`text-h2`) | 34 → 52px / 1.02 |
-| Split-section heading | 28 → 36px |
+| Hero headline | 32 → 52px / 1.08 on the homepage |
+| Page title (`text-display`) | 28 → 36px / 1.12 |
+| Section heading (`text-h2`) | 24 → 30px / 1.15 |
 | Lead | 17–19px / 1.55 |
 | Body | 15–16px / 1.6 |
 | Caption | 13px |
@@ -66,7 +66,7 @@ The app (client, creator, analyst, admin) keeps the plain neutral ramp in `:root
 ### Shape and depth
 - Buttons: fully rounded (Mixpanel). Inputs 10px. Cards 16px. Section panels 20px. Nested radius = outer − padding.
 - Shadows only on things that float above the page (the product windows): `0 1px 2px ink/6%, 0 32px 64px -32px ink/30%`. Everything else uses hairlines.
-- Spacing on a 4px grid. Sections 80px mobile, 112px desktop.
+- Spacing on a 4px grid. Sections 56px mobile, 80px desktop.
 
 ## 4. Landing page (in order)
 
@@ -83,14 +83,19 @@ Use `useStill` from `motion.tsx` when markup differs with motion off; `useReduce
 
 ## 5. App screens
 
-- **Client access.** Centre the forms on forest green, keep the unfiltered heron, and use the homepage type pairing. Keep the sign-up panel nearly square on laptops. Pair fields on wide displays and reflow them on phones. Let errors expand the card naturally.
+- **Client access.** After the sign-up of Apollo, which the owner sent on 24 Dec 2026: one solid `deep` colour, two halves on wide screens, with a plain form (no card, 10px buttons) in the middle of the left one and one drawing in the right (a phone, a reel and a rate). The owner had the portraits and moving lines behind the form removed; don't add them back. Sign-up is two pages, as the owner listed them: name, phone, email and password (or Google), then a list of roles with a box to type another. The sign-up fields sit two in a row, one on phones. Google sign-ups give their phone on the second page.
 
-- **Shell:** the same in all four portals. 256px sidebar on `rail`, a light tint of the homepage's mist (a drawer on phones, same tint): logo, then short groups of pages under quiet sentence-case labels. The active page is a white pill that slides between items. No picture in the sidebar.
-- **Top bar:** 64px, translucent with blur. Client search is a rounded field on `subtle`.
+- **Shell:** 256px sidebar (a drawer on phones). The client portal's is `deep` with white text and the heron on a linen tile, after a reference the owner sent on 24 Dec 2026; the other three still use `rail`, a light tint. Logo, then short groups of pages under quiet sentence-case labels. The active page is a pill that slides between items. No picture in the sidebar.
+- **Top bar:** 64px, translucent with blur. Client search is a rounded field on `subtle` (not on the dashboard, which has the big one), after the button that minimises the sidebar to icons.
 - **Content:** max 1320px, 40px padding on desktop, titles via `PageHeader`.
 - **Panels** 16px radius with a hairline.
 - **Stats:** one bordered strip split by hairlines (`Stats`, `Stat`): label, number, note. No icons, no filled card.
-- **Feather bar** (`Bands`): the signature of the app screens. One bar in the heron's feather colours, split by real shares, with every part named and counted below. At most one on a page.
+- **No banner at the top of portal pages.** The owner turned down a green photo band on 24 Dec 2026. Pages open with the plain `PageHeader`. Photos belong in the content: creator pictures and campaign templates.
+- **Campaigns is one page.** The owner asked for this on 24 Dec 2026. One sidebar link, five sections under the title (ready briefs, your campaigns, find creators, shortlists, reports) and one filled button, "Write your own brief". Don't give a section its own page again.
+- **Ready briefs:** the next occasion is one large picture, the following four are small, products are thumbnails and goals are a plain list. Words the brand must fill in are marked in pale `marigold`; use that mark for nothing else. Never add counts of campaigns or brands we don't have.
+- **Client dashboard:** opens with one centred search box on a pale green wash, the only wash in the app. It looks up a profile, with the result under it, or searches our creators. Look-up has no page of its own. Then replies, one open row of small figures, a dark panel of campaign templates by photo, rising creators by picture and the table of new creators. The owner found stacked cards messy (24 Dec 2026).
+- **Discover:** our own creators first, then "More on Instagram" with a tab for each site, for creators we don't have. Instagram and YouTube rows use the same creator table, with photo and live numbers but no price or unlock, and open the same side panel with "Add to Discover" in place of the unlock offer. LinkedIn is a hairline list with initials, job and city, because its members can only be read one at a time, on click.
+- **Feather bar** (`Bands`, in the admin, analyst and creator portals): the signature of those screens. One bar in the heron's feather colours, split by real shares, with every part named and counted below. At most one on a page.
 - **Home pages:** what is waiting for this person comes first, then their numbers, then charts.
 - **Charts:** forest bars with 6px tops, moss on hover; trend lines in forest over a faint sage fill.
 - Every list keeps empty, loading and error states.
@@ -99,7 +104,7 @@ Use `useStill` from `motion.tsx` when markup differs with motion off; `useReduce
 
 Motion either orchestrates one moment or answers what someone did.
 
-- **Continuous motion** (the homepage reels and platform signals) runs only while on screen, has a pause button, and is off with reduced motion.
+- **Continuous motion** (the homepage reels and platform signals) runs only while on screen, has a pause button, and is off with reduced motion. The one exception is `PlatformsIcon`, the Look up icon that changes site every second, which the owner asked for on 24 Dec 2026. It is off with reduced motion too.
 - **On load, once:** the hero headline lines slide up out of their masks, then text, buttons and demo rise in a short CSS stagger (`rise`, `[--d:Nms]`, distance `[--rise:14px]`). No JavaScript needed, so the hero never waits on hydration.
 - **On scroll (as on Mixpanel):** section headings, their lead paragraphs and rows of cards rise into place with `reveal`, tied to the scroll in CSS. Stagger a row with `--i`. Browsers without scroll timelines simply show the content.
 - **Answers to the user:** the heron nods when you point at the logo; tabs slide their indicator; menus fade; buttons change colour on hover and scale to 0.98 on press.

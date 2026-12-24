@@ -1,70 +1,43 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand";
-import { editorial } from "@/components/marketing/editorial";
-import { FlowPath, FlowScene } from "@/components/marketing/flow";
 import { site } from "@/config/site";
 import styles from "./auth.module.css";
 
-const branches = [
-  { id: "isha", x: 18, y: 26, size: 116, path: "M-20 312 C118 303 139 208 252 208 S434 302 609 302" },
-  { id: "arnav", x: 80, y: 72, size: 108, path: "M1430 660 C1294 660 1282 576 1120 576 S947 454 800 454" },
-  { id: "jai", x: 8, y: 49, size: 72, path: "M-100 82 C40 114 77 239 112 392 S340 480 644 432" },
-  { id: "nitara", x: 83, y: 24, size: 92, path: "M1430 91 C1310 98 1284 192 1162 192 S974 318 814 318" },
-  { id: "vidhi", x: 22, y: 76, size: 90, path: "M-55 823 C84 637 98 643 308 608 S381 494 570 494" },
-  { id: "pihu", x: 93, y: 46, size: 70, path: "M1390 843 C1402 680 1333 573 1302 368 S868 414 832 414" },
-];
+/** Draws flat shapes as if they lie on a table: a phone, the reel lifted off it, and the rate above. */
+const lying = (x: number, y: number) => `matrix(.866 .5 -.866 .5 ${x} ${y})`;
 
-function AuthNetwork() {
+function CornerArt() {
   return (
-    <div aria-hidden className={styles.network}>
-      <svg className="size-full" viewBox="0 0 1400 800" preserveAspectRatio="none">
-        {branches.map(({ path, id }, i) => (
-          <g key={id}>
-            <path d={path} fill="none" stroke="currentColor" strokeOpacity=".23" vectorEffect="non-scaling-stroke" />
-            <FlowPath d={path} length={.09} duration={4.6} delay={-i * .76} width={2.3} />
-          </g>
-        ))}
-        {[[55,232], [379,384], [1133,275], [1320,461], [204,520], [1008,667], [310,101]].map(([x,y]) => (
-          <circle key={x} cx={x} cy={y} r={x % 5 ? 2 : 4} fill="currentColor" opacity=".55" />
-        ))}
-      </svg>
-      <svg className="size-full min-[750px]:hidden" viewBox="0 0 390 750" preserveAspectRatio="none">
-        {["M-10 6 Q72 86 185 40 T406 36", "M-10 85 Q73 -14 213 42 T398 23", "M412 704 Q261 625 204 673 T-12 641", "M-20 708 Q77 666 214 687 T411 653"].map((path, i) => (
-          <g key={path}>
-            <path d={path} fill="none" stroke="currentColor" strokeOpacity=".25" />
-            <FlowPath d={path} delay={-i * .94} duration={4.2} />
-          </g>
-        ))}
-      </svg>
-      {branches.map(({ id, x, y, size }, i) => (
-        <div key={id} className={styles.portrait} style={{ left: x + "%", top: y + "%", width: size / 14 + "%", animationDelay: (i * .09) + "s" }}>
-          <Image src={`/portraits/${id}.webp`} alt="" width={200} height={200} unoptimized />
-        </div>
-      ))}
-    </div>
+    <svg aria-hidden viewBox="0 0 330 350" className={styles.art}>
+      <g strokeLinejoin="round">
+        <rect width="124" height="214" rx="20" transform={lying(202, 176)} fill="#0a1813" />
+        <rect width="124" height="214" rx="20" transform={lying(202, 162)} fill="#8faa87" />
+        <rect width="124" height="214" rx="20" transform={lying(202, 150)} fill="#f3efe6" />
+        <rect x="9" y="9" width="106" height="196" rx="12" transform={lying(202, 150)} fill="#2f594b" />
+        <g transform={lying(202, 150)} fill="#8faa87">
+          <circle cx="28" cy="176" r="10" />
+          <rect x="46" y="166" width="54" height="7" rx="3.5" />
+          <rect x="46" y="179" width="34" height="7" rx="3.5" />
+        </g>
+        <rect width="104" height="118" rx="14" transform={lying(202, 104)} fill="#c98f1f" />
+        <rect width="104" height="118" rx="14" transform={lying(202, 96)} fill="#f2b441" />
+        <path d="M73 38 L59 87 L24 52 Z" transform={lying(202, 96)} fill="#10241d" stroke="#10241d" strokeWidth="6" />
+        <circle cx="30" cy="30" r="30" transform={lying(202, 40)} fill="#8faa87" />
+        <circle cx="30" cy="30" r="30" transform={lying(202, 32)} fill="#fff" />
+        <path d="M19 14h22M19 23h22M19 14h7a9 9 0 0 1 0 18h-7l15 14" transform="translate(202 62) scale(1 .66) translate(-30 -30)" fill="none" stroke="#10241d" strokeWidth="4.5" strokeLinecap="round" />
+      </g>
+    </svg>
   );
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <FlowScene label="background" className={`marketing ${editorial.variable} ${styles.scene}`}>
-      <AuthNetwork />
-      <header className="border-b border-white/15">
-        <div className="wrap flex h-[68px] items-center justify-between gap-3">
-          <Link href="/" aria-label={`${site.name} home`} className="focus-ring flex min-h-11 items-center rounded-lg"><Logo /></Link>
-          <span className="text-sm font-medium text-white/85">Client portal</span>
-        </div>
+    <div className={`marketing ${styles.scene}`}>
+      <header className={styles.header}>
+        <Link href="/" aria-label={`${site.name} home`} className="focus-ring inline-flex min-h-11 items-center rounded-lg"><Logo /></Link>
       </header>
-      <main className="grid flex-1 place-items-center px-3 py-6 sm:px-6">
-        <div className={styles.frame}>
-          <div className={styles.card}>{children}</div>
-        </div>
-      </main>
-      <footer className="flex min-h-[68px] items-center justify-center gap-6 text-sm text-white/80">
-        <Link href="/privacy" className="focus-ring py-3 hover:underline">Privacy</Link>
-        <Link href="/terms" className="focus-ring py-3 hover:underline">Terms</Link>
-      </footer>
-    </FlowScene>
+      <main className={styles.main}>{children}</main>
+      <CornerArt />
+    </div>
   );
 }

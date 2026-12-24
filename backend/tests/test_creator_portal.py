@@ -90,6 +90,7 @@ def test_from_sign_up_to_discover(outside):  # noqa: F811
 
 
 def test_too_small_then_grown(outside):  # noqa: F811
+    settings(minFollowers={"instagram": 10_000})
     h = new()
     assert prove(outside, h, "small", followers=9_999).status_code == 204
     home = call("GET", "/creator/home", "small")

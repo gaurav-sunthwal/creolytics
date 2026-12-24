@@ -16,12 +16,12 @@ const beliefs = [
 export default function Page() {
   return (
     <>
-      <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24"><PageHero title="We ask creators directly, so you don't have to guess">{`${site.name} is India's human-verified creator database. We started with a simple complaint from brands: nobody could tell them what a reel should cost.`}</PageHero></div>
+      <div className="wrap pt-10 pb-14 lg:pt-12 lg:pb-20"><PageHero title="We ask creators directly, so you don't have to guess">{`${site.name} is India's human-verified creator database. We started with a simple complaint from brands: nobody could tell them what a reel should cost.`}</PageHero></div>
       <Section tone="subtle">
         <h2 className="text-h2">What we believe</h2>
         <dl className="mt-12 grid gap-x-16 gap-y-12 md:grid-cols-2">{beliefs.map(([t, d]) => <div key={t}><dt className="text-xl font-semibold tracking-[-0.03em]">{t}</dt><dd className="mt-2 max-w-md text-lead text-body">{d}</dd></div>)}</dl>
       </Section>
-      <div className="pt-16 lg:pt-24"><Cta /></div>
+      <div className="pt-12 lg:pt-16"><Cta /></div>
     </>
   );
 }

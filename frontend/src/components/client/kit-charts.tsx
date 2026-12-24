@@ -42,7 +42,7 @@ export function Trend({ rows }: { rows: Row[] }) {
       </select>
     </div>
     <div className="mt-4 flex flex-wrap items-end justify-between gap-1">
-      <p className="flex flex-wrap items-baseline gap-2"><strong className="font-heading text-3xl font-semibold tabular-nums">{full(+current[key])}</strong><span className="text-sm text-body">{metric.toLowerCase()}</span></p>
+      <p className="flex flex-wrap items-baseline gap-2"><strong className="font-heading text-3xl font-semibold">{full(+current[key])}</strong><span className="text-sm text-body">{metric.toLowerCase()}</span></p>
       <p className={caption}>{day(String(current.from))} – {day(String(current.until))}</p>
     </div>
     <div className="relative mt-4 h-44" onMouseLeave={() => inspect(null)}>
@@ -69,7 +69,7 @@ export function Ranking({ title, items, percent = false }: { title: string; item
   return <section className="min-w-0 break-inside-avoid">
     <h3 className="mb-4 text-base">{title}</h3>
     <ul className="space-y-3">{items.map(([label, value], i) => <li key={i}>
-      <div className="mb-1 flex justify-between gap-3 text-sm"><span>{label}</span><span className="font-mono tabular-nums">{percent ? `${value}%` : full(value)}</span></div>
+      <div className="mb-1 flex justify-between gap-3 text-sm"><span>{label}</span><span className="font-mono">{percent ? `${value}%` : full(value)}</span></div>
       <div className="h-2 rounded-full bg-muted"><div style={{ width: `${value * 100 / max}%` }} className="h-full rounded-full bg-primary hover:bg-moss" /></div>
     </li>)}</ul>
   </section>;

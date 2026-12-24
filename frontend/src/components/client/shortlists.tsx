@@ -4,14 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ListChecks, MoreHorizontal, Pencil, Plus, Send, StickyNote, Trash2, X } from "lucide-react";
+import { ListChecks, MoreHorizontal, Pencil, Plus, Search, Send, StickyNote, Trash2, X } from "lucide-react";
 import { useClient } from "@/components/app-provider";
 import { StatusChip } from "@/components/badges";
 import { CreatorTable } from "@/components/client/creator-table";
 import { NewListDialog, RequestDialog } from "@/components/client/dialogs";
+import { RequestList } from "@/components/client/requests";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Field } from "@/components/field";
-import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
+import { Empty, Loaded, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,9 +34,6 @@ export function Shortlists() {
 
   return (
     <>
-      <PageHeader title="Shortlists" actions={query.data?.length ? <Button onClick={() => setCreating(true)}><Plus /> New shortlist</Button> : undefined}>
-        Compare creators and submit a list for review.
-      </PageHeader>
       <Loaded query={query}>
         {(lists) => {
           const list = lists.find((l) => l.id === selected) ?? lists[0];
@@ -45,17 +43,19 @@ export function Shortlists() {
               <div className="flex flex-wrap items-center gap-3">
                 <label className="text-sm font-medium" htmlFor="shortlist">Shortlist</label>
                 <select id="shortlist" className="focus-ring h-11 w-full min-w-0 rounded-lg border bg-card px-3 text-sm sm:w-80" value={list.id}
-                  onChange={e => router.push(`/app/shortlists?list=${encodeURIComponent(e.target.value)}`, { scroll: false })}>
+                  onChange={e => router.push(`/app/campaigns?tab=shortlists&list=${encodeURIComponent(e.target.value)}`, { scroll: false })}>
                   {lists.map(l => <option key={l.id} value={l.id}>{l.name} ({l.creatorIds.length}){l.request ? ` / ${l.request.status}` : ""}</option>)}
                 </select>
                 {list.request && <StatusChip status={list.request.status} />}
-                {!list.locked && <Button asChild variant="outline"><Link href="/app/discover"><Plus /> Find creators</Link></Button>}
+                {!list.locked && <Button asChild variant="outline"><Link href="/app/discover"><Search /> Add creators</Link></Button>}
+                <Button variant="outline" className="sm:ml-auto" onClick={() => setCreating(true)}><Plus /> New shortlist</Button>
               </div>
               <ListPanel key={list.id} list={list} credits={credits} />
             </div>
           );
         }}
       </Loaded>
+      <RequestList />
       {creating && <NewListDialog onClose={() => setCreating(false)} />}
     </>
   );
@@ -78,7 +78,7 @@ function ListPanel({ list, credits }: { list: List; credits: number }) {
       title={list.name} note={note}
       actions={
         <div className="flex items-center gap-2">
-          {request?.status === "approved" && <Button asChild><Link href={`/app/requests?view=${request.id}`}>Open approved list</Link></Button>}
+          {request?.status === "approved" && <Button asChild><Link href={`/app/campaigns?view=${request.id}`}>Open approved list</Link></Button>}
           {!list.locked && <Button onClick={() => setDialog("request")} disabled={!list.creators.length}><Send /> Request approval</Button>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label={`Options for ${list.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>

@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { lookupProfile } from "@/lib/context-dev";
 import { PLATFORMS, type Platform } from "@/lib/social";
 
-const Message = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="py-12 @4xl:py-20"><h1 className="max-w-2xl text-title in-[.marketing]:text-h2">{title}</h1><p className="mt-3 max-w-lg text-body in-[.marketing]:text-lead">{children}</p></div>;
+const Message = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="py-8"><h1 className="max-w-2xl text-title">{title}</h1><p className="mt-3 max-w-lg text-body in-[.marketing]:text-lead">{children}</p></div>;
 
 /** Fetches one profile and shows it, or says why it can't. `base` is the look-up page this sits on. */
 export async function ProfileLookup({ platform, handle, base, action }: { platform: Platform; handle: string; base: string; action?: ReportAction }) {

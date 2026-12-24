@@ -5,7 +5,7 @@ from sqlalchemy import delete
 
 from app.db import SessionLocal
 from app.models import Client, CreatorRequest, Profile
-from tests.test_intake import new, outside, profile, submit  # noqa: F401
+from tests.test_intake import new, outside, profile, settings, submit  # noqa: F401
 from tests.test_lookups import NOW, look
 from tests.test_portal import as_, http, people  # noqa: F401
 
@@ -54,6 +54,7 @@ def test_from_request_to_discover():
 
 
 def test_a_refused_creator_closes_the_request(outside):  # noqa: F811
+    settings(minFollowers={"instagram": 10_000})
     h = new()
     look(h, 500)
     ask(h)

@@ -3,6 +3,7 @@
 import math
 import re
 from collections.abc import Collection
+from difflib import get_close_matches
 from typing import Sequence
 
 from app import models
@@ -51,6 +52,31 @@ def category_names(name: str) -> set[str]:
     """Every lower-case name that means the same category, for matching saved records."""
     canon = canonical_category(name)
     return {canon.lower(), *(k for k, v in CATEGORY_SYNONYMS.items() if v == canon)}
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W\d_]+", text.lower())
+
+
+def _sound(word: str) -> str:
+    """One spelling for names people write several ways: Riddhi and Ridhi, Pooja and Puja, Lakshmi and Laxmi."""
+    for a, b in (("ph", "f"), ("x", "ks"), ("w", "v"), ("ee", "i"), ("oo", "u"), ("y", "i")):
+        word = word.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", re.sub(r"(?<=[bcdgjkpst])h", "", word))
+
+
+def close_names(typed: str, people: Sequence[tuple[str, str, str]]) -> list[str]:
+    """Ids of the people, given as (id, name, handle), whose name or handle has a close spelling of every word typed."""
+    wanted = [_sound(w) for w in _words(typed) if len(w) > 2]
+    if not wanted:
+        return []
+    known = {i: {_sound(w) for w in [*_words(name), *_words(handle), "".join(_words(name))] if w} for i, name, handle in people}
+    every = set().union(*known.values())
+    for w in wanted:
+        same_start = [k for k in every if k[0] == w[0]]  # Keeps Priya out of a search for Riya.
+        near = set(get_close_matches(w, same_start, n=len(same_start) or 1, cutoff=0.8)) | {k for k in same_start if k.startswith(w)}  # Half-typed names count.
+        known = {i: words for i, words in known.items() if words & near}
+    return list(known)
 
 
 def hide_name(text: str, c: models.Creator) -> str:

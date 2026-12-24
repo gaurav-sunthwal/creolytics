@@ -145,7 +145,8 @@ function Overview({ kit, rows, go, demo, chartFallback, paywall }: { paywall?: R
   </div>;
 }
 
-export function MediaKit({ kit, person, demo = false, actions, children, sections = {}, chartFallback, unlock }: {
+export function MediaKit({ kit, person, demo = false, actions, children, sections = {}, chartFallback, unlock, offer }: {
+  /** Beside `unlock`, when it does something other than unlock. */ offer?: { title: string; text: string };
   unlock?: React.ReactNode;
   sections?: Record<string, React.ReactNode>; chartFallback?: React.ReactNode;
   kit: Kit; person: Identity; demo?: boolean; actions?: React.ReactNode; children?: React.ReactNode;
@@ -159,11 +160,11 @@ export function MediaKit({ kit, person, demo = false, actions, children, section
   const active = tabs.includes(tab) ? tab : "Overview";
   const gated = (name: string) => !!unlock && !["Overview", "Performance", "Work"].includes(name);
   const paywall = unlock && <section className="flex min-w-0 flex-col justify-center rounded-2xl bg-deep p-5 text-white sm:p-6">
-    <h3 className="flex items-center gap-2 text-xl"><LockKeyhole className="size-5" /> Unlock full profile</h3>
+    <h3 className="flex items-center gap-2 text-xl">{!offer && <LockKeyhole className="size-5" />} {offer?.title ?? "Unlock full profile"}</h3>
     <p className="mt-3 max-w-prose text-sm leading-relaxed text-white/85">
-      See available audience insights, past partnerships, detailed rates, terms and contact information. One unlock covers every section.
+      {offer?.text ?? "See available audience insights, past partnerships, detailed rates, terms and contact information. One unlock covers every section."}
     </p>
-    <div className="mt-5 flex flex-wrap items-center gap-2">{unlock}</div>
+    <div className="mt-5 flex flex-wrap items-center gap-2 [&_p]:text-white/85">{unlock}</div>
     {demo && <p className="mt-3 text-xs text-white/80">This example uses a sample credit. Your account balance stays the same.</p>}
   </section>;
   const relevant = groups.filter(g => g.tab === active);
@@ -183,7 +184,7 @@ export function MediaKit({ kit, person, demo = false, actions, children, section
       <ProfilePicture src={person.avatar} name={person.name} />
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="font-heading text-[clamp(1.8rem,4.5vw,2.6rem)] leading-tight font-semibold tracking-tight">{person.name}</h1>
+          <h1 className="font-heading text-[clamp(1.5rem,3vw,2rem)] leading-tight font-semibold tracking-tight">{person.name}</h1>
           {booking.status && <span className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-primary">{booking.status}</span>}
         </div>
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-body">

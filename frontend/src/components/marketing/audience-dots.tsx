@@ -30,8 +30,8 @@ export function AudienceDots() {
   const [active, select] = useState(2);
   const [name, range, title, advice] = tiers[active];
   return (
-    <section className="wrap py-20 lg:py-28">
-      <h2 className="reveal mx-auto max-w-4xl text-center text-[clamp(2.5rem,5vw,4.75rem)] leading-none">Which creators fit your campaign?</h2>
+    <section className="wrap py-14 lg:py-20">
+      <h2 className="reveal mx-auto max-w-4xl text-center text-h2">Which creators fit your campaign?</h2>
       <div role="group" aria-label="Creator size" className="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-1 sm:gap-2">
         {tiers.map(([tier], i) => (
           <button key={tier} aria-pressed={active === i} onClick={() => select(i)}
@@ -50,7 +50,7 @@ export function AudienceDots() {
         </figure>
         <div aria-live="polite" className="md:min-h-60">
           <p className="text-lg text-primary">{name} creators</p>
-          <p className="mt-1 text-[clamp(2rem,3.3vw,3.25rem)] leading-tight tracking-tight">{range} followers</p>
+          <p className="mt-1 text-[clamp(1.5rem,2.4vw,2.25rem)] leading-tight tracking-tight">{range} followers</p>
           <h3 className="mt-6 text-xl">{title}</h3>
           <p className="mt-2 max-w-md text-body">{advice}</p>
         </div>

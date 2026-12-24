@@ -8,7 +8,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import CORS_ORIGINS, CREATOR_URL
 from app.db import engine
-from app.routers import account, admin, analyst, creator_inbox, creator_links, creator_portal, creator_requests, creators, deals, inbox, lists, lookups, me, planning, public, saved_searches, tracking
+from app.routers import account, admin, analyst, creator_inbox, creator_links, creator_portal, creator_requests, creators, deals, inbox, lists, live, lookups, me, planning, public, saved_searches, tracking
 
 
 @asynccontextmanager
@@ -46,7 +46,7 @@ async def no_store(request: Request, call_next):
 app.include_router(me.router)
 app.include_router(creators.router)
 app.include_router(saved_searches.router)
-for r in (account, lists, analyst, admin, creator_inbox, creator_links, creator_requests, lookups, creator_portal, deals, inbox, public, tracking, planning):
+for r in (account, lists, analyst, admin, creator_inbox, creator_links, creator_requests, live, lookups, creator_portal, deals, inbox, public, tracking, planning):
     app.include_router(r.router)
 
 

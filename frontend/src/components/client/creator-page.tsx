@@ -54,7 +54,8 @@ export function CreatorPage({ id }: { id: string }) {
 }
 
 /** The same view in Discover and in a direct report link, including older records. */
-export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark, unlock, preview, insight }: {
+export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark, unlock, preview, live, insight }: {
+  /** Read from the site just now, so there is no record here to note, offer or unlock. */ live?: boolean;
   unlock?: React.ReactNode; preview?: boolean; insight?: Pick<Detail, "keyNumbers" | "signs" | "newScore">;
   creator: ClientCreator; page: CreatorPublicPage | null; mediaKit: Kit | null;
   actions?: React.ReactNode; benchmark?: React.ReactNode;
@@ -83,7 +84,8 @@ export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark,
   const dashboards = channels.filter(x => x.shared?.overview);
   const summary = c.bio || page?.bio || c.summary || undefined;
   return <MediaKit key={c.id} kit={kit} unlock={c.unlocked ? undefined : unlock} person={{ ...c, summary }} chartFallback={chart}
-    actions={preview ? undefined : <>
+    offer={live ? { title: "Not in Discover yet", text: "Ask us to add them. Our team then looks for their rates and contact details, and tells you when they are ready." } : undefined}
+    actions={preview ? undefined : live ? actions : <>
       {c.unlocked && <Contact creator={c} />}
       {c.unlocked && <WriteToCreator creator={c} company={company} />}
       <OfferButton creator={c} />
@@ -92,7 +94,7 @@ export function CreatorProfile({ creator: c, page, mediaKit, actions, benchmark,
     sections={{
       Overview: <>
         {insight && <KeyNumbers detail={insight} />}
-        {insight && !preview && <CreatorNotes creatorId={c.id} />}
+        {insight && !preview && !live && <CreatorNotes creatorId={c.id} />}
         {insight && !preview && c.unlocked && <ProfileReading creatorId={c.id} />}
         {channels.length > 1 && <section>
           <h3 className="mb-3 text-lg">Connected channels</h3>

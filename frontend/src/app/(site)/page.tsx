@@ -39,8 +39,8 @@ export default function Home() {
       <section className="relative isolate overflow-hidden">
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[900px] bg-[radial-gradient(60%_55%_at_50%_0%,var(--secondary-hover),transparent)] opacity-80" />
         <div aria-hidden className="grid-lines absolute inset-0 -z-10 mask-[radial-gradient(75%_65%_at_50%_0%,#000_20%,transparent)]" />
-        <div className="wrap pt-14 text-center lg:pt-20">
-          <h1 className="mx-auto max-w-5xl text-[clamp(2.75rem,1.5rem+4.4vw,5.25rem)] leading-[1.03]"><span className="line-up [--d:80ms]"><span>Stop guessing. </span></span><span className="line-up [--d:180ms]"><span>Scale with <span className="text-primary">real&nbsp;insights.</span></span></span></h1>
+        <div className="wrap pt-10 text-center lg:pt-14">
+          <h1 className="mx-auto max-w-5xl text-[clamp(2rem,1.5rem+2.2vw,3.25rem)] leading-[1.08]"><span className="line-up [--d:80ms]"><span>Stop guessing. </span></span><span className="line-up [--d:180ms]"><span>Scale with <span className="text-primary">real&nbsp;insights.</span></span></span></h1>
           <p className="rise mx-auto mt-6 max-w-xl text-lead text-balance text-body [--d:350ms] [--rise:14px]">Find vetted creators, check their audience, and run your whole campaign in one place.</p>
           <div className="rise mt-8 flex flex-wrap justify-center gap-3 [--d:450ms] [--rise:14px]">
             <Button asChild size="lg"><Link href="/signup">Start free</Link></Button>
@@ -62,7 +62,7 @@ export default function Home() {
         </CreatorBrowser>
       </section>
 
-      <section className="py-20 lg:py-28">
+      <section className="py-14 lg:py-20">
         <div className="wrap grid items-center gap-10 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:gap-20">
           <PlatformHub />
           <div className="reveal">
@@ -73,19 +73,19 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="features" className="pb-20 lg:pb-28">
+      <section id="features" className="pb-14 lg:pb-20">
         <div className="wrap">
           <Heading className="reveal" title="From a brief to a phone number, under one roof">Four steps, no spreadsheets and no chain of DMs. Try each one here.</Heading>
           <FeatureSteps />
         </div>
       </section>
 
-      <section className="bg-subtle py-20 lg:py-28">
+      <section className="bg-subtle py-14 lg:py-20">
         <div className="wrap">
           <Heading className="reveal" title="One database, three ways to use it">A brand selling online, an agency with many clients, or a shop trying creators for the first time.</Heading>
           <Audiences />
         </div>
-        <div className="wrap pt-20 lg:pt-28">
+        <div className="wrap pt-14 lg:pt-20">
           <Heading className="reveal mb-12" title="Every kind of creator, already sorted">Filter by audience size, city or language.</Heading>
           <CreatorSizes />
         </div>
@@ -105,7 +105,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="wrap py-20 lg:py-28">
+      <section className="wrap py-14 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <Heading className="reveal" title="Free tools for your next campaign">Work out a fair price or check a public profile, without an account.</Heading>
           <Link href="/free-tools" className="text-link">All free tools</Link>
@@ -129,7 +129,7 @@ export default function Home() {
           <div className="reveal">
             <h2 className="text-h2">Priced in rupees</h2>
             <ul className="mt-6 space-y-3">
-              {[`Start with ${FREE_UNLOCKS} free credits, no card needed`, "One credit unlocks one creator"].map((p) => <li key={p} className="flex gap-3 text-lead text-body"><Check aria-hidden className="mt-1.5 size-4 shrink-0 text-primary" strokeWidth={2} />{p}</li>)}
+              {[`Start with ${FREE_UNLOCKS} free credits, no card needed`, "One credit unlocks one creator", "Pay by the month or the year"].map((p) => <li key={p} className="flex gap-3 text-lead text-body"><Check aria-hidden className="mt-1.5 size-4 shrink-0 text-primary" strokeWidth={2} />{p}</li>)}
             </ul>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg"><Link href="/pricing">See pricing</Link></Button>
@@ -144,8 +144,8 @@ export default function Home() {
                 {plans.map((p) => (
                   <tr key={p.name} className="border-b transition-colors last:border-0 hover:bg-secondary/50 *:px-4 *:py-5 sm:*:px-6">
                     <th scope="row" className="text-left font-normal"><span className="block text-lg font-medium">{p.name}</span><span className="mt-0.5 block max-w-[16rem] text-small text-pretty text-muted-foreground">{p.blurb}</span></th>
-                    <td className="figures text-right">{full(p.credits)}</td>
-                    <td className="figures text-right font-medium whitespace-nowrap">{rupees(p.price)}</td>
+                    <td className="text-right">{full(p.credits)}</td>
+                    <td className="text-right font-medium whitespace-nowrap">{rupees(p.price)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -156,7 +156,7 @@ export default function Home() {
 
       <Faq />
 
-      <section className="opens relative isolate bg-deep py-24 text-center text-white lg:py-36">
+      <section className="opens relative isolate bg-deep py-16 text-center text-white lg:py-24">
         <div aria-hidden className="grid-lines absolute inset-0 -z-10 mask-[radial-gradient(60%_80%_at_50%_100%,#000,transparent)] [--line:rgb(255_255_255/0.1)]" />
         <div className="wrap reveal">
           <h2 className="mx-auto max-w-3xl text-display text-balance">Your next ten creators are already in here</h2>
