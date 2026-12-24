@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand";
 import { footerLinks } from "@/components/marketing/links";
+import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
 
 export function Footer() {
@@ -11,6 +12,7 @@ export function Footer() {
           <div className="max-w-xs sm:max-lg:col-span-2">
             <Logo />
             <p className="mt-4 text-body">{site.promise}</p>
+            <Button asChild variant="outline" className="mt-5"><Link href="/contact">Contact us</Link></Button>
           </div>
           {footerLinks.map(([title, links]) => (
             <nav key={title} aria-label={title}>

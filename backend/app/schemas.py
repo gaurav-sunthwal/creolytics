@@ -79,6 +79,8 @@ class ClientOut(Out):
     seats: int
     status: str
     last_active_at: Ms
+    job_role: str | None = None
+    needs_setup: bool = False
 
 
 class Me(Out):
@@ -98,9 +100,20 @@ class Benchmark(Out):
     sample: int
 
 
+class CreatorSuggestion(Out):
+    """One row under the search box while a client types. Public identity only."""
+    id: str
+    name: str
+    handle: str
+    avatar: str | None
+    category: str
+    city: str
+
+
 class CreatorPage(Out):
     total: int
     items: list[ClientCreator]
+    similar_names: bool = False  # Nobody has the exact name typed, so these are close spellings of it.
     widen: dict[str, Any] | None = None  # With no results: {field, total} for the filter that removes the most people.
 
 

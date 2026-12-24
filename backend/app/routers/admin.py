@@ -489,8 +489,9 @@ Role = Literal["client", "analyst", "admin"]
 
 
 class PlanIn(BaseModel):
-    name: Literal["Free", "Plus", "Max"]
-    price: float | None = Field(default=None, ge=0)
+    name: Literal["Basic", "Plus", "Pro", "Max"]
+    price: float | None = Field(default=None, ge=0)  # Rupees for a month.
+    yearly: float | None = Field(default=None, ge=0)  # Rupees for 12 months, paid at once.
     credits: int = Field(ge=1, le=1_000_000)
 
 

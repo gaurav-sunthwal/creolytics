@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Running costs", robots: { index: fal
 const m = model();
 const range = (r: { low: number; high: number }) => (r.low === r.high ? inr(r.low) : `${inr(r.low)} to ${inr(r.high)}`);
 const mb = (n: number) => `${Math.round(n)} MB`;
-const num = "text-right whitespace-nowrap font-mono text-small tabular-nums";
+const num = "text-right whitespace-nowrap font-mono text-small";
 const wrapCell = "whitespace-normal";
 const link = "text-primary underline underline-offset-4";
 
@@ -87,7 +87,7 @@ export default function Page() {
           {stages.map((s) => (
             <div key={s.name} className="rounded-2xl border bg-card p-6">
               <p className="text-small text-muted-foreground">{s.name}</p>
-              <p className="mt-2 text-title font-semibold tabular-nums">{range(stageTotal(s.items))}</p>
+              <p className="mt-2 text-title font-semibold">{range(stageTotal(s.items))}</p>
               <p className="mt-1 text-small text-body">{s.who}, per month</p>
             </div>
           ))}
@@ -160,14 +160,14 @@ export default function Page() {
             <div key={s.name} className="rounded-2xl border bg-card p-5 sm:p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <div><h3 className="text-lg font-medium">{s.name}</h3><p className="text-small text-muted-foreground">{s.who}</p></div>
-                <p className="font-mono text-small tabular-nums">{range(stageTotal(s.items))} a month</p>
+                <p className="font-mono text-small">{range(stageTotal(s.items))} a month</p>
               </div>
               {s.items.length ? (
                 <ul className="mt-3 space-y-1 text-body">
                   {s.items.map((x) => (
                     <li key={x.what} className="flex justify-between gap-6">
                       <span>{x.what}</span>
-                      <span className="shrink-0 font-mono text-small tabular-nums">{x.low === x.high ? `$${x.low}` : `$${x.low} to $${x.high}`}</span>
+                      <span className="shrink-0 font-mono text-small">{x.low === x.high ? `$${x.low}` : `$${x.low} to $${x.high}`}</span>
                     </li>
                   ))}
                 </ul>

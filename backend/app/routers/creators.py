@@ -1,4 +1,6 @@
 import math
+import re
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
@@ -6,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import Text, and_, case, cast, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,8 +18,8 @@ from app.db import get_db
 from app.models import AuditEvent, Client, ContactItem, Creator, CreatorAccount, CreatorContact, ListRequest, Member, Profile, SearchEvent, Shortlist, Unlock
 from app.contacts import CLIENT_FIELDS, decrypt_contacts, masked, sellable
 from app.public_contacts import hide
-from app.rules import benchmark, category_names, for_client, unlock_blocker
-from app.schemas import ClientCreator, ContactValue, CreatorDetail, CreatorPage, Dashboard, UnlockedCreator, UnlockResult
+from app.rules import benchmark, category_names, close_names, for_client, unlock_blocker
+from app.schemas import ClientCreator, ContactValue, CreatorDetail, CreatorPage, CreatorSuggestion, Dashboard, UnlockedCreator, UnlockResult
 from app.views import IST, client_ip
 
 router = APIRouter(prefix="/creators", tags=["creators"])
@@ -25,7 +28,7 @@ Me = Annotated[tuple[Profile, Client], Depends(current_client)]
 
 
 class Filters(BaseModel):
-    """Discover by public name or handle and the selected filters."""
+    """Discover by public name, handle or topic and the selected filters."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     q: str = Field(default="", max_length=200)
@@ -112,19 +115,36 @@ def distinct_creators(where):
     return Creator.id.in_(select(matches.c.id).where(matches.c.matched, matches.c.position == 1))
 
 
-def _where(f: Filters, client_id: str):
+def _named(q: str):
+    q = q.strip().lstrip("@").lower()
+    return or_(func.lower(Creator.name).contains(q, autoescape=True), func.lower(Creator.handle).contains(q, autoescape=True))
+
+
+def _about(q: str):
+    """Creators whose niche, summary, bio or recent captions hold every word of `q` in any form: "cook" finds "cooking"."""
+    return Creator.id.in_(select(Creator.id).where(Creator.search_words.bool_op("@@")(func.plainto_tsquery("english", q))))
+
+
+def _where(f: Filters, client_id: str, similar: Sequence[str] = (), *, names_only: bool = False):
+    # `similar`: creators whose name is a close spelling of `q`.
     # A null number never passes a filter on it: SQL comparisons with NULL are false.
     c = Creator
     conds = [c.status == "live"]
-    if q := f.q.strip().lstrip("@").lower():
-        conds.append(or_(func.lower(c.name).contains(q, autoescape=True), func.lower(c.handle).contains(q, autoescape=True)))
+    if f.q.strip(" @"):
+        found = [_named(f.q), c.id.in_(similar)]
+        # A handle, number or address is never a topic. This also stops a search confirming a contact we hide in a bio.
+        if not names_only and not re.search(r"[\d@_.]", f.q):
+            found.append(_about(f.q))
+        conds.append(or_(*found))
     # A price filter or sorting by exact price must not reveal a private quote.
     if f.min_price is not None or f.max_price is not None or f.max_fake is not None:
         conds.append(c.id.in_(access_ids(client_id)))
     if f.joined:
         conds.append(joined_creators([]).where(CreatorAccount.creator_id == c.id).exists())
     if f.category:
-        conds.append(func.lower(c.category).in_(category_names(f.category)))
+        names = category_names(f.category)
+        conds.append(or_(func.lower(c.category).in_(names), func.lower(c.secondary_category).in_(names),
+                         cast(func.lower(cast(c.niches, Text)), JSONB).has_any(array(sorted(names)))))
     for value, col in [(f.city, c.city), (f.tier, c.tier), (f.gender, c.gender)]:
         if value:
             conds.append(col == value)
@@ -207,12 +227,17 @@ def _shown(db: Session, client_id: str, creators: list[Creator]):
     return out
 
 
-def _widen(db: Session, f: Filters, client_id: str) -> dict | None:
+def _similar(db: Session, q: str) -> list[str]:
+    # shortcut: reads every live name, and only when no exact match is left. Move to Postgres pg_trgm past about 20,000 creators.
+    return close_names(q, db.execute(select(Creator.id, Creator.name, Creator.handle).where(Creator.status == "live", Creator.archived_at.is_(None))).all())
+
+
+def _widen(db: Session, f: Filters, client_id: str, similar: Sequence[str]) -> dict | None:
     """With no results: the one filter whose removal shows the most creators, and how many."""
     best = None
     for name in f.model_dump(exclude={"sort", "page", "page_size"}, exclude_defaults=True):
         looser = f.model_copy(update={name: Filters.model_fields[name].default})
-        n = db.scalar(select(func.count()).select_from(Creator).where(distinct_creators(_where(looser, client_id))))
+        n = db.scalar(select(func.count()).select_from(Creator).where(distinct_creators(_where(looser, client_id, similar))))
         if n and (best is None or n > best["total"]):
             best = {"field": to_camel(name), "total": n}
     return best
@@ -222,19 +247,43 @@ def _widen(db: Session, f: Filters, client_id: str) -> dict | None:
 def search(f: Annotated[Filters, Query()], me: Me, db: Db):
     _, client = me
     require(db, "Search creators", "client")
-    where = distinct_creators(_where(f, client.id))
-    order = SORTS[f.sort]
+    count = lambda where: db.scalar(select(func.count()).select_from(Creator).where(where))  # noqa: E731
+    where, similar = distinct_creators(_where(f, client.id)), []
+    total = count(where)
+    if not total and f.q.strip() and (similar := _similar(db, f.q)):
+        where = distinct_creators(_where(f, client.id, similar))
+        total = count(where)
+    order = [SORTS[f.sort]]
+    if f.sort == "relevance":  # People with that name, then people whose main category it is, then the rest.
+        if f.category:
+            order.insert(0, case((func.lower(Creator.category).in_(category_names(f.category)), 0), else_=1))
+        if f.q.strip(" @"):
+            order.insert(0, case((_named(f.q), 0), else_=1))
     if f.sort == "price":
         opened = Creator.id.in_(access_ids(client.id))
-        order = case((opened, func.nullif(Creator.rate_per_reel, 0))).asc().nulls_last()
-    total = db.scalar(select(func.count()).select_from(Creator).where(where))
-    widen = _widen(db, f, client.id) if not total else None
-    rows = list(db.scalars(select(Creator).where(where).order_by(order, Creator.id).offset((f.page - 1) * f.page_size).limit(f.page_size)))
+        order = [case((opened, func.nullif(Creator.rate_per_reel, 0))).asc().nulls_last()]
+    widen = _widen(db, f, client.id, similar) if not total else None
+    rows = list(db.scalars(select(Creator).where(where).order_by(*order, Creator.id).offset((f.page - 1) * f.page_size).limit(f.page_size)))
     if f.page == 1:  # Counts a search once, not once per page.
         used = f.model_dump(exclude={"sort", "page", "page_size"}, exclude_defaults=True)
         db.add(SearchEvent(client_id=client.id, filters=used, results=total))
         db.commit()
-    return CreatorPage(total=total, items=_shown(db, client.id, rows), widen=widen)
+    return CreatorPage(total=total, items=_shown(db, client.id, rows), similar_names=bool(total and similar), widen=widen)
+
+
+@router.get("/suggest", response_model=list[CreatorSuggestion])
+def suggest(q: Annotated[str, Query(min_length=2, max_length=200)], me: Me, db: Db):
+    """Creators to offer while a name is being typed. Not counted as a search."""
+    _, client = me
+    require(db, "Search creators", "client")
+    if not q.strip(" @"):
+        return []
+    f = Filters(q=q)
+    starts = func.lower(Creator.name).startswith(q.strip().lstrip("@").lower(), autoescape=True)
+    find = lambda similar: db.scalars(select(Creator).where(distinct_creators(_where(f, client.id, similar, names_only=True)))  # noqa: E731
+                                      .order_by(starts.desc(), SORTS["relevance"], Creator.id).limit(5)).all()
+    rows = find([]) or ((similar := _similar(db, q)) and find(similar)) or []
+    return [CreatorSuggestion(id=x.id, name=hide(x.name), handle=f"@{x.handle}" if x.handle else "", avatar=(x.page or {}).get("avatar"), category=x.category, city=x.city) for x in rows]
 
 
 @router.get("/categories", response_model=list[str])
@@ -304,9 +353,7 @@ def get(creator_id: str, me: Me, db: Db):
 
 def detail(db, creator: Creator, viewer: ClientCreator, peers: list[Creator], similar: list[ClientCreator]) -> CreatorDetail:
     """A creator's whole page for a brand. The creator's own "See as a brand" link uses it too, so both show the same."""
-    page = None
-    if viewer.unlocked and creator.page:
-        page = {"bio": hide(creator.page["bio"] or ""), "posts": [p | {"text": hide(p.get("text") or "")} for p in creator.page["posts"]]}
+    page = public_page(creator) if viewer.unlocked and creator.page else None
     kit = None
     if viewer.unlocked and viewer.joined and creator.status == "live":
         channels = [creator, *(db.get(Creator, other.id) for other in viewer.also if other.joined and other.unlocked)]
@@ -328,6 +375,11 @@ def detail(db, creator: Creator, viewer: ClientCreator, peers: list[Creator], si
                                  "views_per_follower": round(views / creator.followers, 3) if views and creator.followers else None}, intake.benchmarks_for(db, creator))
     return CreatorDetail(creator=viewer, media_kit=kit, page=page, reported=bool(creator.report), benchmark=benchmark(peers, creator) if viewer.unlocked else None,
                          similar=similar, key_numbers=numbers, signs=m.get("signs") or [], new_score=m.get("newScore") if viewer.unlocked else None)
+
+
+def public_page(creator: Creator) -> dict:
+    """Their public page without the contact details written on it."""
+    return {"bio": hide(creator.page["bio"] or ""), "posts": [p | {"text": hide(p.get("text") or "")} for p in creator.page["posts"]]}
 
 
 def _log(n: int) -> float:

@@ -87,7 +87,7 @@ def is_ad(caption: str) -> bool:
 
 
 def payment_types(p: PublicProfile) -> list[str]:
-    """Above our follower minimum, paid work is the norm. Codes and gifts are read from their own captions."""
+    """Paid work is assumed for everyone. Codes and gifts are read from their own captions."""
     text = "\n".join(x.caption for x in p.posts)
     return [*(["barter"] if GIFTED.search(text) else []), *(["performance"] if AFFILIATE.search(text) else []), "paid"]
 

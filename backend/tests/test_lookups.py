@@ -2,6 +2,11 @@
 
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import delete
+
+from app.db import SessionLocal
+from app.models import ApiUsage
+from app.routers import live
 from tests.test_intake import new, outside  # noqa: F401
 from tests.test_portal import http, people  # noqa: F401
 
@@ -53,3 +58,27 @@ def test_youtube_and_x_get_history_but_no_checks(monkeypatch):
     got = look(h, platform="youtube").json()
     assert got["checks"] == [] and len(got["history"]) == 1  # Older than 30 days is never shown.
     assert look(h, platform="x").json()["checks"] == []
+
+
+def test_youtube_channel_search(monkeypatch):
+    from app.platforms import youtube
+    asked = []
+
+    def answer(path, **params):
+        asked.append(path)
+        if path == "search":
+            return {"items": [{"id": {"channelId": i}} for i in ("a", "b", "c", "gone")]}
+        channel = lambda i, handle, **stats: {"id": i, "snippet": {"title": i.upper(), "customUrl": handle}, "statistics": stats}  # noqa: E731
+        return {"items": [channel("c", "@Hidden", hiddenSubscriberCount=True, subscriberCount="0"), channel("b", "@shop", subscriberCount="12"), channel("a", "@FitRao", subscriberCount="842000")]}
+
+    monkeypatch.setenv("LOOKUP_KEY", "k")
+    monkeypatch.setenv("YOUTUBE_API_KEY", "y")
+    monkeypatch.setattr(youtube, "_get", answer)
+    with SessionLocal() as db:
+        db.execute(delete(ApiUsage).where(ApiUsage.service == "youtube"))
+        db.commit()
+    ask = lambda key="k": http.get("/youtube-channels", params={"q": "fitness Bengaluru"}, headers={"X-Lookup-Key": key})  # noqa: E731
+    assert ask("wrong").status_code == 401 and not asked
+    assert ask().json() == [{"handle": "fitrao", "name": "A", "followers": 842_000}, {"handle": "hidden", "name": "C", "followers": None}]
+    monkeypatch.setattr(live, "YOUTUBE_UNITS", youtube.SEARCH_UNITS)
+    assert ask().status_code == 503 and asked == ["search", "channels"]  # Over the limit, YouTube isn't asked.

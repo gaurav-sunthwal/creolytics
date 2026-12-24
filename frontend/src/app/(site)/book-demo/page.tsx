@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Book a demo", description: `See ${si
 
 export default function Page() {
   return (
-    <div className="wrap grid gap-12 pt-14 pb-16 lg:grid-cols-2 lg:gap-20 lg:pt-20 lg:pb-24">
+    <div className="wrap grid gap-12 pt-14 pb-16 lg:grid-cols-2 lg:gap-20 lg:pt-12 lg:pb-20">
       <div>
         <PageHero title="See it with your own brief">Bring a campaign you are planning. In 20 minutes we&apos;ll search for it together.</PageHero>
         <ul className="mt-10 space-y-4">{["A live search for your category, city and budget", "How rates and quality scores are checked", "Which plan fits, and what it costs"].map((t) => <li key={t} className="flex gap-3 text-lead"><Check className="mt-1 size-5 shrink-0 text-primary" /> {t}</li>)}</ul>

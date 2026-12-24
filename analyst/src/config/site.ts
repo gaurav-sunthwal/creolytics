@@ -17,12 +17,13 @@ export const roles: Record<Role, { title: string; path: string }> = {
   admin: { title: "Admin", path: "/admin" },
 };
 
-// From the client's "Pricing and features" sheet. Seats aren't in it, so they are ours.
+// From the client's "Pricing and features" sheet. Credits and seats aren't in it, so they are ours.
 // An admin can change price and credits in Settings, which overrides these values.
 export const plans: Plan[] = [
-  { name: "Free", price: 0, credits: 10, seats: 2, blurb: "For a first look at creators and their numbers." },
-  { name: "Plus", price: 10_000, credits: 1000, seats: 5, blurb: "For brands that contact creators and run campaigns." },
-  { name: "Max", price: 50_000, credits: 10_000, seats: 15, blurb: "For agencies and teams with many campaigns at once." },
+  { name: "Basic", price: 0, yearly: null, credits: 10, seats: 2, blurb: "For a first look at creators and their numbers." },
+  { name: "Plus", price: 1999, yearly: 12_000, credits: 200, seats: 5, blurb: "For brands that find and message creators themselves." },
+  { name: "Pro", price: 9999, yearly: 59_999, credits: 1000, seats: 10, blurb: "For teams that contact many creators and compare prices." },
+  { name: "Max", price: 49_999, yearly: 299_999, credits: 10_000, seats: 15, blurb: "For agencies and teams with many campaigns at once." },
 ];
 
 export const FREE_UNLOCKS = 10;

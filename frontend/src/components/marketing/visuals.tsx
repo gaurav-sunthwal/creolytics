@@ -24,7 +24,7 @@ export function DiscoverVisual() {
   const hits = budgetSamples.filter((c) => c.price <= budget).reverse();
   return (
     <div className="w-full max-w-md">
-      <label htmlFor={id} className="flex items-baseline justify-between"><span className="font-medium">Budget for one reel</span><span className="figures text-lg font-medium">{inr(budget)}</span></label>
+      <label htmlFor={id} className="flex items-baseline justify-between"><span className="font-medium">Budget for one reel</span><span className="text-lg font-medium">{inr(budget)}</span></label>
       <input id={id} type="range" min={2500} max={65_000} step={500} value={budget} onChange={(e) => setBudget(e.target.valueAsNumber)} className="focus-ring mt-3 h-6 w-full cursor-pointer rounded accent-primary" />
       <p className="mt-2 text-small text-muted-foreground"><NumberFlow value={hits.length} className="font-medium text-foreground" /> of {budgetSamples.length} creators within budget</p>
       <ul className="mt-5 h-[244px] space-y-2 overflow-hidden">
@@ -32,7 +32,7 @@ export function DiscoverVisual() {
           {hits.slice(0, 4).map((c) => (
             <motion.li key={c.id} layout initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={spring} className="flex h-[55px] items-center gap-3 rounded-lg border bg-card px-3">
               <Avatar name={c.name} src={`/portraits/${c.id}.webp`} className="max-[410px]:hidden" /><Who name={maskName(c.name)} sub={`${c.category}, ${c.city}`} />
-              <span className="figures text-small">{inr(c.price)}</span><span className="figures w-24 text-right text-xs text-muted-foreground max-sm:hidden">{num(c.followers)} followers</span>
+              <span className="text-small">{inr(c.price)}</span><span className="w-24 text-right text-xs text-muted-foreground max-sm:hidden">{num(c.followers)} followers</span>
             </motion.li>
           ))}
         </AnimatePresence>
@@ -81,13 +81,13 @@ export function ShortlistVisual() {
               <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-border-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/40", on && "border-primary/40 bg-secondary/40")}>
                 <input type="checkbox" checked={on} onChange={() => setPicked(on ? picked.filter((x) => x !== c.id) : [...picked, c.id])} className="size-4 accent-primary outline-none" />
                 <Avatar name={c.name} src={`/portraits/${c.id}.webp`} /><Who name={maskName(c.name)} sub={`${c.category}, ${c.city}`} />
-                <span className="figures text-small">{inr(c.price)}</span>
+                <span className="text-small">{inr(c.price)}</span>
               </label>
             </li>
           );
         })}
       </ul>
-      <p className="mt-5 flex items-baseline justify-between border-t pt-4 font-medium">One reel each <span className="figures text-xl">{inr(total)}</span></p>
+      <p className="mt-5 flex items-baseline justify-between border-t pt-4 font-medium">One reel each <span className="text-xl">{inr(total)}</span></p>
     </div>
   );
 }

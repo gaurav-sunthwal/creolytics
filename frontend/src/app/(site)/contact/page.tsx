@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Contact", description: `Write to the
 
 export default function Page() {
   return (
-    <div className="wrap grid gap-12 pt-14 pb-16 lg:grid-cols-2 lg:gap-20 lg:pt-20 lg:pb-24">
+    <div className="wrap grid gap-12 pt-14 pb-16 lg:grid-cols-2 lg:gap-20 lg:pt-12 lg:pb-20">
       <div>
         <PageHero title="Write to us">Ask about plans, report a wrong record, or ask us to remove your own details.</PageHero>
         <ul className="mt-10 space-y-5">

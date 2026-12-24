@@ -5,7 +5,8 @@ from app.models import Settings
 
 SETTINGS = {
     # From the client's "Pricing and features" sheet. Admins change these in Settings.
-    "plans": [{"name": "Free", "price": 0, "credits": 10}, {"name": "Plus", "price": 10_000, "credits": 1000}, {"name": "Max", "price": 50_000, "credits": 10_000}],
+    "plans": [{"name": "Basic", "price": 0, "yearly": None, "credits": 10}, {"name": "Plus", "price": 1999, "yearly": 12_000, "credits": 200},
+              {"name": "Pro", "price": 9999, "yearly": 59_999, "credits": 1000}, {"name": "Max", "price": 49_999, "yearly": 299_999, "credits": 10_000}],
     "flagPerHour": 25,
     "blockPerHour": 50,
     "reverifyDays": 60,

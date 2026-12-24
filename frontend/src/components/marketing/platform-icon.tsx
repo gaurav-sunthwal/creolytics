@@ -11,3 +11,13 @@ const shapes: Record<Platform, React.ReactNode> = {
 export const PlatformIcon = ({ platform, className }: { platform: Platform; className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cn("size-5 shrink-0", className)}>{shapes[platform]}</svg>
 );
+
+/** The four sites Look up reads, one icon a second. With motion off it stays on the first. */
+export const PlatformsIcon = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cn("grid size-[18px] shrink-0", className)}>
+    {(Object.keys(shapes) as Platform[]).map((p, i) => (
+      // Starts 0.2s in, so the first icon is already showing.
+      <span key={p} style={{ animationDelay: `${i - 4.2}s` }} className="col-start-1 row-start-1 opacity-0 first:opacity-100 motion-safe:animate-swap"><PlatformIcon platform={p} className="size-full" /></span>
+    ))}
+  </span>
+);

@@ -1,20 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Megaphone, Plus } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowLeft, Megaphone, PencilLine } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Chip, QualityBadge, type Tone } from "@/components/badges";
 import { useCategories } from "@/components/client/filters";
 import { BulkOffer } from "@/components/client/bulk-offer";
+import { CampaignIdeas } from "@/components/client/campaign-ideas";
+import { CampaignPlan } from "@/components/client/campaign-plan";
 import { CampaignPlanner } from "@/components/client/campaign-planner";
 import { CampaignReport } from "@/components/client/campaign-report";
+import { Insights } from "@/components/client/insights";
+import { ApprovedList } from "@/components/client/requests";
+import { Shortlists } from "@/components/client/shortlists";
 import { Contact } from "@/components/client/unlock";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Brief, DealThread } from "@/components/deal";
 import { Field } from "@/components/field";
+import { Photo } from "@/components/marketing/photo";
+import { ease } from "@/components/motion";
 import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
@@ -23,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CITIES, LANGUAGES } from "@/config/options";
 import { useAction } from "@/hooks/use-action";
 import { api } from "@/lib/api";
+import { deadlines, templates, unfilled } from "@/lib/campaign-templates";
 import { budget, price, readPrice, standing, toPost, type Campaign, type DealFull, type DealRow, type Deliverables } from "@/lib/deals";
 import { ago, count, day, num } from "@/lib/format";
 import type { ClientCreator } from "@/types";
@@ -30,15 +39,45 @@ import type { ClientCreator } from "@/types";
 import { useCampaigns, type OwnCampaign } from "./use-campaigns";
 
 type Row = DealRow & { creator: ClientCreator };
+const YOURS = "/app/campaigns?tab=yours";
 const STATUS: Record<Campaign["status"], [string, Tone]> = { open: ["Open to creators", "good"], private: ["Private", "accent"], closed: ["Closed", "grey"], ended: ["Past its last day", "grey"] };
 
-/** One page: the list, one campaign, its form, or one deal, picked by the address so links from notifications work. */
+const TABS = [["ideas", "Ready briefs"], ["yours", "Your campaigns"], ["creators", "Find creators"], ["shortlists", "Shortlists"], ["reports", "Reports"]] as const;
+
+/** Everything about campaigns on one page: its five sections, one campaign, its form, one deal or an approved list, picked by the address so links from notifications work. */
 export function Campaigns() {
   const params = useSearchParams();
-  const deal = params.get("deal"), id = params.get("id");
+  const deal = params.get("deal"), id = params.get("id"), view = params.get("view");
   if (deal) return <BrandDeal key={deal} id={deal} />;
   if (id === "new") return <CampaignForm />;
-  return id ? <Detail key={id} id={id} editing={params.has("edit")} /> : <List />;
+  if (id) return <Detail key={id} id={id} editing={params.has("edit")} />;
+  if (view) return <ApprovedList key={view} id={view} />;
+  return <Home tab={TABS.find(([t]) => t === params.get("tab"))?.[0] ?? (params.has("filter") ? "yours" : "ideas")} />;
+}
+
+function Home({ tab }: { tab: (typeof TABS)[number][0] }) {
+  const waiting = useCampaigns().data?.reduce((n, c) => n + c.waiting, 0) ?? 0;
+  const line = useId();
+  return (
+    <>
+      <PageHeader title="Campaigns" actions={<Button asChild><Link href="/app/campaigns?id=new"><PencilLine /> Write your own brief</Link></Button>}>Start from a ready brief, find the creators, then follow every offer and result here.</PageHeader>
+      <nav aria-label="Campaign sections" className="no-scrollbar -mx-4 mb-7 flex gap-6 overflow-x-auto border-b px-4 sm:mx-0 sm:gap-8 sm:px-0">
+        {TABS.map(([value, label]) => (
+          <Link key={value} href={value === "ideas" ? "/app/campaigns" : `/app/campaigns?tab=${value}`} scroll={false} aria-current={tab === value ? "page" : undefined}
+            className="touch-target relative flex min-h-11 shrink-0 items-center gap-2 rounded-t-md text-sm font-medium text-body transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-foreground">
+            {label}
+            {value === "yours" && waiting > 0 && <Chip tone="warn">{waiting} to answer</Chip>}
+            {tab === value && <motion.span layoutId={line} className="absolute inset-x-0 -bottom-px h-0.5 bg-primary" transition={{ duration: 0.35, ease }} />}
+          </Link>
+        ))}
+      </nav>
+      {tab === "ideas" && <CampaignIdeas />}
+      {tab === "yours" && <List />}
+      {tab === "creators" && <CampaignPlan />}
+      {tab === "shortlists" && <Shortlists />}
+      {tab === "reports" && <Insights />}
+    </>
+  );
 }
 
 const Back = ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -50,46 +89,42 @@ function List() {
   const router = useRouter();
   const value = params.get("filter");
   const filter = value === "waiting" || value === "active" || value === "closed" ? value : "all";
-  const setFilter = (v: string) => router.replace(v === "all" ? "/app/campaigns" : `/app/campaigns?filter=${v}`, { scroll: false });
+  const setFilter = (v: string) => router.replace(v === "all" ? YOURS : `${YOURS}&filter=${v}`, { scroll: false });
   const query = useCampaigns();
-  const add = <Button asChild><Link href="/app/campaigns?id=new"><Plus /> New campaign</Link></Button>;
   return (
-    <>
-      <PageHeader title="Campaigns" actions={query.data?.length ? add : undefined}>Manage briefs, applications and creator offers.</PageHeader>
-      <Loaded query={query}>
-        {(all) => {
-          if (!all.length) return <Panel><Empty icon={Megaphone} title="No campaigns yet" action={add}>Post a brief for free. Accepting an application or sending an offer may use a credit.</Empty></Panel>;
-          const rows = all.filter(c => {
-            if (filter === "waiting") return c.waiting > 0;
-            const ended = c.status === "closed" || c.status === "ended";
-            return filter === "all" || (filter === "closed" ? ended : !ended);
-          });
-          return <Panel>
-            <div className="border-b px-3 py-3 sm:px-5">
-              <Segmented label="Show campaigns" value={filter} onChange={setFilter} className="max-w-full flex-wrap" options={[
-                { value: "all", label: "All" }, { value: "waiting", label: "Needs reply" },
-                { value: "active", label: "Active" }, { value: "closed", label: "Closed" },
-              ]} />
-            </div>
-            {rows.length ? (
-              <ul className="divide-y">
-                {rows.map((c) => {
-                  const total = Object.values(c.deals).reduce((a, b) => a + b, 0);
-                  return (
-                    <li key={c.id}>
-                      <Link href={`/app/campaigns?id=${c.id}`} className="focus-ring flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-subtle">
-                        <span className="min-w-0 flex-1 basis-64"><span className="block truncate font-medium">{c.title}</span><span className="block text-small text-muted-foreground">{toPost(c.deliverables)}, {budget(c)}</span><span className="text-small text-muted-foreground">Apply by {day(c.applyBy)}</span></span>
-                        <span className="flex flex-wrap items-center gap-3 text-small">{c.waiting > 0 && <Chip tone="warn">{c.waiting} waiting for you</Chip>}<span className="text-body">{count(total, "creator")}</span><Chip tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Chip></span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <Empty title={filter === "waiting" ? "No replies needed" : "No campaigns in this view"} action={<Button variant="outline" onClick={() => setFilter("all")}>Show all campaigns</Button>} />}
-          </Panel>;
-        }}
-      </Loaded>
-    </>
+    <Loaded query={query}>
+      {(all) => {
+        if (!all.length) return <Panel><Empty icon={Megaphone} title="No campaigns yet" action={<Button asChild><Link href="/app/campaigns">See ready briefs</Link></Button>}>Pick a ready brief or write your own. Posting is free. Accepting an application or sending an offer may use a credit.</Empty></Panel>;
+        const rows = all.filter(c => {
+          if (filter === "waiting") return c.waiting > 0;
+          const ended = c.status === "closed" || c.status === "ended";
+          return filter === "all" || (filter === "closed" ? ended : !ended);
+        });
+        return <Panel>
+          <div className="border-b px-3 py-3 sm:px-5">
+            <Segmented label="Show campaigns" value={filter} onChange={setFilter} className="max-w-full flex-wrap" options={[
+              { value: "all", label: "All" }, { value: "waiting", label: "Needs reply" },
+              { value: "active", label: "Active" }, { value: "closed", label: "Closed" },
+            ]} />
+          </div>
+          {rows.length ? (
+            <ul className="divide-y">
+              {rows.map((c) => {
+                const total = Object.values(c.deals).reduce((a, b) => a + b, 0);
+                return (
+                  <li key={c.id}>
+                    <Link href={`/app/campaigns?id=${c.id}`} className="focus-ring flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-subtle">
+                      <span className="min-w-0 flex-1 basis-64"><span className="block truncate font-medium">{c.title}</span><span className="block text-small text-muted-foreground">{toPost(c.deliverables)}, {budget(c)}</span><span className="text-small text-muted-foreground">Apply by {day(c.applyBy)}</span></span>
+                      <span className="flex flex-wrap items-center gap-3 text-small">{c.waiting > 0 && <Chip tone="warn">{c.waiting} waiting for you</Chip>}<span className="text-body">{count(total, "creator")}</span><Chip tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Chip></span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <Empty title={filter === "waiting" ? "No replies needed" : "No campaigns in this view"} action={<Button variant="outline" onClick={() => setFilter("all")}>Show all campaigns</Button>} />}
+        </Panel>;
+      }}
+    </Loaded>
   );
 }
 
@@ -101,13 +136,13 @@ function Detail({ id, editing }: { id: string; editing: boolean }) {
     <Loaded query={query}>
       {(all) => {
         const c = all.find((x) => x.id === id);
-        if (!c) return <Panel><Empty title="We can't find this campaign" action={<Button asChild variant="outline"><Link href="/app/campaigns">All campaigns</Link></Button>} /></Panel>;
+        if (!c) return <Panel><Empty title="We can't find this campaign" action={<Button asChild variant="outline"><Link href={YOURS}>All campaigns</Link></Button>} /></Panel>;
         if (editing) return <CampaignForm campaign={c} />;
         const reopen = c.status === "closed" || c.status === "ended";
         const fits = [c.categories.join(", "), c.cities.join(", "), c.languages.join(", "), c.minFollowers && `${num(c.minFollowers)} followers or more`, c.maxFollowers && `${num(c.maxFollowers)} followers or fewer`].filter(Boolean);
         return (
           <>
-            <Back href="/app/campaigns">Campaigns</Back>
+            <Back href={YOURS}>Your campaigns</Back>
             <PageHeader title={c.title} actions={!c.closedReason && <><Button asChild variant="outline"><Link href={`/app/campaigns?id=${id}&edit`}>{reopen ? "Open again" : "Edit brief"}</Link></Button>{c.status !== "closed" && <Button variant="ghost" loading={close.busy} onClick={() => close.run([])}>Close</Button>}</>} />
             {c.closedReason && <p className="mb-5 rounded-2xl bg-warning-soft px-5 py-4 text-warning">Our team closed this campaign: {c.closedReason}</p>}
             <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[1fr_340px]">
@@ -203,15 +238,24 @@ function Picks({ legend, hint, options, value, onChange }: { legend: string; hin
   );
 }
 
+/** Stops the form at this box, with the browser's own message, while a template blank is left in it. */
+const blankCheck = (value: string) => (el: HTMLInputElement | HTMLTextAreaElement | null) => el?.setCustomValidity(unfilled(value).length ? `Fill in ${unfilled(value).join(", ")}` : "");
+
+const amounts = (d: Deliverables): Record<string, string> => ({ reel: text(d.reel), story: text(d.story), post: text(d.post) });
+
 function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
+  const wanted = useSearchParams().get("template");
+  const first = c ? undefined : templates.find((t) => t.name === wanted);
   const router = useRouter();
   const categories = useCategories();
   const [f, setF] = useState({
     title: c?.title ?? "", brief: c?.brief ?? "", productUrl: c?.productUrl ?? "", pay: c?.pay ?? "paid", commission: text(c?.commission ?? 10), budgetMin: text(c?.budgetMin), budgetMax: text(c?.budgetMax), categories: c?.categories ?? [], cities: c?.cities ?? [],
     languages: c?.languages ?? [], minFollowers: text(c?.minFollowers), maxFollowers: text(c?.maxFollowers), applyBy: c?.applyBy ?? "", goLive: c?.goLive ?? "", status: c?.status === "private" ? "private" as const : "open" as const,
+    ...(first && { title: first.title, brief: first.brief, pay: first.pay, commission: text(first.commission ?? 10), categories: first.categories ?? [], ...deadlines(first) }),
   });
-  const [make, setMake] = useState<Record<string, string>>({ reel: text(c?.deliverables.reel ?? (c ? 0 : 1)), story: text(c?.deliverables.story), post: text(c?.deliverables.post) });
+  const [make, setMake] = useState(amounts(first?.deliverables ?? c?.deliverables ?? { reel: 1 }));
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
+  const left = unfilled(`${f.title}\n${f.brief}`);
   const save = useAction(
     async () => {
       const deliverables: Deliverables = Object.fromEntries(Object.entries(make).filter(([, v]) => +v > 0).map(([k, v]) => [k, +v]));
@@ -234,10 +278,17 @@ function CampaignForm({ campaign: c }: { campaign?: OwnCampaign }) {
       <Back href={back}>{c ? c.title : "Campaigns"}</Back>
       <PageHeader title={c ? "Edit campaign" : "New campaign"}>Set deliverables, payment and dates. Choose who can see the brief before posting.</PageHeader>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.run([], (r) => router.push(`/app/campaigns?id=${r.id}`)); }}>
+        {!c && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-subtle p-3 pr-5">
+            {first && <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl"><Photo name={first.photo} decorative sizes="80px" /></span>}
+            <p className="min-w-0 flex-1 basis-52 text-sm text-body first:pl-2">{first ? <><span className="block font-medium text-foreground">{first.name}</span>Fill in the words in [brackets] and change anything else you like.</> : "Rather not start from a blank page?"}</p>
+            <Link href="/app/campaigns" className="text-link text-sm">{first ? "Pick another brief" : "See ready briefs"}</Link>
+          </div>
+        )}
         <Panel title="Brief and deliverables">
           <div className="space-y-5 px-5 pb-5">
-            <Field id="title" label="Title"><Input id="title" required minLength={3} maxLength={100} placeholder="Summer kurta launch" value={f.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-            <Field id="brief" label="What should creators know?" hint="The product, what to show and say, and what to avoid. Leave out emails, phone numbers and links."><Textarea id="brief" required minLength={20} maxLength={3000} rows={6} value={f.brief} onChange={(e) => set({ brief: e.target.value })} /></Field>
+            <Field id="title" label="Title"><Input id="title" ref={blankCheck(f.title)} required minLength={3} maxLength={100} placeholder="Summer kurta launch" value={f.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+            <Field id="brief" label="What should creators know?" hint={left.length ? `Still to fill in: ${left.join(", ")}` : "The product, what to show and say, and what to avoid. Leave out emails, phone numbers and links."}><Textarea id="brief" ref={blankCheck(f.brief)} required minLength={20} maxLength={3000} rows={first ? 10 : 6} value={f.brief} onChange={(e) => set({ brief: e.target.value })} /></Field>
             <Field id="link" label="Product link, if there is one"><Input id="link" inputMode="url" autoCapitalize="none" maxLength={490} placeholder="yourshop.in/kurta" value={f.productUrl} onChange={(e) => set({ productUrl: e.target.value.trim() })} /></Field>
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Each creator makes</legend>

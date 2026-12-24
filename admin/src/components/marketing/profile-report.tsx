@@ -18,7 +18,7 @@ export type ReportAction = (platform: Platform, handle: string) => { label: stri
 function Part({ id, title, note, className, children }: { id: string; title: string; note?: string; className?: string; children: React.ReactNode }) {
   return (
     <section id={id} className={cn("scroll-mt-32 border-t py-10 first:border-0 first:pt-0 @4xl:scroll-mt-24 @4xl:py-12", className)}>
-      <h2 className="text-xl in-[.marketing]:text-[32px] in-[.marketing]:leading-tight">{title}</h2>
+      <h2 className="text-xl in-[.marketing]:text-2xl">{title}</h2>
       {note && <p className="mt-1 max-w-2xl text-body">{note}</p>}
       <div className="mt-6">{children}</div>
     </section>
@@ -99,7 +99,7 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
       <header className="flex flex-wrap items-start gap-x-7 gap-y-5">
         <ProfilePicture src={p.avatar} name={p.name} />
         <div className="min-w-0 flex-1 basis-72">
-          <h1 className="flex items-center gap-2.5 text-2xl leading-tight in-[.marketing]:text-[clamp(2rem,1.5rem+2vw,3rem)] in-[.marketing]:leading-none"><span className="min-w-0 break-words">{p.name}</span>{p.verified && <BadgeCheck className="size-7 shrink-0 fill-primary text-white" role="img" aria-label={`Verified on ${site.label}`} />}</h1>
+          <h1 className="flex items-center gap-2.5 text-2xl leading-tight in-[.marketing]:text-h2"><span className="min-w-0 break-words">{p.name}</span>{p.verified && <BadgeCheck className="size-7 shrink-0 fill-primary text-white" role="img" aria-label={`Verified on ${site.label}`} />}</h1>
           <p className="mt-2 text-muted-foreground">@{p.handle}{p.location && `, ${p.location}`}</p>
           <p className="mt-1 text-small text-muted-foreground">Read from {site.label} on {new Date(readAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</p>
           {p.bio && <p className="mt-3 line-clamp-4 max-w-2xl whitespace-pre-line">{p.bio}</p>}
@@ -155,7 +155,7 @@ export function ProfileReport({ profile: p, readAt, base: home, action }: { prof
 
           {home === "/profile" && (
             <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl bg-dark p-7 text-white sm:p-9 print:hidden">
-              <div><h2 className="text-[32px] leading-tight">Need a price and a phone number?</h2><p className="mt-1.5 max-w-lg text-white/70">Those aren&apos;t public. Search the creators our team has already asked.</p></div>
+              <div><h2 className="text-2xl leading-tight">Need a price and a phone number?</h2><p className="mt-1.5 max-w-lg text-white/70">Those aren&apos;t public. Search the creators our team has already asked.</p></div>
               <Button asChild size="lg"><Link href="/signup">Start free trial</Link></Button>
             </div>
           )}

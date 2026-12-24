@@ -8,11 +8,10 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body);
-  --font-heading: var(--font-display), var(--font-body);
-  --font-mono: var(--font-numbers);
+  --font-heading: var(--font-body);
+  --font-mono: var(--font-body);
   --color-hero: #2f594b;
   --color-subtle: var(--subtle);
-  --color-rail: var(--rail);
   --color-body: var(--body);
   --color-primary-hover: var(--primary-hover);
   --color-destructive-soft: var(--destructive-soft);
@@ -27,12 +26,13 @@
   --color-sage: var(--sage);
   --color-sand: var(--sand);
   --color-linen: var(--linen);
+  --color-marigold: var(--marigold);
   --color-secondary-hover: var(--secondary-hover);
   --color-muted-hover: var(--muted-hover);
   --color-border-strong: var(--border-strong);
   --color-raised: var(--raised);
+  --animate-swap: swap 4s ease-in-out infinite;
   --animate-nod: nod 0.7s ease-in-out;
-  --animate-bands: bands 0.9s var(--ease-out);
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: var(--radius);
@@ -45,16 +45,16 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-flow: flow 2.6s ease-in infinite;
   --animate-page-in: page-in 0.3s var(--ease-out);
-  --text-display: clamp(2.5rem, 1.75rem + 3.2vw, 4rem);
-  --text-display--line-height: 1.06;
-  --text-title: 1.625rem;
+  --text-display: clamp(1.75rem, 1.45rem + 1.2vw, 2.25rem);
+  --text-display--line-height: 1.12;
+  --text-title: 1.375rem;
   --text-title--line-height: 1.2;
   --text-lead: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
   --text-lead--line-height: 1.55;
   --text-small: 0.8125rem;
   --text-small--line-height: 1.4;
-  --text-h2: clamp(2.125rem, 1.7rem + 1.9vw, 3.25rem);
-  --text-h2--line-height: 1.02;
+  --text-h2: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem);
+  --text-h2--line-height: 1.15;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -77,8 +77,6 @@
 :root {
   --background: #ffffff;
   --subtle: #f8f7f3;
-  /* The sidebar: a light tint of the homepage's mist. */
-  --rail: #e8f0ea;
   --foreground: #141816;
   --body: #4b524e;
   --card: #ffffff;
@@ -109,6 +107,8 @@
   --sage: #8faa87;
   --sand: #d4c8ae;
   --linen: #f3efe6;
+  /* A small accent on pictures: growth and the chosen template. */
+  --marigold: #f2b441;
   --border: #e7e5df;
   --border-strong: #d1cec5;
   --input: #e7e5df;
@@ -127,8 +127,6 @@
   --muted-foreground: #66736b;
   --border: rgb(23 32 27 / 0.1);
   --border-strong: rgb(23 32 27 / 0.2);
-  --font-heading: var(--font-marketing);
-  font-family: var(--font-marketing), var(--font-body);
   background: var(--background);
 }
 
@@ -141,9 +139,18 @@
   }
 }
 
-@keyframes bands {
-  from {
-    clip-path: inset(0 100% 0 0);
+/* One of four icons: a second on screen, then three hidden. */
+@keyframes swap {
+  0%,
+  30%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  5%,
+  25% {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes page-in {
@@ -281,11 +288,6 @@
   font-family: var(--font-heading);
   font-weight: 500;
   letter-spacing: -0.025em;
-}
-/* Numbers in columns. Geist, because Schibsted's aligned figures space the commas too wide. */
-@utility figures {
-  font-family: var(--font-body);
-  font-variant-numeric: tabular-nums;
 }
 @utility no-scrollbar {
   scrollbar-width: none;

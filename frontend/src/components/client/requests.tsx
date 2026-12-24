@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { ArrowLeft, Check, Clock, Send, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Check, Clock, ShieldCheck, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { QualityBadge, StatusChip } from "@/components/badges";
 import { ease } from "@/components/motion";
-import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
+import { Loaded, PageHeader, Panel } from "@/components/page";
 import { ContactValue } from "@/components/client/unlock";
 import { Protected } from "@/components/protected";
 import { Button } from "@/components/ui/button";
@@ -18,24 +17,20 @@ import { requestService } from "@/lib/services/lists";
 import { cn } from "@/lib/utils";
 import type { ListRequest } from "@/types";
 
-export function Requests() {
-  const view = useSearchParams().get("view");
-  return view ? <ApprovedList key={view} id={view} /> : <RequestList />;
-}
-
-function RequestList() {
+/** Shortlists sent to our team, and what they decided. Nothing shows until the first one. */
+export function RequestList() {
   const query = useQuery({ queryKey: ["requests"], queryFn: requestService.mine });
   return (
-    <>
-      <PageHeader title="List requests">Track approvals, review feedback and open approved lists.</PageHeader>
-      <Loaded query={query}>
-        {(rows) =>
-          rows.length ? (
+    <Loaded query={query} skeleton={null}>
+      {(rows) =>
+        rows.length > 0 && (
+          <section aria-labelledby="approvals" className="mt-10">
+            <h2 id="approvals" className="display mb-4 text-[19px] leading-snug">Sent for approval</h2>
             <ul className="divide-y rounded-2xl border bg-card">
               {rows.map((r) => (
                 <li key={r.id} className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-start">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2"><h2 className="text-base">{r.listName}</h2><StatusChip status={r.status} /></div>
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="text-base">{r.listName}</h3><StatusChip status={r.status} /></div>
                     <p className="mt-1 text-small text-muted-foreground">{count(r.creatorIds.length, "creator")} for {r.campaign}, starting {day(r.startDate)}</p>
                     <p className="mt-2 text-small text-body">{r.purpose}</p>
                     {r.comment && <p className="mt-2 text-sm font-medium">Reviewer feedback — {r.comment}</p>}
@@ -45,18 +40,16 @@ function RequestList() {
                     </details>
                   </div>
                   <div className="lg:w-36 lg:text-right">
-                    {r.status === "approved" ? <Button asChild size="sm"><Link href={`/app/requests?view=${r.id}`}>Open list</Link></Button>
-                      : r.status === "rejected" ? <Button asChild size="sm" variant="outline"><Link href={`/app/shortlists?list=${r.listId}`}>Edit and resend</Link></Button> : <Button asChild size="sm" variant="outline"><Link href={`/app/shortlists?list=${r.listId}`}>View shortlist</Link></Button>}
+                    {r.status === "approved" ? <Button asChild size="sm"><Link href={`/app/campaigns?view=${r.id}`}>Open list</Link></Button>
+                      : r.status === "rejected" ? <Button asChild size="sm" variant="outline"><Link href={`/app/campaigns?tab=shortlists&list=${r.listId}`}>Edit and resend</Link></Button> : <Button asChild size="sm" variant="outline"><Link href={`/app/campaigns?tab=shortlists&list=${r.listId}`}>View shortlist</Link></Button>}
                   </div>
                 </li>
               ))}
             </ul>
-          ) : (
-            <Panel><Empty icon={Send} title="No requests yet" action={<Button asChild variant="outline"><Link href="/app/shortlists">Open shortlists</Link></Button>}>Pick a shortlist and choose Request approval.</Empty></Panel>
-          )
-        }
-      </Loaded>
-    </>
+          </section>
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -91,11 +84,11 @@ function Timeline({ request: r }: { request: ListRequest }) {
 }
 
 /** Read-only and watermarked. There is no download on purpose. */
-function ApprovedList({ id }: { id: string }) {
+export function ApprovedList({ id }: { id: string }) {
   const query = useQuery({ queryKey: ["approved-list", id], queryFn: () => requestService.approvedList(id) });
   return (
     <>
-      <Link href="/app/requests" className="focus-ring touch-target mb-4 inline-flex items-center gap-1.5 rounded text-small font-medium text-body hover:text-foreground"><ArrowLeft className="size-4" /> List requests</Link>
+      <Link href="/app/campaigns?tab=shortlists" className="focus-ring touch-target mb-4 inline-flex items-center gap-1.5 rounded text-small font-medium text-body hover:text-foreground"><ArrowLeft className="size-4" /> Shortlists</Link>
       <Loaded query={query}>
         {({ request, client, creators }) => (
           <>

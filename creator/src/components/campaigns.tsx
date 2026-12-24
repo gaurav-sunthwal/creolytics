@@ -44,7 +44,7 @@ export function Campaigns() {
     <>
       <PageHeader title="Campaigns" actions={
         <Segmented label="Show" value={view} onChange={(v) => router.replace(v === "applied" ? "/campaigns?view=applied" : "/campaigns", { scroll: false })}
-          options={[{ value: "matched", label: <>Matched <span className="font-mono tabular-nums text-muted-foreground">{query.data?.length ?? ""}</span></> }, { value: "applied", label: <>Applied <span className="font-mono tabular-nums text-muted-foreground">{deals.data ? applied.length : ""}</span></> }]} />
+          options={[{ value: "matched", label: <>Matched <span className="font-mono text-muted-foreground">{query.data?.length ?? ""}</span></> }, { value: "applied", label: <>Applied <span className="font-mono text-muted-foreground">{deals.data ? applied.length : ""}</span></> }]} />
       }>
         Instagram campaigns that fit your profile. Applying is free.
       </PageHeader>
@@ -63,7 +63,7 @@ export function Campaigns() {
                   <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-small">
                     <div><dt className="text-muted-foreground">Platform</dt><dd className="mt-0.5"><Channel platform="instagram" /></dd></div>
                     <div><dt className="text-muted-foreground">Format</dt><dd className="mt-0.5 font-medium">{toPost(c.deliverables)}</dd></div>
-                    <div><dt className="text-muted-foreground">Budget</dt><dd className="mt-0.5 font-mono font-medium tabular-nums">{budget(c)}</dd></div>
+                    <div><dt className="text-muted-foreground">Budget</dt><dd className="mt-0.5 font-mono font-medium">{budget(c)}</dd></div>
                     <div><dt className="text-muted-foreground">Apply by</dt><dd className="mt-0.5 font-medium"><Due iso={c.applyBy} /></dd></div>
                   </dl>
                   <p className="mt-4 flex items-center gap-1.5 text-small text-success"><Check aria-hidden className="size-4" />{reasons(c)}</p>
@@ -137,14 +137,14 @@ function Apply({ lead: c, onClose }: { lead: Lead; onClose: () => void }) {
             <p className="flex items-start gap-3 rounded-xl bg-success-soft px-4 py-3 text-success"><Check className="mt-0.5 size-5 shrink-0" />Sent to {c.brand.name} on {day(sent.at)}. You&apos;ll get a notification when they answer.</p>
             <dl className="space-y-2 text-small">
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Campaign</dt><dd className="text-right font-medium">{c.title}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Your quote</dt><dd className="font-mono font-medium tabular-nums">{paid ? inr(readPrice(quote)) : PAY[c.pay]}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Your quote</dt><dd className="font-mono font-medium">{paid ? inr(readPrice(quote)) : PAY[c.pay]}</dd></div>
             </dl>
             <div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={onClose}>Close</Button><Button asChild><Link href={`/deals/${sent.id}`}>Open application</Link></Button></div>
           </div>
         ) : step === "review" ? (
           <div className="space-y-5">
             <dl className="space-y-3 rounded-xl bg-subtle p-4 text-small">
-              <div><dt className="text-muted-foreground">Your quote</dt><dd className="mt-0.5 font-mono text-base font-medium tabular-nums">{paid ? `${inr(readPrice(quote))} for ${toPost(c.deliverables)}` : PAY[c.pay]}</dd></div>
+              <div><dt className="text-muted-foreground">Your quote</dt><dd className="mt-0.5 font-mono text-base font-medium">{paid ? `${inr(readPrice(quote))} for ${toPost(c.deliverables)}` : PAY[c.pay]}</dd></div>
               <div><dt className="text-muted-foreground">Your pitch</dt><dd className="mt-0.5 whitespace-pre-line break-words">{note.trim() || "No note"}</dd></div>
               <div><dt className="text-muted-foreground">What {c.brand.name} sees</dt><dd className="mt-0.5">Your profile, public stats, rates and this note. Your email and phone stay hidden until you both agree.</dd></div>
             </dl>

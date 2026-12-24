@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import BigInteger, Boolean, Computed, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false, func, text
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -18,10 +18,12 @@ class Client(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     company: Mapped[str] = mapped_column(String(200))
     type: Mapped[str] = mapped_column(String(10), default="Brand")  # Brand | Agency
-    plan: Mapped[str] = mapped_column(String(20), default="Free")
+    plan: Mapped[str] = mapped_column(String(20), default="Basic")
     credits: Mapped[int] = mapped_column(Integer, default=0)
     seats: Mapped[int] = mapped_column(Integer, default=2)
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | limited | suspended
+    job_role: Mapped[str | None] = mapped_column(String(60))  # Of the person who signed up, in their words if they chose Other.
+    needs_setup: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # Signed up, and hasn't given their role yet.
     last_active_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
     created_at: Mapped[datetime] = mapped_column(Now, server_default=func.now())
 
@@ -75,6 +77,13 @@ class Analyst(Base):
     invited_at: Mapped[datetime | None] = mapped_column(Now, server_default=func.now())  # Invites expire after 48 hours.
 
 
+# What a topic search reads. A change here needs a migration that rebuilds the column.
+SEARCH_WORDS = """to_tsvector('english'::regconfig, coalesce(name, '') || ' ' || coalesce(sub_niche, '') || ' ' || coalesce(summary, ''))
+ || to_tsvector('english'::regconfig, coalesce(niches, '[]'::jsonb))
+ || to_tsvector('english'::regconfig, coalesce(page -> 'bio', '""'::jsonb))
+ || to_tsvector('english'::regconfig, coalesce(jsonb_path_query_array(page, '$.posts[*].text'), '[]'::jsonb))"""
+
+
 class Creator(Base):
     """Public numbers only. Contact details are encrypted in ContactItem, so a query here can never leak them."""
 
@@ -85,6 +94,7 @@ class Creator(Base):
     __table_args__ = (
         Index("uq_creators_handle", "platform", func.lower(text("handle")), unique=True, postgresql_where=text("status <> 'rejected' AND handle <> ''")),
         Index("uq_creators_external_id", "platform", "external_id", unique=True),
+        Index("ix_creators_search_words", "search_words", postgresql_using="gin"),
     )
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(200), default="")
@@ -150,6 +160,7 @@ class Creator(Base):
     shared: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
     # Their public page as of stats_at: {avatar, bio, posts: [...]}. It names the creator, so clients get it only after an unlock.
     page: Mapped[Json | None] = mapped_column(JSONB(none_as_null=True))
+    search_words: Mapped[str | None] = mapped_column(TSVECTOR, Computed(SEARCH_WORDS, persisted=True), deferred=True)
 
 
 class CreatorLink(Base):

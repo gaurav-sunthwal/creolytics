@@ -2,26 +2,33 @@ import { Calculator, Percent, ScanSearch } from "lucide-react";
 import { site } from "@/config/site";
 import type { PlanName } from "@/types";
 
-/** From the client's sheet. `soon`: not built yet, or not all of what the text says. `limited`: only part of it is in Free. */
-type Feature = { title: string; text: string; plan: PlanName; href: string; soon?: boolean; limited?: boolean };
+/** From the client's "Pricing and features" sheet. `soon`: not built yet, or not all of what the text says. */
+type Feature = { title: string; text: string; plan: PlanName; href: string; soon?: boolean };
 const compare = "/pricing#compare";
 export const features: [group: string, items: Feature[]][] = [
   ["Find creators", [
-    { title: "Discovery", text: "Filter and find high-fit creators fast", plan: "Free", href: "/#features", limited: true },
-    { title: "Creator metrics", text: "Track public reach, engagement, and growth", plan: "Free", href: "/#profile", limited: true },
-    { title: "AI search", text: "Find ideal creators using natural language", plan: "Plus", href: "/#features" },
+    { title: "Fake follower detection", text: "See the signs of bought followers", plan: "Basic", href: "/free-tools/fake-follower-check" },
+    { title: "Creator metrics", text: "Followers, engagement, views and posting rate", plan: "Basic", href: "/#profile" },
+    { title: "Chrome extension", text: "Creator stats and prices while you browse profiles", plan: "Basic", href: compare, soon: true },
+    { title: "Filtered discovery", text: "Search by niche, tier, location, engagement and budget", plan: "Plus", href: "/#features" },
+    { title: "AI search", text: "Describe your campaign in plain words", plan: "Plus", href: "/#features" },
   ]],
   ["Data and prices", [
-    { title: "Creator data", text: "Access verified contacts and rate cards", plan: "Plus", href: compare },
-    { title: "Proprietary insights", text: "Unlock analyst-vetted audience and brand intelligence", plan: "Plus", href: compare },
-    { title: "Fair value pricing", text: "Calculate data-backed creator rates instantly", plan: "Plus", href: "/free-tools/reel-rate-calculator" },
+    { title: "Audience insights", text: "Audience by age, gender and location", plan: "Plus", href: compare },
+    { title: "Unique follower reach", text: "Net new reach, without audience overlap", plan: "Plus", href: compare, soon: true },
+    { title: "Benchmark pricing", text: "Fair rate estimates, so you don't overpay", plan: "Pro", href: "/free-tools/reel-rate-calculator" },
+    { title: "Creator PDF report", text: "Stats, quality and price in a file you can share", plan: "Pro", href: compare },
+    { title: "Social sentiment", text: "What comments say about tone and brand safety", plan: "Pro", href: compare, soon: true },
   ]],
   ["Run campaigns", [
-    { title: "Open campaign", text: "Post campaign briefs and receive creator bids", plan: "Plus", href: compare },
-    { title: "Bulk outreach", text: "Pitch many creators with a single click", plan: "Plus", href: compare },
-    { title: "Deal management", text: "Run contracts, deliverables, and approvals in one place", plan: "Max", href: compare },
-    { title: "Escrow services", text: "Managed payouts assuring you safety", plan: "Max", href: compare, soon: true },
-    { title: "Affiliate marketing", text: "Source affiliate creators ready for revenue-share deals", plan: "Max", href: compare },
+    { title: "Chat", text: "Agree rates and share briefs in the app", plan: "Plus", href: compare },
+    { title: "Bulk outreach", text: "Write to many creators at once", plan: "Pro", href: compare },
+    { title: "Masked calls", text: "Call creators without sharing numbers", plan: "Pro", href: compare, soon: true },
+    { title: "Contracts", text: "Ready agreements with digital sign-off", plan: "Pro", href: compare, soon: true },
+    { title: "Campaign management", text: "Briefs, approvals and live links in one place", plan: "Max", href: compare },
+    { title: "Affiliate marketing", text: "Tracked links that pay creators on sales", plan: "Max", href: compare },
+    { title: "ROI analytics", text: "What you spent against views, clicks and orders", plan: "Max", href: compare },
+    { title: "Escrow", text: "Funds held until the agreed work goes live", plan: "Max", href: compare, soon: true },
   ]],
 ];
 export const toolLinks = [
@@ -30,10 +37,10 @@ export const toolLinks = [
   { href: "/free-tools/fake-follower-check", icon: ScanSearch, title: "Fake follower check", text: "Signs of bought or inactive followers" },
 ];
 const creators: [string, string] = ["For creators", site.creatorsUrl];
-export const plainLinks: [string, string][] = [["Pricing", "/pricing"], creators, ["FAQ", "/#faq"]];
+export const plainLinks: [string, string][] = [["Pricing", "/pricing"], creators, ["FAQ", "/#faq"], ["Contact", "/contact"]];
 
 export const footerLinks = [
-  ["Features", [...features.flatMap(([, items]) => items).map((f) => [f.title, f.href]), ["Pricing", "/pricing"]]],
+  ["Features", [...features.flatMap(([, items]) => items).filter((f) => !f.soon).map((f) => [f.title, f.href]), ["Pricing", "/pricing"]]],
   ["Free tools", [["All tools", "/free-tools"], ...toolLinks.map((t) => [t.title, t.href])]],
   ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], creators]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Credits", "/photo-credits"]]],

@@ -1,6 +1,6 @@
 # Creolytics API
 
-FastAPI + Neon Postgres + Firebase Auth. Deployed on Render (`render.yaml`); UptimeRobot pings `/health`.
+FastAPI + Neon Postgres + Firebase Auth. Deployed on Heroku (app `creolytics-api`, Europe, `Procfile`), which does not deploy on a GitHub push. The earlier Render service (`render.yaml`) is suspended.
 
 ## Run locally
 
@@ -32,6 +32,7 @@ Edit `app/models.py`, then `uv run alembic revision --autogenerate -m "what chan
 ## Roles
 
 - A first sign-in opens a new brand account (`client`) with 0 credits, and makes that person its Owner.
+- A new brand has `needs_setup` on until `POST /account/setup` saves the person's role (and phone, after Google). The client portal sends them to that page until then.
 - A brand invites teammates in Settings; an invitee who signs in with that **verified** email joins the brand.
 - An admin invites analysts; an invitee who signs in with that verified email becomes an analyst.
 - Admins are set by hand: `update profiles set role = 'admin', client_id = null where email = '...';`

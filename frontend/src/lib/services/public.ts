@@ -1,5 +1,5 @@
 import {
-  createUserWithEmailAndPassword, getAdditionalUserInfo, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
   signInWithPopup, signOut, updateProfile,
 } from "firebase/auth";
 import { appRole } from "@/config/site";
@@ -60,24 +60,17 @@ async function enterPortal() {
 
 /** Sign-in through Firebase. */
 export const firebaseAuthService = {
-  /** `newCompany`: a first sign-in that opened its own company, named after the person for now. Someone joining by invite must not rename their team's. */
-  google: () =>
-    friendly((async () => {
-      const signedIn = await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
-      const me = await enterPortal();
-      const own = [me.name, me.email, "New brand"].includes(me.client?.company ?? null);
-      return { newCompany: !!getAdditionalUserInfo(signedIn)?.isNewUser && own };
-    })()),
-  setCompany: (f: { type: "Brand" | "Agency"; company: string; phone: string }) => api<void>("/account", { method: "PATCH", json: f }),
+  google: () => friendly(signInWithPopup(firebaseAuth(), new GoogleAuthProvider()).then(enterPortal)),
   email: (email: string, password: string) => friendly(signInWithEmailAndPassword(firebaseAuth(), email, password).then(enterPortal)),
-  signUp: (f: { type: "Brand" | "Agency"; company: string; phone: string; name: string; email: string; password: string }) =>
+  signUp: (f: { name: string; phone: string; email: string; password: string }) =>
     friendly((async () => {
       const { user } = await createUserWithEmailAndPassword(firebaseAuth(), f.email, f.password);
       await updateProfile(user, { displayName: f.name });
       await user.getIdToken(true); // A fresh token carries the name to the API.
       void sendEmailVerification(user).catch(() => undefined); // Signing up works without it; invites need it.
       const me = await enterPortal();
-      await firebaseAuthService.setCompany({ company: f.company, type: f.type, phone: f.phone });
+      // If this fails the account still exists, so the next page asks for the number instead.
+      await api<void>("/account", { method: "PATCH", json: { phone: f.phone } }).catch(() => undefined);
       return me;
     })()),
   // Always "sent": saying an address has no account would tell strangers who our customers are.

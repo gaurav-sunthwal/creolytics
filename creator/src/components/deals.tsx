@@ -19,7 +19,7 @@ export function Due({ iso, done }: { iso: string | null; done?: boolean }) {
   const d = due(iso);
   if (!iso) return <span className="text-muted-foreground">No date set</span>;
   return (
-    <span className="tabular-nums">
+    <span>
       {day(iso)}
       {d && !done && d.soon && <Chip tone={d.late ? "bad" : "warn"} className="ml-2 align-middle">{d.text}</Chip>}
     </span>
@@ -55,7 +55,7 @@ export function DealRows({ rows }: { rows: Row[] }) {
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"><Channel platform={d.platform} /><span className="text-small text-body">{toPost(d.campaign.deliverables)}</span></span>
               </span>
               <span className="text-small max-md:flex max-md:gap-2"><span className="block text-muted-foreground">Post by</span><Due iso={d.campaign.goLive} done={finished || d.status === "posted"} /></span>
-              <span className="text-small max-md:flex max-md:gap-2"><span className="block text-muted-foreground">{feeLabel(d)}</span><span className="font-mono text-[15px] font-medium tabular-nums">{price(d)}</span></span>
+              <span className="text-small max-md:flex max-md:gap-2"><span className="block text-muted-foreground">{feeLabel(d)}</span><span className="font-mono text-[15px] font-medium">{price(d)}</span></span>
               <span className="flex items-center justify-between gap-3 md:justify-end"><NextUp row={d} /><ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
             </Link>
           </li>
@@ -84,7 +84,7 @@ export function Deals() {
               {groups.filter(([, , g]) => g.length).map(([title, note, g], i) => (
                 <section key={title} aria-labelledby={`group-${i}`}>
                   <div className="mb-3 flex items-baseline justify-between gap-3">
-                    <h2 id={`group-${i}`} className="display text-lg">{title} <span className="font-mono text-base text-muted-foreground tabular-nums">{g.length}</span></h2>
+                    <h2 id={`group-${i}`} className="display text-lg">{title} <span className="font-mono text-base text-muted-foreground">{g.length}</span></h2>
                     <p className="text-small text-muted-foreground max-sm:hidden">{note}</p>
                   </div>
                   <DealRows rows={[...g]} />

@@ -232,7 +232,7 @@ export function fromLinkedIn(md: string, handle: string, picture?: string): Soci
   const top = md.slice(start).split(/^## (?:About|Activity|Experience)$/m)[0];
   const name = top.match(/^# (.+)$/m)![1].trim();
   const section = (title: string) => md.split(new RegExp(`^## ${title}$`, "m"))[1]?.split(/^## /m)[0] ?? "";
-  const bio = plain(section("About"));
+  const bio = plain(section("About")).replace(/\s*see more$/i, "");
   const site = top.match(/\(https:\/\/www\.linkedin\.com\/redir\/redirect\?url=([^&)]+)[^)]*topcard-website\)/)?.[1];
   const posts = section("Activity").split(/^- \[/m).slice(1).flatMap((block): SocialPost[] => {
     // Only their own posts. Reposts and likes are other people's work.
@@ -293,4 +293,27 @@ export function summarise(p: SocialProfile) {
     mentions: common(p.recent.flatMap((x) => x.mentions)).filter(([m]) => m !== p.handle.toLowerCase()),
     best: [...pool].sort((a, b) => score(b) - score(a))[0] ?? null,
   };
+}
+
+export type Account = { platform: Platform; handle: string; name: string; followers: string | null; private: boolean; /** Their job and city, from LinkedIn. */ about?: string };
+type WebResult = { url: string; title: string | null; description: string | null; entities?: { role?: { title?: string | null } | null; location?: { city?: string | null } | null }[] };
+
+/** The accounts among web search results, one row each. Descriptions are not passed on, because many contain an email or phone number. */
+export function accountsFrom(platform: Platform, results: WebResult[]): Account[] {
+  const found = new Map<string, Account>();
+  for (const { url, title, description, entities } of results) {
+    const profile = parseProfile(url, platform);
+    if (profile?.platform !== platform || found.has(profile.handle)) continue;
+    // Instagram's topic pages, such as /popular/fitness, look like a handle in the address.
+    // A long title is cut short, so the description counts too.
+    if (platform === "instagram" && !`${title} ${description}`.toLowerCase().includes(`@${profile.handle}`)) continue;
+    const about = [entities?.[0]?.role?.title, entities?.[0]?.location?.city].filter(Boolean).join(" / ");
+    found.set(profile.handle, {
+      ...profile, ...(about && { about }),
+      name: title?.split(/ \(@| [•|/-] | on X: /)[0].trim() || `@${profile.handle}`,
+      followers: description?.match(/([\d.,]*\d[KMB]?)\+? (?:followers|subscribers)/i)?.[1] ?? null,
+      private: /profile is private/i.test(description ?? ""),
+    });
+  }
+  return [...found.values()];
 }

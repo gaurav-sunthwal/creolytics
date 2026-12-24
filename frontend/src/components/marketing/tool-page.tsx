@@ -17,13 +17,13 @@ export function ToolPage({ title, intro, path, notes, faqs, children }: { title:
           { "@type": "BreadcrumbList", itemListElement: [["Home", site.url], ["Free tools", `${site.url}/free-tools`], [title, url]].map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })) },
         ],
       }} />
-      <div className="wrap pt-14 pb-16 lg:pt-20 lg:pb-24"><PageHero center title={title}>{intro}</PageHero><div className="mx-auto mt-10 max-w-4xl lg:mt-12">{children}</div></div>
+      <div className="wrap pt-10 pb-14 lg:pt-12 lg:pb-20"><PageHero center title={title}>{intro}</PageHero><div className="mx-auto mt-10 max-w-4xl lg:mt-12">{children}</div></div>
       <Section tone="subtle">
         <h2 className="text-h2">How it works</h2>
         <dl className="mt-10 grid gap-8 md:grid-cols-3">{notes.map(([t, d]) => <div key={t}><dt className="text-lg font-semibold tracking-[-0.03em]">{t}</dt><dd className="mt-1.5 text-body">{d}</dd></div>)}</dl>
       </Section>
       <Faq title={`${title}: common questions`} items={faqs} />
-      <div className="pt-16 lg:pt-24"><Cta /></div>
+      <div className="pt-12 lg:pt-16"><Cta /></div>
     </>
   );
 }

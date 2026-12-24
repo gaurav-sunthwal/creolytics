@@ -32,13 +32,14 @@ export function Clients() {
           <Panel>
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-transparent"><TableHead>Client</TableHead><TableHead>Plan</TableHead><TableHead>Activity</TableHead><TableHead className="text-right">Credits left</TableHead><TableHead className="text-right">Unlocks</TableHead><TableHead className="text-right">Seats</TableHead><TableHead>Last active</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
+                <TableRow className="hover:bg-transparent"><TableHead>Client</TableHead><TableHead>Plan</TableHead><TableHead>Role</TableHead><TableHead>Activity</TableHead><TableHead className="text-right">Credits left</TableHead><TableHead className="text-right">Unlocks</TableHead><TableHead className="text-right">Seats</TableHead><TableHead>Last active</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell><span className="flex min-h-11 items-center gap-3"><Avatar name={c.company} /><span><span className="block font-medium">{c.company}</span><span className="font-mono text-xs text-muted-foreground">{c.id}</span></span></span></TableCell>
                     <TableCell>{c.plan}<span className="block text-small text-muted-foreground">{c.type}</span></TableCell>
+                    <TableCell>{c.jobRole ?? <span className="text-small text-muted-foreground">{c.needsSetup ? "Hasn't finished signing up" : "Not asked"}</span>}</TableCell>
                     <TableCell><span className="flex flex-wrap gap-1.5">{c.flagged && <Flag unlocks={c.peak} />}{STATUS[c.status]}{!c.flagged && c.status === "active" && <span className="text-small text-muted-foreground">Normal</span>}</span></TableCell>
                     <TableCell className="text-right font-mono text-small">{full(c.credits)}</TableCell>
                     <TableCell className="text-right font-mono text-small">{c.unlocks}</TableCell>

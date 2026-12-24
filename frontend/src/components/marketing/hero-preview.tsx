@@ -73,7 +73,7 @@ export function HeroPreview() {
       <div inert className="overflow-hidden rounded-xl border bg-card text-left shadow-[0_1px_2px_rgb(23_32_27/0.06),0_40px_80px_-32px_rgb(16_36_29/0.35)]">
         <div className="flex h-13 items-center justify-between border-b px-4 sm:px-5">
           <Logo className="text-[15px] [&_img]:h-6" />
-          <span className="figures text-small text-muted-foreground"><NumberFlow value={FREE_UNLOCKS - (done || still ? 1 : 0)} className="font-medium text-foreground" /> credits left</span>
+          <span className="text-small text-muted-foreground"><NumberFlow value={FREE_UNLOCKS - (done || still ? 1 : 0)} className="font-medium text-foreground" /> credits left</span>
         </div>
         <div className="space-y-3 border-b p-4 sm:p-5">
           <p className="flex h-11 items-center gap-2.5 overflow-hidden rounded-lg border px-3.5 whitespace-nowrap max-sm:text-sm">
@@ -98,10 +98,10 @@ export function HeroPreview() {
                 <motion.tr key={c.id} layout={still ? false : "position"} transition={{ duration: 0.5, ease }} className={cn("border-b whitespace-nowrap transition-colors duration-500 last:border-0 *:h-[60px] *:px-3 *:transition-opacity *:duration-500", match ? "bg-secondary/70" : searching && "*:opacity-65")}>
                   <th scope="row" className="pl-4! text-left font-normal sm:pl-5!"><span className="flex items-center gap-3"><Avatar name={c.name} src={`/portraits/${c.id}.webp`} /><span><span className="block font-medium">{open ? c.name : maskName(c.name)}</span><span className="block text-small text-muted-foreground">{c.city}</span></span></span></th>
                   <td className="max-md:hidden">{c.category}</td>
-                  <td className="text-right figures">{num(c.followers)}</td>
-                  <td className="max-lg:hidden"><span className="flex items-center justify-end gap-3"><Reels views={c.reels} /><span className="figures w-12 text-right">{num(medianViews(c))}</span></span></td>
-                  <td className="text-right figures max-sm:hidden">{pct(c.engagement)}</td>
-                  <td className="text-right figures max-md:hidden">{inr(c.price)}</td>
+                  <td className="text-right">{num(c.followers)}</td>
+                  <td className="max-lg:hidden"><span className="flex items-center justify-end gap-3"><Reels views={c.reels} /><span className="w-12 text-right">{num(medianViews(c))}</span></span></td>
+                  <td className="text-right max-sm:hidden">{pct(c.engagement)}</td>
+                  <td className="text-right max-md:hidden">{inr(c.price)}</td>
                   <td className="pl-8! text-muted-foreground max-lg:hidden">{c.days} days ago</td>
                   <td className="pr-4! max-sm:hidden sm:w-52 sm:pr-5!">
                     <span className="flex h-9 items-center justify-end">

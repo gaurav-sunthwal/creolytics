@@ -26,7 +26,7 @@ const points = [
 export default function Page() {
   return (
     <>
-      <div className="wrap grid items-center gap-12 pt-14 pb-16 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pt-20 lg:pb-24">
+      <div className="wrap grid items-center gap-12 pt-14 pb-16 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pt-12 lg:pb-20">
         <div>
           <PageHero title="One creator database for all your clients">Move from brief to approved list without a spreadsheet, for every brand you manage.</PageHero>
           <div className="mt-8 flex flex-wrap gap-3"><Button asChild size="lg"><Link href="/book-demo">Book a demo</Link></Button><Button asChild size="lg" variant="outline"><Link href="/pricing">See pricing</Link></Button></div>
@@ -40,10 +40,10 @@ export default function Page() {
         <Heading title="Made for teams that run many campaigns" />
         <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {points.map(({ icon: Icon, title, text }) => <li key={title}><Icon className="size-[22px] text-primary" strokeWidth={1.75} /><h3 className="mt-4 text-lg leading-snug">{title}</h3><p className="mt-1.5 text-body">{text}</p></li>)}
-          <li className="rounded-2xl border bg-card p-6"><h3 className="text-lg">In the Max plan</h3><ul className="mt-3 space-y-2">{[`${full(max.credits)} credits a month`, `${max.seats} team seats`, "Everything in Plus"].map((t) => <li key={t} className="flex gap-2.5 text-body"><Check className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.75} /> {t}</li>)}</ul></li>
+          <li className="rounded-2xl border bg-card p-6"><h3 className="text-lg">In the Max plan</h3><ul className="mt-3 space-y-2">{[`${full(max.credits)} credits a month`, `${max.seats} team seats`, "Everything in Pro"].map((t) => <li key={t} className="flex gap-2.5 text-body"><Check className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.75} /> {t}</li>)}</ul></li>
         </ul>
       </Section>
-      <div className="pt-16 lg:pt-24"><Cta title="Bring a live brief to the demo" text="We'll build the shortlist with you, so you leave with something you can use." /></div>
+      <div className="pt-12 lg:pt-16"><Cta title="Bring a live brief to the demo" text="We'll build the shortlist with you, so you leave with something you can use." /></div>
     </>
   );
 }

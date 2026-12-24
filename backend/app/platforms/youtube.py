@@ -1,4 +1,4 @@
-"""YouTube Data API v3. Needs YOUTUBE_API_KEY. One fetch costs 3 of the 10,000 free units a day.
+"""YouTube Data API v3. Needs YOUTUBE_API_KEY. One fetch costs 3 of the 10,000 free units a day, and one search costs 101.
 
 YouTube's policies: statistics may not be kept for more than 30 days without approval (app.jobs deletes them), and calculated
 metrics need approval (the youtubeEngagement setting stays off until then). The "View email address" button is never automated.
@@ -72,6 +72,25 @@ def to_profile(channel: dict, videos: list[dict], complete: bool) -> PublicProfi
     )
 
 
+SEARCH_UNITS = 101
+MIN_SUBSCRIBERS = 1000  # Below this, results are mostly shops and empty channels.
+
+
+def search(q: str) -> list[dict]:
+    """Up to 50 channels about `q`, best match first."""
+    if not os.environ.get("YOUTUBE_API_KEY"):
+        raise Unavailable("error", "YouTube isn't connected yet. Ask the admin to add the YouTube key.")
+    ids = [i["id"]["channelId"] for i in _get("search", part="snippet", type="channel", q=q, regionCode="IN", maxResults=PAGE).get("items", [])]
+    found = {c["id"]: c for c in _get("channels", part="snippet,statistics", id=",".join(ids)).get("items", [])} if ids else {}
+    out = []
+    for c in (found[i] for i in ids if i in found):  # The second call doesn't keep the order.
+        stats, handle = c.get("statistics", {}), c["snippet"].get("customUrl", "").lstrip("@")
+        followers = None if stats.get("hiddenSubscriberCount") else _int(stats, "subscriberCount")
+        if handle and (followers is None or followers >= MIN_SUBSCRIBERS):
+            out.append({"handle": handle.lower(), "name": c["snippet"].get("title") or handle, "followers": followers})
+    return out
+
+
 def fetch(handle: str) -> PublicProfile:
     if not os.environ.get("YOUTUBE_API_KEY"):
         raise Unavailable("error", "YouTube isn't connected yet. Ask the admin to add the YouTube key.")
@@ -84,3 +103,6 @@ def fetch(handle: str) -> PublicProfile:
     ids = [i["contentDetails"]["videoId"] for i in page.get("items", [])]
     videos = _get("videos", part="snippet,statistics", id=",".join(ids)).get("items", []) if ids else []
     return to_profile(items[0], videos, complete="nextPageToken" not in page)
+
+
+fetch_newest = fetch  # Already one page.

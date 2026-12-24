@@ -12,6 +12,8 @@ import { CompareDialog } from "@/components/client/compare";
 import { CreatorCard } from "@/components/client/creator-card";
 import { Checkbox, CreatorTable } from "@/components/client/creator-table";
 import { activeFilters, FilterSheet, filterName, QuickFilters } from "@/components/client/filters";
+import { SearchBox } from "@/components/client/search-box";
+import { SiteResults } from "@/components/client/site-results";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Field } from "@/components/field";
 import { FilterPill } from "@/components/filter-pill";
@@ -73,6 +75,12 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
   const removeSearch = useAction(creatorService.deleteSearch, () => "Saved search deleted");
 
   const set = (patch: Partial<Filters>) => { setF((old) => ({ ...old, ...patch })); setPage(1); };
+  const search = (typed: string) => {
+    const parsed = parseQuery(typed);
+    set(parsed);
+    // Words that became filters now show as pills, so the box keeps only what is left.
+    setText(parsed.q ?? "");
+  };
   const clear = () => { setF(noFilters); setText(""); setPage(1); };
   const chips = activeFilters(f);
   const quick = [f.category, f.city, f.language, f.maxPrice != null && `Up to ₹${f.maxPrice}`, f.minQuality != null && `Score ${f.minQuality}+`].filter(Boolean);
@@ -88,17 +96,11 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
       <div className="mb-5 space-y-3">
         <form
           role="search" className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const parsed = parseQuery(text);
-            set(parsed);
-            // Words that became filters now show as pills, so the box keeps only what is left.
-            setText(parsed.q ?? "");
-          }}
+          onSubmit={(e) => { e.preventDefault(); search(text); }}
         >
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted-foreground" strokeWidth={1.75} />
-            <Input aria-label="Search creators" className="pl-11" placeholder="Fitness in Pune" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) set({ q: "" }); }} />
+            <SearchBox aria-label="Search creators" className="pl-11" placeholder="Fitness in Pune" value={text} onChange={(v) => { setText(v); if (!v) set({ q: "" }); }} onSearch={search} onOpen={openProfile} />
           </div>
           <Button type="submit">Search</Button>
         </form>
@@ -143,10 +145,10 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
 
       <Panel className={cn("transition-opacity", query.isPlaceholderData && "opacity-60")}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
-          <p className="font-medium" aria-live="polite">{query.data ? count(total, "creator") + (example ? " + 1 sample" : "") : query.error ? "Search unavailable" : "Searching"}</p>
+          <p className="font-medium" aria-live="polite">{query.data ? count(total, "creator") + (query.data.similarNames ? " with a similar name" : "") + (example ? " + 1 sample" : "") : query.error ? "Search unavailable" : "Searching"}</p>
           <div className="flex items-center gap-2">
             <FilterPill label="Sort by" value={sort} options={SORTS} onChange={(v) => { setSort(v as Sort); setPage(1); }} required />
-            <Segmented label="View" className="max-sm:hidden" value={view} onChange={setView} options={[{ value: "table", label: <Rows3 className="size-4" />, name: "Table" }, { value: "grid", label: <LayoutGrid className="size-4" />, name: "Grid" }]} />
+            <Segmented label="View" className="max-xl:hidden" value={view} onChange={setView} options={[{ value: "table", label: <Rows3 className="size-4" />, name: "Table" }, { value: "grid", label: <LayoutGrid className="size-4" />, name: "Grid" }]} />
           </div>
         </div>
         {query.error && !query.data && example && <div className="bg-subtle p-4"><CreatorCard creator={example} onOpen={open} onUnlock={purchase} /></div>}
@@ -184,6 +186,7 @@ function DiscoverView({ initial, initialSort }: { initial: Filters; initialSort:
           </nav>
         )}
       </Panel>
+      <SiteResults f={f} byFollowers={sort === "followers"} shown={query.data?.items ?? []} onOpenOurs={openProfile} />
 
       <AnimatePresence>
         {selected.length > 0 && (

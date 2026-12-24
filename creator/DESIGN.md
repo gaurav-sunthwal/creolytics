@@ -13,7 +13,7 @@ Read this file before building any UI. Every page and component must follow it. 
 1. **Product first.** Show the real app UI (search, filters, creator table) instead of stock imagery. Photos only where real people help the story (How it works).
 2. **Whitespace is the design.** Sections breathe: 112px desktop, 64px mobile.
 3. **One brand colour.** Forest green for actions and emphasis. Sage and sand are supporting tints, never for text on white.
-4. **Data looks precise.** Numbers right-aligned in Geist Mono, consistent formats (128K, 4.2%, ₹12,000, 1.2L).
+4. **Data looks precise.** Numbers right-aligned, consistent formats (128K, 4.2%, ₹12,000, 1.2L).
 5. **No invented proof.** No fake logos, testimonials, ratings or stats. Numbers on the site come from real data (the demo counts) or say they are samples.
 
 ## 3. Tokens
@@ -47,13 +47,13 @@ Text must reach 4.5:1. Never put sage or sand text on white. Never show status b
 - `text-brand-gradient` + `animate-shimmer`: forest-to-sage moving text. One phrase per page, in the hero only.
 
 ### Typography
-- **Headings: Figtree, weight 500, letter-spacing −0.035em** (close to Mixpanel's Apercu). Applied automatically to `h1`/`h2` on marketing pages; use the `display` class elsewhere.
-- **Body: Geist.** **Numbers: Geist Mono.**
+- **Schibsted Grotesk everywhere**, on the website and in all four portals, numbers included. The client asked for one typeface on 24 Dec 2026, so don't add a second.
+- Page titles are 24px and headings stay small: the client wants the content on the first screen.
 
 | Style | Size / line height |
 |---|---|
-| Hero | clamp 44 → 92px / 0.98 |
-| H2 (`text-h2`) | clamp 34 → 52px / 1.02 |
+| Hero (`text-display`) | clamp 28 → 36px / 1.12 |
+| H2 (`text-h2`) | clamp 24 → 30px / 1.15 |
 | Card title | 20–28px / 1.2 |
 | Lead (`text-lead`) | 17–19px / 1.55 |
 | Body | 15–16px / 1.6 |

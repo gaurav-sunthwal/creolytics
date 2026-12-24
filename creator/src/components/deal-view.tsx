@@ -52,7 +52,7 @@ function Deal({ d }: { d: Full }) {
       <header className="mb-6 print:hidden">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small"><span className="font-medium text-foreground">{d.brand.name}</span><Channel platform={platform} /></p>
         <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
-          <h1 className="display min-w-0 text-[clamp(1.6rem,1.3rem+1vw,2.2rem)] leading-tight [overflow-wrap:anywhere]">{d.campaign.title}</h1>
+          <h1 className="display min-w-0 text-2xl leading-tight [overflow-wrap:anywhere]">{d.campaign.title}</h1>
           <Chip tone={s.tone} className="mt-2">{s.label}</Chip>
         </div>
       </header>
@@ -60,7 +60,7 @@ function Deal({ d }: { d: Full }) {
       <dl className={cn(card, "mb-6 grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 print:hidden")}>
         <div className="p-5">
           <dt className="text-small text-muted-foreground">{feeLabel(d)}</dt>
-          <dd className="mt-1 font-mono text-[28px] leading-none font-medium tabular-nums">{price(d)}</dd>
+          <dd className="mt-1 font-mono text-[28px] leading-none font-medium">{price(d)}</dd>
           <dd className="mt-2 text-small text-body">for {toPost(d.campaign.deliverables)}</dd>
         </div>
         <div className="p-5">
@@ -183,7 +183,7 @@ function Deliverables({ d, platform }: { d: Full; platform: Platform }) {
     <section className={cn(card, "p-5 sm:p-6")} aria-labelledby="work-h">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="work-h" className={heading}>Deliverables</h2>
-        <p className="text-small text-body tabular-nums">{Math.min(sent.length, names.length)} of {names.length} sent</p>
+        <p className="text-small text-body">{Math.min(sent.length, names.length)} of {names.length} sent</p>
       </div>
       {sentAt && <p className="mt-1 flex items-center gap-1.5 text-small text-success"><Check className="size-4" /> Sent to the brand {when(sentAt)}{d.status === "agreed" && " · the brand asked for changes since"}</p>}
       <form noValidate onSubmit={submit} className="mt-4">
@@ -207,7 +207,7 @@ function Deliverables({ d, platform }: { d: Full; platform: Platform }) {
                     <a href={value} target="_blank" rel="noreferrer nofollow" className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded pt-2.5 text-primary underline-offset-4 hover:underline"><span className="truncate">{value.replace(/^https:\/\/(www\.)?/, "")}</span><ExternalLink className="size-3.5 shrink-0" /></a>
                   ) : <p className="pt-2.5 text-body">Not sent</p>}
                   {error && <p id={`${id}-e`} role="alert" className="mt-1.5 text-small text-destructive">{error}</p>}
-                  {post && <p className="mt-1.5 font-mono text-small text-body tabular-nums">{post.views === null && post.likes === null ? "Numbers appear after our next daily reading" : [post.views !== null && `${num(post.views)} views`, post.likes !== null && `${num(post.likes)} likes`, post.comments !== null && `${num(post.comments)} comments`].filter(Boolean).join(" · ")}</p>}
+                  {post && <p className="mt-1.5 font-mono text-small text-body">{post.views === null && post.likes === null ? "Numbers appear after our next daily reading" : [post.views !== null && `${num(post.views)} views`, post.likes !== null && `${num(post.likes)} likes`, post.comments !== null && `${num(post.comments)} comments`].filter(Boolean).join(" · ")}</p>}
                 </div>
               </li>
             );
@@ -250,8 +250,8 @@ function Payment({ d, act, can }: Moves) {
       <h2 id="pay-h" className={heading}>Payment</h2>
       <p className="mt-1 text-body">{d.brand.name} pays you directly. Creolytics doesn&apos;t hold or send money; you record it here once it reaches your account.</p>
       <dl className="mt-5 grid grid-cols-2 gap-4 rounded-xl bg-subtle p-4 sm:grid-cols-3">
-        <div><dt className="text-small text-muted-foreground">{commission ? "Your share" : "Agreed total"}</dt><dd className="mt-1 font-mono text-lg font-medium tabular-nums">{d.price ? inr(d.price) : "Not known yet"}</dd></div>
-        <div><dt className="text-small text-muted-foreground">Received</dt><dd className="mt-1 font-mono text-lg font-medium tabular-nums">{d.paidAt ? inr(d.price) : inr(0)}</dd></div>
+        <div><dt className="text-small text-muted-foreground">{commission ? "Your share" : "Agreed total"}</dt><dd className="mt-1 font-mono text-lg font-medium">{d.price ? inr(d.price) : "Not known yet"}</dd></div>
+        <div><dt className="text-small text-muted-foreground">Received</dt><dd className="mt-1 font-mono text-lg font-medium">{d.paidAt ? inr(d.price) : inr(0)}</dd></div>
         <div className="col-span-2 sm:col-span-1"><dt className="text-small text-muted-foreground">Status</dt><dd className="mt-1.5">{d.paidAt ? <Chip tone="good" icon={Check}>Received · recorded {day(d.paidAt)}</Chip> : <Chip tone="grey">Not recorded yet</Chip>}</dd></div>
       </dl>
       {commission && <p className="mt-3 text-small text-body">{d.sales === null ? "The brand hasn't reported sales from your link yet." : `${inr(d.sales)} in sales reported, at ${d.campaign.commission}%.`}</p>}
@@ -331,7 +331,7 @@ function Brief({ d }: { d: Full }) {
     <section className={cn(card, "p-5 print:hidden")} aria-labelledby="brief-h">
       <h2 id="brief-h" className={heading}>Original brief</h2>
       <p className="mt-2 line-clamp-6 whitespace-pre-line break-words text-small text-body">{c.brief}</p>
-      <dl className="mt-4 space-y-2.5 border-t pt-4">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 text-small"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium tabular-nums">{v}</dd></div>)}</dl>
+      <dl className="mt-4 space-y-2.5 border-t pt-4">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 text-small"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
       {c.productUrl && <a href={c.productUrl} target="_blank" rel="noreferrer nofollow" className="focus-ring mt-4 inline-flex max-w-full items-center gap-1.5 rounded text-small font-medium text-primary underline-offset-4 hover:underline"><ExternalLink className="size-4 shrink-0" /><span className="truncate">{c.productUrl.replace(/^https?:\/\/(www\.)?/, "")}</span></a>}
     </section>
   );

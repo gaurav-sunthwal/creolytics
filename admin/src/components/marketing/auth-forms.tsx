@@ -60,7 +60,7 @@ function TwoFactor({ step, onDone }: { step: SecondStep; onDone: (signedIn: bool
   };
   return (
     <>
-      <h1 className="text-[32px] leading-tight">{step.step === "code" ? "Enter your code" : "Set up 2FA"}</h1>
+      <h1 className="text-2xl leading-tight">{step.step === "code" ? "Enter your code" : "Set up 2FA"}</h1>
       {step.step === "code" ? <p className="mt-2 text-body">Open your authenticator app and type the 6-digit code for Creolytics.</p> : (
         <div className="mt-3 space-y-3 text-body">
           <p>Your account needs an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar). Add an account in the app with this key:</p>
@@ -90,7 +90,7 @@ export function SignupForm() {
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(signupSchema), defaultValues: { type: "Brand" as const, company: "", name: "", email: "", password: "" } });
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Start your free trial</h1>
+      <h1 className="text-2xl leading-tight">Start your free trial</h1>
       <p className="mt-2 text-body">{FREE_UNLOCKS} free unlocks. No card required.</p>
       {/* The password goes to Firebase only. */}
       <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => signUp.run([v], () => router.push("/app")))}>
@@ -120,14 +120,14 @@ export function ForgotForm() {
   if (sentTo)
     return (
       <div role="status" className="text-center">
-        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
+        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-2xl leading-tight">Check your inbox</h1>
         <p className="mt-2 text-body">If {sentTo} has an account, a reset link is on its way.</p>
         <Button asChild variant="outline" className="mt-6"><Link href="/login">Back to log in</Link></Button>
       </div>
     );
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Reset your password</h1>
+      <h1 className="text-2xl leading-tight">Reset your password</h1>
       <p className="mt-2 text-body">Enter your email and we&apos;ll send you a link.</p>
       <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => send.run([v.email], () => setSentTo(v.email)))}>
         <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>

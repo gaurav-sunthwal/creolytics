@@ -7,9 +7,10 @@ import { ListPlus, SearchX, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { NewListDialog } from "@/components/client/dialogs";
 import { useCategories } from "@/components/client/filters";
+import { Scout } from "@/components/client/insights";
 import { useCreatorActions } from "@/components/client/use-creator-actions";
 import { Field } from "@/components/field";
-import { Empty, Loaded, PageHeader, Panel, Stat, Stats } from "@/components/page";
+import { Empty, Loaded, Panel, Stat, Stats } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,6 @@ export function CampaignPlan() {
   const [brief, setBrief] = useState<Brief>();
   return (
     <>
-      <PageHeader title="Plan a campaign">Compare expected costs and typical views before posting a brief.</PageHeader>
       <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[360px_minmax(0,1fr)]">
         <BriefForm onPlan={b => {
           setBrief(b);
@@ -49,6 +49,7 @@ export function CampaignPlan() {
           )}
         </section>
       </div>
+      <div className="mt-5"><Scout /></div>
     </>
   );
 }
@@ -64,7 +65,7 @@ function BriefForm({ onPlan }: { onPlan: (b: Brief) => void }) {
   const [tried, setTried] = useState(false);
   const amount = Number(budget);
   return (
-    <Panel title="Your campaign" className="self-start">
+    <Panel title="By budget" className="self-start">
       <form
         noValidate className="space-y-5 p-5 pt-1"
         onSubmit={(e) => { e.preventDefault(); setTried(true); if (amount > 0 && categories.length) onPlan({ goal, budget: amount, categories, language, city }); }}

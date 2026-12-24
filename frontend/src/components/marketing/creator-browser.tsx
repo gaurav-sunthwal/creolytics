@@ -61,7 +61,7 @@ function Panel({ c, open, wide, playing, held, timed, onOpen, onEnd }: { c: Samp
         <p className="text-small text-white/80">{c.category}, {c.city}</p>
         <h3 className="mt-0.5 text-2xl lg:text-3xl">{maskName(c.name)}</h3>
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/20 pt-4 text-small lg:grid-cols-4">
-          {stats.map(([k, v]) => <div key={k}><dt className="text-white/75">{k}</dt><dd className="figures mt-0.5 text-base font-medium">{v}</dd></div>)}
+          {stats.map(([k, v]) => <div key={k}><dt className="text-white/75">{k}</dt><dd className="mt-0.5 text-base font-medium">{v}</dd></div>)}
         </dl>
       </div>
       <button type="button" aria-pressed={open} aria-label={`Show the ${c.category.toLowerCase()} creator`} onClick={onOpen} onFocus={onOpen} onPointerEnter={(e) => e.pointerType === "mouse" && onOpen()} className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-white/70 focus-visible:ring-inset max-lg:hidden" />

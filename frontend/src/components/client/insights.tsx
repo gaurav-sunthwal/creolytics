@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Empty, Loaded, PageHeader, Panel } from "@/components/page";
+import { Empty, Loaded, Panel } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,18 +14,16 @@ import { api } from "@/lib/api";
 import { inr, num } from "@/lib/format";
 import { noFilters, parseQuery } from "@/lib/search";
 
-type Tab = "reports" | "scout" | "trends" | "notes";
+type Tab = "reports" | "trends" | "notes";
 
-/** Everything that looks across campaigns and creators: combined results, AI scout, trends and the team's notes. */
+/** Everything that looks across campaigns and creators: combined results, trends and the team's notes. */
 export function Insights() {
   const [tab, setTab] = useState<Tab>("reports");
   return (
     <>
-      <PageHeader title="Reports and trends">All your campaigns together, a scout for a brief, what other brands run, and your team&apos;s notes on creators.</PageHeader>
       <Segmented label="Section" value={tab} onChange={setTab} className="mb-5"
-        options={[{ value: "reports", label: "Combined results" }, { value: "scout", label: "AI scout" }, { value: "trends", label: "Trends" }, { value: "notes", label: "Notes" }]} />
+        options={[{ value: "reports", label: "Combined results" }, { value: "trends", label: "Trends" }, { value: "notes", label: "Notes" }]} />
       {tab === "reports" && <Combined />}
-      {tab === "scout" && <Scout />}
       {tab === "trends" && <Trends />}
       {tab === "notes" && <Notes />}
     </>
@@ -57,11 +55,12 @@ function Combined() {
 
 type ScoutItem = { creator: { id: string; name: string; handle: string; category: string; city: string; followers: number; qualityScore: number | null }; reason: string | null };
 
-function Scout() {
+/** Creators for a brief written as a sentence. */
+export function Scout() {
   const [brief, setBrief] = useState("");
-  const run = useMutation({ mutationFn: () => api<{ rankedBy: "ai" | "score"; items: ScoutItem[] }>("/scout", { method: "POST", json: { brief, filters: { ...noFilters, ...parseQuery(brief) } } }) });
+  const run = useMutation({ mutationFn: () => api<{ rankedBy: "ai" | "score"; items: ScoutItem[] }>("/scout", { method: "POST", json: { brief, filters: { ...noFilters, ...parseQuery(brief), q: "" } } }) });
   return (
-    <Panel title="AI scout" note="Our database picks the creators that match; the AI only puts them in order for your brief">
+    <Panel title="Or describe who you need" note="Our database picks the creators that match; the AI only puts them in order for your brief">
       <form className="space-y-3 px-5 pb-5" onSubmit={(e) => { e.preventDefault(); run.mutate(); }}>
         <Textarea rows={3} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Hindi food creators in Pune under 1 lakh followers for a new snack" />
         <Button type="submit" disabled={brief.trim().length < 10} loading={run.isPending}>Find creators</Button>

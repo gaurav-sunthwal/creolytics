@@ -23,8 +23,11 @@ const id = encodeURIComponent;
 
 /** What a signed-in client can do with creators. */
 export const creatorService = {
-  search: (filters: Filters, sort: Sort, page: number, pageSize: number) => api<{ total: number; items: ClientCreator[]; widen?: { field: keyof Filters; total: number } | null }>("/creators", { query: toQuery(filters, sort, page, pageSize) }),
+  search: (filters: Filters, sort: Sort, page: number, pageSize: number) => api<{ total: number; items: ClientCreator[]; similarNames?: boolean; widen?: { field: keyof Filters; total: number } | null }>("/creators", { query: toQuery(filters, sort, page, pageSize) }),
+  suggest: (q: string) => api<{ id: string; name: string; handle: string; avatar: string | null; category: string; city: string }[]>("/creators/suggest", { query: { q } }),
   get: (creatorId: string) => api<Detail>(`/creators/${id(creatorId)}`),
+  /** Someone on Instagram or YouTube itself, with the same details as our own creators. */
+  live: (platform: string, handle: string) => api<Detail>(`/live/${platform}/${id(handle)}`),
   unlocked: () => api<(ClientCreator & { unlockedAt: number; via: Unlock["via"] })[]>("/creators/unlocked"),
   dashboard: () => api<Dashboard>("/creators/dashboard"),
   unlock: (creatorId: string) => api<{ name: string; credits: number }>(`/creators/${id(creatorId)}/unlock`, { method: "POST" }),

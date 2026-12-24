@@ -1,6 +1,8 @@
 import { signOut } from "firebase/auth";
 import { setRole } from "@/lib/session";
 import { firebaseAuth } from "@/lib/firebase";
+import type { Lookup } from "@/lib/context-dev";
+import type { Account, Platform } from "@/lib/social";
 import type { Client, Settings } from "@/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
@@ -9,6 +11,18 @@ async function getToken(): Promise<string | undefined> {
   const auth = firebaseAuth();
   await auth.authStateReady(); // On a fresh page load the saved sign-in takes a moment to come back.
   return auth.currentUser?.getIdToken(); // Refreshed by Firebase before it expires.
+}
+
+/** Creators on a site itself, in our database or not. Our own server asks, because the search is paid for with a private key. */
+export const findOnSite = (platform: Platform, q: string) => ownServer<Account[]>({ platform, q }, "The search is busy. Wait a minute, then try again.");
+
+/** One public profile, for the people our API can't read: LinkedIn members and personal Instagram accounts. */
+export const readOnSite = (platform: Platform, handle: string) => ownServer<Lookup & { readAt?: string }>({ platform, handle }, "The site didn't let us read this profile just now.");
+
+async function ownServer<T>(query: Record<string, string>, failed: string): Promise<T> {
+  const res = await fetch(`/api/accounts?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${await getToken()}` }, signal: AbortSignal.timeout(70_000) }).catch(() => null);
+  if (!res?.ok) throw new Error(failed);
+  return res.json();
 }
 
 /** The sign-in behind a refused request is over, so the app must ask for a new one instead of failing on every page. */

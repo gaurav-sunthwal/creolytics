@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, ChevronLeft, ChevronRight, Clock3, Search, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { ease, useStill } from "@/components/motion";
 import { Empty } from "@/components/page";
@@ -17,44 +17,21 @@ import { UnlockButton } from "./unlock";
 import type { useCreatorActions } from "./use-creator-actions";
 import styles from "./dashboard.module.css";
 
-const feeds = [
-  { id: "fresh", title: "New this week", icon: Clock3 },
-  { id: "rising", title: "Rising creators", icon: TrendingUp },
-] as const;
-type Feed = typeof feeds[number]["id"];
 const pageSize = 5;
 
 type Actions = ReturnType<typeof useCreatorActions>;
 
-function FeedTabs({ feed, select }: { feed: Feed; select: (feed: Feed) => void }) {
-  const still = useStill();
-  return (
-    <div role="group" aria-label="Creator lists" className="flex gap-4 @sm:gap-7">
-      {feeds.map(({ id, title, icon: Icon }) => (
-        <button type="button" key={id} onClick={() => select(id)} aria-pressed={feed === id} className="focus-ring">
-          <Icon size={18} strokeWidth={1.75} aria-hidden />
-          {title}
-          {feed === id && <motion.span layoutId="dashboard-feed" className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-primary" transition={{ duration: still ? 0 : .38, ease }} />}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function DashboardCreators({ fresh, rising, actions }: Record<Feed, ClientCreator[]> & { actions: Actions }) {
-  const [feed, setFeed] = useState<Feed>(fresh.length || !rising.length ? "fresh" : "rising");
+export function DashboardCreators({ creators, actions }: { creators: ClientCreator[]; actions: Actions }) {
   const [sort, setSort] = useState<DashboardSort>();
   const [page, setPage] = useState(0);
-  const creators = feed === "fresh" ? fresh : rising;
   const sorted = useMemo(() => sortCreators(creators, sort), [creators, sort]);
   const last = Math.max(0, Math.ceil(sorted.length / pageSize) - 1);
   const current = Math.min(page, last);
   const start = current * pageSize;
   const rows = sorted.slice(start, start + pageSize);
   const showTrends = rows.some(c => c.recentPosts.length >= 2);
-  const comparison = feed === "rising" ? "followerGrowth30d" : "engagementRate";
   const browse = (
-    <Link href={feed === "rising" ? "/app/discover?q=rising" : "/app/discover?sort=newest"}
+    <Link href="/app/discover?sort=newest"
       className="focus-ring touch-target inline-flex items-center rounded text-small font-medium text-primary underline-offset-4 hover:underline">
       Browse all creators
     </Link>
@@ -79,13 +56,9 @@ export function DashboardCreators({ fresh, rising, actions }: Record<Feed, Clien
   };
 
   return (
-    <section aria-label="Creator discovery" className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-      <div className={styles.tabs}>
-        <FeedTabs feed={feed} select={id => {
-          if (id === feed) return;
-          setFeed(id);
-          changeSort();
-        }} />
+    <section aria-labelledby="new-creators" className="min-w-0 overflow-hidden rounded-2xl border bg-card">
+      <div className="flex min-h-16 items-center justify-between px-4 @2xl:px-6">
+        <h2 id="new-creators" className="display text-[19px]">New this week</h2>
         <div className="@max-2xl:hidden">{browse}</div>
         {creators.length > 1 && (
           <label className={cn("relative grid size-11 place-items-center rounded-full text-primary focus-within:ring-2 @2xl:hidden", sort && "bg-secondary")}>
@@ -97,7 +70,7 @@ export function DashboardCreators({ fresh, rising, actions }: Record<Feed, Clien
                 changeSort(metric ? { metric: metric as Metric, ascending: direction === "true" } : undefined);
               }}>
               <option value="">Default order</option>
-              {(["followers", "avgReelViews", comparison, "ratePerReel"] as const).map(metric => (
+              {(["followers", "avgReelViews", "engagementRate", "ratePerReel"] as const).map(metric => (
                 <optgroup key={metric} label={dashboardMetrics[metric]}>
                   <option value={`${metric}-false`}>High to low</option>
                   <option value={`${metric}-true`}>Low to high</option>
@@ -109,28 +82,28 @@ export function DashboardCreators({ fresh, rising, actions }: Record<Feed, Clien
       </div>
       {!creators.length ? (
         <div className="border-t">
-          <Empty icon={feed === "rising" ? TrendingUp : Search} title={feed === "rising" ? "No rising creators yet" : "No new creators this week"}
+          <Empty icon={Search} title="No new creators this week"
             action={<Button asChild variant="outline"><Link href="/app/discover">Find creators</Link></Button>}>
-            {feed === "rising" ? "Growth appears here once we have enough follower history." : "Browse the full database by category, city or budget."}
+            Browse the full database by category, city or budget.
           </Empty>
         </div>
       ) : (
         <table className={styles.creators}>
-          <caption className="sr-only">{feed === "rising" ? "Rising creators with 30-day follower growth" : "Creators added in the past seven days"}</caption>
+          <caption className="sr-only">Creators added in the past seven days</caption>
           <thead>
             <tr>
               <th scope="col">Creator</th>
               {header("followers")}
               {header("avgReelViews")}
               {showTrends && <th scope="col" className={styles.trend}>Recent views</th>}
-              {header(comparison)}
+              {header("engagementRate")}
               {header("ratePerReel")}
               <th scope="col"><span className="sr-only">Contact and shortlist</span></th>
             </tr>
           </thead>
-          <tbody key={`${feed}-${current}`} className="divide-y">
+          <tbody key={current} className="divide-y">
             {rows.map(creator => (
-              <CreatorRow key={creator.id} creator={creator} comparison={comparison} showTrends={showTrends} actions={actions} />
+              <CreatorRow key={creator.id} creator={creator} showTrends={showTrends} actions={actions} />
             ))}
           </tbody>
         </table>
@@ -150,20 +123,18 @@ export function DashboardCreators({ fresh, rising, actions }: Record<Feed, Clien
   );
 }
 
-function CreatorRow({ creator: c, comparison, showTrends, actions }: {
+function CreatorRow({ creator: c, showTrends, actions }: {
   creator: ClientCreator;
-  comparison: "engagementRate" | "followerGrowth30d";
   showTrends: boolean;
   actions: Actions;
 }) {
   const still = useStill();
-  const growth = c.followerGrowth30d;
   const saved = actions.lists.some(list => list.creatorIds.includes(c.id));
   return (
     <motion.tr layout={still ? false : "position"} transition={{ duration: .4, ease }} data-testid="creator-row">
       <th scope="row">
         <button className="focus-ring group flex w-full min-w-0 items-center gap-3 rounded-lg text-left" onClick={() => actions.openProfile(c.id)}>
-          <Avatar name={c.name} src={c.avatar} className="size-11 text-sm" />
+          <Avatar name={c.name} src={c.avatar} className="size-12 text-sm" />
           <span className="min-w-0">
             <span className="block truncate font-medium group-hover:text-primary group-hover:underline">{c.name}</span>
             <span className="block truncate text-small font-normal text-muted-foreground">{[c.category, c.city].filter(Boolean).join(", ")}</span>
@@ -173,9 +144,7 @@ function CreatorRow({ creator: c, comparison, showTrends, actions }: {
       <td data-label={dashboardMetrics.followers} title={full(c.followers)}>{num(c.followers)}</td>
       <td data-label={dashboardMetrics.avgReelViews}>{num(c.avgReelViews)}</td>
       {showTrends && <td className={styles.trend}><ViewTrend views={c.recentPosts.slice(-7).map(post => post.views)} /></td>}
-      <td data-label={dashboardMetrics[comparison]}>
-        {comparison === "followerGrowth30d" ? <span className={cn(growth !== null && growth > 0 && "text-success")}>{growth !== null && growth > 0 && "+"}{pct(growth)}</span> : pct(c.engagementRate)}
-      </td>
+      <td data-label={dashboardMetrics.engagementRate}>{pct(c.engagementRate)}</td>
       <td className={styles.rate}>
         {c.unlocked && c.ratePerReel != null && c.ratePerReel > 0 ? (
           <>
@@ -201,5 +170,32 @@ function CreatorRow({ creator: c, comparison, showTrends, actions }: {
         </div>
       </td>
     </motion.tr>
+  );
+}
+
+/** The creators growing fastest, by their pictures. */
+export function RisingCreators({ creators, open }: { creators: ClientCreator[]; open: (id: string) => void }) {
+  if (!creators.length) return null;
+  return (
+    <section aria-labelledby="rising" className="min-w-0">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="rising" className="display text-[19px]">Rising creators</h2>
+        <Link href="/app/discover?q=rising" className="focus-ring touch-target inline-flex items-center rounded text-small font-medium text-primary underline-offset-4 hover:underline">See all rising</Link>
+      </div>
+      <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+        {creators.map(c => (
+          <li key={c.id} className="w-36 shrink-0 snap-start sm:w-auto sm:min-w-0">
+            <button type="button" onClick={() => open(c.id)} className="focus-ring group block w-full rounded-xl text-left">
+              <span className="relative block aspect-square overflow-hidden rounded-xl">
+                <Avatar name={c.name} src={c.avatar} sizes="(min-width: 640px) 220px, 144px" className="size-full rounded-none text-4xl transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+                {c.followerGrowth30d !== null && c.followerGrowth30d > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-marigold px-2.5 py-1 text-small font-medium text-deep">+{pct(c.followerGrowth30d)}<span className="sr-only"> followers in 30 days</span></span>}
+              </span>
+              <span className="mt-2.5 block truncate font-medium group-hover:text-primary">{c.name}</span>
+              <span className="block truncate text-small text-body">{num(c.followers)} followers</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

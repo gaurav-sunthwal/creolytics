@@ -8,7 +8,7 @@ their YouTube channel or both are theirs, and get listed in Discover. Brands pos
 1. The creator continues with Instagram, or signs up with an email address or Google.
 2. They prove the account is theirs. Either the platform says so (Instagram Login, or Google sign-in for YouTube), or they put a short code
    in their Instagram bio or YouTube channel description and we read it.
-3. We check the same rules analysts work under: a Business or Creator account, 10,000 followers (Admin → Settings) and a post in the last 30 days.
+3. We check the same rules analysts work under: a Business or Creator account and a post in the last 30 days. There is no follower minimum unless an admin sets one in Settings.
 4. They check their name, category and city, add a work email and confirm consent. Prices and the media kit are optional.
 5. They are live in Discover straight away. Only an account that looks like a brand waits for an admin.
 6. They get offers from brands, and see open campaigns that fit them and can apply.

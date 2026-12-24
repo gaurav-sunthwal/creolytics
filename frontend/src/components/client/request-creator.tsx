@@ -12,7 +12,7 @@ type State = { state: "none" | "requested" } | { state: "listed"; creatorId: str
 
 /** Asks our team to add the person being looked up, or opens them if they are already in Discover. */
 export function RequestCreator({ platform, handle }: { platform: Platform; handle: string }) {
-  const can = platform !== "x"; // Discover has no X creators.
+  const can = platform === "instagram" || platform === "youtube"; // The only sites Discover has creators from.
   const { data } = useQuery({ queryKey: ["creator-request", platform, handle], queryFn: () => api<State>(`/creator-requests/${platform}/${encodeURIComponent(handle)}`), enabled: can });
   const ask = useAction(() => api<State>("/creator-requests", { method: "POST", json: { platform, handle } }), (r) => (r.state === "listed" ? `@${handle} is already in Discover` : { title: "Request sent", description: "We'll tell you when they're in Discover. Asking is free; unlocking their contact costs 1 credit." }));
   if (!can) return <Button asChild><Link href="/app/discover">Find creators with prices</Link></Button>;

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 async function Report({ params }: Props) {
   const found = await read(params);
   if (!found) notFound();
-  return <ProfileLookup {...found} base="/profile" />;
+  return <ProfileLookup {...found} base="/profile/" />;
 }
 
 export default function Page({ params }: Props) {

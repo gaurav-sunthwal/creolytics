@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Building2, MailCheck, Store } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
 import { PasswordInput } from "@/components/password-input";
@@ -13,10 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { appRole, roles } from "@/config/site";
 import { useAction } from "@/hooks/use-action";
+import type { Me } from "@/lib/api";
 import { mobile } from "@/lib/mobile";
 import { firebaseAuthService } from "@/lib/services/public";
 
-const textLink = "focus-ring rounded font-medium text-primary underline-offset-4 hover:underline";
+export const textLink = "focus-ring rounded font-medium text-primary underline-offset-4 hover:underline";
+const column = "w-full max-w-[440px] animate-page-in";
 const email = z.email("Enter a valid email address.");
 
 const Or = () => <div className="my-5 flex items-center gap-4 text-small text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or continue with email</div>;
@@ -32,75 +34,43 @@ const GoogleMark = () => (
 );
 
 /** Where to go after signing in: the portal page that sent the person here, else `fallback`. Only /app/ paths, so the link can't send anyone off-site. */
-const after = (fallback: string) => {
+export const after = (fallback: string) => {
   const next = new URLSearchParams(location.search).get("next");
   return next?.startsWith("/app/") ? next : fallback;
 };
 
+/** Sign up to log in and back, keeping ?next= so a payment that sent them here isn't lost. */
+function SwitchLink({ to, children }: { to: string; children: React.ReactNode }) {
+  const router = useRouter();
+  return <Link href={to} className={textLink} onClick={(e) => { if (location.search && !e.metaKey && !e.ctrlKey) { e.preventDefault(); router.push(to + location.search); } }}>{children}</Link>;
+}
+
+/** Opens the portal, or the set-up steps for someone who hasn't finished them. */
+function useEnter() {
+  const router = useRouter();
+  return (me: Me) => router.push(me.client?.needsSetup ? `/onboarding${location.search}` : after(roles[appRole].path));
+}
+
 /** Signs in or signs up: Google accounts don't need to know which. */
-function useGoogle() {
-  const router = useRouter();
-  const [newCompany, setNewCompany] = useState(false);
+function GoogleButton({ disabled, onBusy }: { disabled: boolean; onBusy: (busy: boolean) => void }) {
+  const enter = useEnter();
   const { run, busy } = useAction(firebaseAuthService.google);
-  const start = () => run([], (r) => (r.newCompany ? setNewCompany(true) : router.push(after(roles[appRole].path))));
-  return { newCompany, busy, button: (disabled: boolean) => <Button type="button" variant="outline" className="mt-7 w-full" loading={busy} disabled={disabled} onClick={start}><GoogleMark /> Continue with Google</Button> };
-}
-
-const companyFields = { type: z.enum(["Brand", "Agency"]), company: z.string().trim().min(2, "Enter your company name."), phone: mobile };
-
-function CompanyType({ field, compact = false }: { field: UseFormRegisterReturn; compact?: boolean }) {
-  return (
-    <fieldset className={compact ? "flex min-w-0 items-center gap-4" : undefined}>
-      <legend className={compact ? "sr-only" : "mb-1.5 text-sm font-medium"}>I work at</legend>
-      {compact && <span aria-hidden className="text-sm font-medium max-sm:hidden">I work at</span>}
-      <div className="grid flex-1 grid-cols-2 gap-3">
-        {([["Brand", "A brand", Store], ["Agency", "An agency", Building2]] as const).map(([value, label, Icon]) => (
-          <label key={value} className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-medium transition-colors hover:border-border-strong has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/40"><input type="radio" value={value} className="sr-only" {...field} /><Icon className="size-5 text-primary" strokeWidth={1.75} /> {label}</label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-const PhoneField = ({ field, error, compact = false }: { field: UseFormRegisterReturn; error?: string; compact?: boolean }) => (
-  <Field id="phone" label="Mobile number" className={compact ? "max-sm:col-span-full" : undefined} hint={compact ? undefined : "Shown faintly over your contact lists, so shared screenshots can be traced."} error={error}>
-    <Input id="phone" type="tel" placeholder="10-digit mobile number" autoComplete="tel" aria-describedby={compact ? "phone-note" : undefined} aria-invalid={!!error} {...field} />
-  </Field>
-);
-
-/** After a first Google sign-in: the things Google can't tell us. */
-function CompanyStep() {
-  const router = useRouter();
-  const save = useAction(firebaseAuthService.setCompany);
-  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object(companyFields)), defaultValues: { type: "Brand" as const, company: "", phone: "" } });
-  return (
-    <>
-      <h1 className="text-[32px] leading-tight">Where do you work?</h1>
-      <p className="mt-2 text-body">Your account is ready. Creators see this name when you send them an offer.</p>
-      <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => save.run([v], () => router.push(after("/app"))))}>
-        <CompanyType field={register("type")} />
-        <Field id="company" label="Company name" error={errors.company?.message}><Input id="company" autoFocus autoComplete="organization" aria-invalid={!!errors.company} {...register("company")} /></Field>
-        <PhoneField field={register("phone")} error={errors.phone?.message} />
-        <Button type="submit" className="w-full" loading={save.busy}>Continue</Button>
-      </form>
-    </>
-  );
+  const start = () => { onBusy(true); run([], enter, () => onBusy(false)); };
+  return <Button type="button" variant="outline" className="mt-7 w-full" loading={busy} disabled={disabled} onClick={start}><GoogleMark /> Continue with Google</Button>;
 }
 
 export function LoginForm() {
-  const router = useRouter();
-  const open = () => router.push(after(roles[appRole].path));
-  const google = useGoogle();
+  const enter = useEnter();
+  const [google, setGoogle] = useState(false);
   const withEmail = useAction(firebaseAuthService.email);
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object({ email, password: z.string().min(1, "Enter your password.") })), defaultValues: { email: "", password: "" } });
-  if (google.newCompany) return <CompanyStep />;
   return (
-    <>
-      <h1>Welcome <em>back</em></h1>
-      <p className="mt-2.5 text-body">Log in to manage your shortlists and campaigns.</p>
-      {google.button(withEmail.busy)}
+    <div className={column}>
+      <h1>Welcome back</h1>
+      <p className="mt-2 text-body">Log in to manage your shortlists and campaigns.</p>
+      <GoogleButton disabled={withEmail.busy} onBusy={setGoogle} />
       <Or />
-      <form noValidate className="space-y-4" onSubmit={handleSubmit((v) => withEmail.run([v.email, v.password], open))}>
+      <form noValidate className="space-y-4.5" onSubmit={handleSubmit((v) => withEmail.run([v.email, v.password], enter))}>
         <Field id="email" label="Email address" error={errors.email?.message}>
           <Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
         </Field>
@@ -110,58 +80,48 @@ export function LoginForm() {
           </Field>
           <Link href="/forgot-password" className={`${textLink} absolute top-0 right-0 text-sm`}>Forgot password?</Link>
         </div>
-        <Button type="submit" className="mt-1 w-full text-base" loading={withEmail.busy} disabled={google.busy}>
-          Log in {!withEmail.busy && <ArrowRight className="transition-transform group-hover/button:translate-x-1" />}
-        </Button>
+        <Button type="submit" className="mt-3 w-full" loading={withEmail.busy} disabled={google}>Log in</Button>
       </form>
-      <p className="mt-6 text-center text-sm text-body max-[360px]:text-[13px]">New to Creolytics? <Link href="/signup" className={textLink}>Sign up free</Link></p>
-    </>
+      <p className="mt-6 text-sm text-body">New to Creolytics? <SwitchLink to="/signup">Sign up free</SwitchLink></p>
+    </div>
   );
 }
 
-const signupSchema = z.object({
-  ...companyFields, name: z.string().trim().min(2, "Enter your name."), email,
-  password: z.string().min(8, "Use at least 8 characters."),
-});
+export const PhoneField = ({ field, error }: { field: UseFormRegisterReturn; error?: string }) => (
+  <Field id="phone" label="Phone number" error={error}>
+    <Input id="phone" type="tel" placeholder="10-digit mobile number" autoComplete="tel" aria-invalid={!!error} {...field} />
+  </Field>
+);
 
+const signupSchema = z.object({ name: z.string().trim().min(2, "Enter your name.").max(200, "Keep it shorter."), phone: mobile, email, password: z.string().min(8, "Use at least 8 characters.") });
+
+/** The first page of signing up. The second asks for their role, the same for Google and email. */
 export function SignupForm() {
-  const router = useRouter();
-  const google = useGoogle();
-  const signUp = useAction(
-    async (v: z.infer<typeof signupSchema>) => void (await firebaseAuthService.signUp(v)),
-    (_, v) => ({ title: `Welcome, ${v.name}`, description: `We sent a link to ${v.email} to confirm your email.` }),
-  );
-  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(signupSchema), defaultValues: { type: "Brand" as const, company: "", phone: "", name: "", email: "", password: "" } });
-  if (google.newCompany) return <CompanyStep />;
+  const enter = useEnter();
+  const [google, setGoogle] = useState(false);
+  const signUp = useAction(firebaseAuthService.signUp, (_, v) => ({ title: "Account created", description: `We sent a link to ${v.email} to confirm your email.` }));
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(signupSchema), defaultValues: { name: "", phone: "", email: "", password: "" } });
   return (
-    <div data-signup="">
-      <h1>Create your <em>free account</em></h1>
-      {google.button(signUp.busy)}
+    <div className="w-full max-w-[560px] animate-page-in">
+      <h1>Create your free account</h1>
+      <p className="mt-2 text-body">Find creators who fit your city and your budget.</p>
+      <GoogleButton disabled={signUp.busy} onBusy={setGoogle} />
       <Or />
-      <form noValidate onSubmit={handleSubmit((v) => signUp.run([v], () => router.push(after("/app"))))}>
-        <CompanyType compact field={register("type")} />
-        <div className="grid grid-cols-2 gap-x-4 max-[360px]:grid-cols-1">
-          <Field id="name" label="Your name" error={errors.name?.message}>
-            <Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
-          </Field>
-          <Field id="company" label="Company name" error={errors.company?.message}>
-            <Input id="company" autoComplete="organization" aria-invalid={!!errors.company} {...register("company")} />
-          </Field>
-          <Field id="email" label="Work email" className="max-sm:col-span-full" error={errors.email?.message}>
-            <Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
-          </Field>
-          <PhoneField compact field={register("phone")} error={errors.phone?.message} />
-          <Field id="password" className="col-span-full" label="Password" error={errors.password?.message}>
-            <PasswordInput id="password" placeholder="At least 8 characters" autoComplete="new-password" aria-invalid={!!errors.password} {...register("password")} />
-          </Field>
-        </div>
-        <p id="phone-note" className="text-small text-body">Your mobile number appears on contact lists to help trace shared screenshots.</p>
-        <Button type="submit" className="w-full" loading={signUp.busy} disabled={google.busy}>
-          Create account {!signUp.busy && <ArrowRight className="transition-transform group-hover/button:translate-x-1" />}
-        </Button>
+      <form noValidate className="grid items-start gap-x-4 gap-y-4.5 sm:grid-cols-2" onSubmit={handleSubmit((v) => signUp.run([v], enter))}>
+        <Field id="name" label="Full name" error={errors.name?.message}>
+          <Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
+        </Field>
+        <PhoneField field={register("phone")} error={errors.phone?.message} />
+        <Field id="email" label="Work email" error={errors.email?.message}>
+          <Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
+        </Field>
+        <Field id="password" label="Password" error={errors.password?.message}>
+          <PasswordInput id="password" placeholder="At least 8 characters" autoComplete="new-password" aria-invalid={!!errors.password} {...register("password")} />
+        </Field>
+        <Button type="submit" className="mt-3 w-full sm:col-span-2" loading={signUp.busy} disabled={google}>Create account</Button>
       </form>
-      <p className="text-center text-small text-muted-foreground">By creating an account, also with Google, you agree to our <Link href="/terms" className={textLink}>Terms</Link> and <Link href="/privacy" className={textLink}>Privacy policy</Link>.</p>
-      <p className="text-center text-sm text-body">Already have an account? <Link href="/login" className={textLink}>Log in</Link></p>
+      <p className="mt-5 text-small text-muted-foreground">By creating an account, also with Google, you agree to our <Link href="/terms" className={textLink}>Terms</Link> and <Link href="/privacy" className={textLink}>Privacy policy</Link>.</p>
+      <p className="mt-5 text-sm text-body">Already have an account? <SwitchLink to="/login">Log in</SwitchLink></p>
     </div>
   );
 }
@@ -172,21 +132,21 @@ export function ForgotForm() {
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(z.object({ email })), defaultValues: { email: "" } });
   if (sentTo)
     return (
-      <div role="status" className="text-center">
-        <MailCheck className="mx-auto size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5 text-[32px] leading-tight">Check your inbox</h1>
+      <div role="status" className={column}>
+        <MailCheck className="size-8 text-primary" strokeWidth={1.5} /><h1 className="mt-5">Check your inbox</h1>
         <p className="mt-2 text-body">If {sentTo} has an account, a reset link is on its way.</p>
         <Button asChild variant="outline" className="mt-6"><Link href="/login">Back to log in</Link></Button>
       </div>
     );
   return (
-    <>
-      <h1 className="text-[32px] leading-tight">Reset your password</h1>
+    <div className={column}>
+      <h1>Reset your password</h1>
       <p className="mt-2 text-body">Enter your email and we&apos;ll send you a link.</p>
       <form noValidate className="mt-7 space-y-5" onSubmit={handleSubmit((v) => send.run([v.email], () => setSentTo(v.email)))}>
         <Field id="email" label="Email" error={errors.email?.message}><Input id="email" type="email" placeholder="you@company.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} /></Field>
         <Button type="submit" className="w-full" loading={send.busy}>Send reset link</Button>
       </form>
-      <p className="mt-6 text-center text-sm"><Link href="/login" className={textLink}>Back to log in</Link></p>
-    </>
+      <p className="mt-6 text-sm"><Link href="/login" className={textLink}>Back to log in</Link></p>
+    </div>
   );
 }

@@ -32,13 +32,13 @@ export function AnalystDashboard() {
             <div className="grid gap-5 *:min-w-0 xl:grid-cols-[1fr_1.6fr]">
               <Panel title="Today">
                 <div className="px-5 pb-5">
-                  <p className="display text-5xl leading-none tabular-nums">{full(d.today.added)} <span className="text-lg tracking-normal text-body">of {full(d.target.daily)} added</span></p>
+                  <p className="display text-5xl leading-none">{full(d.today.added)} <span className="text-lg tracking-normal text-body">of {full(d.target.daily)} added</span></p>
                   <div className="mt-4"><Meter label="Daily target" value={d.today.added} max={Math.max(d.target.daily, 1)} /></div>
                   <p className="mt-3 text-sm text-body">{d.today.added >= d.target.daily ? "You reached today’s target." : `${full(d.target.daily - d.today.added)} more to reach today’s target.`}</p>
                 </div>
                 <dl className="mx-5 divide-y border-t pb-2">
                   {([["Awaiting review", d.today.needsCheck], ["Already in database", d.today.duplicates], ["Refused", d.today.refused]] as const).map(([k, v]) => (
-                    <div key={k} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-sm text-body">{k}</dt><dd className="font-mono tabular-nums">{full(v)}</dd></div>
+                    <div key={k} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-sm text-body">{k}</dt><dd className="font-mono">{full(v)}</dd></div>
                   ))}
                 </dl>
               </Panel>

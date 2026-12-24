@@ -11,7 +11,7 @@ const link = "focus-ring rounded underline underline-offset-4 hover:text-primary
 
 export default function Page() {
   return (
-    <div className="wrap pt-16 pb-16 lg:pt-20 lg:pb-24">
+    <div className="wrap pt-10 pb-14 lg:pt-12 lg:pb-20">
       <PageHero title="Credits">We cropped and resized photographs from Wikimedia Commons and Unsplash. Portraits illustrate fictional profiles. Names, rates and activity in the examples do not describe the people pictured or imply endorsement.</PageHero>
       <ul className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
         {(Object.keys(photos) as PhotoName[]).map((name) => {

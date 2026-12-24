@@ -26,7 +26,7 @@ DEFAULTS = {
     ],
     "defaultQuota": 100,
     "quotas": {},  # {platform: {category: limit}}, only where it differs from defaultQuota.
-    "minFollowers": {"instagram": 10_000, "youtube": 10_000},
+    "minFollowers": {"instagram": 0, "youtube": 0},  # 0 is off.
     "maxIdleDays": 30,
     "linksPerDay": 500,
     # Prices are our own estimate for the budget, set on the high side. Check them against the provider's price list.
@@ -84,10 +84,11 @@ def record(db: Session, service: str, *, units: int = 1, error: bool = False, to
     db.commit()
 
 
-def fetch(db: Session, platform: str, handle: str, *, bio_only: bool = False) -> PublicProfile:
+def fetch(db: Session, platform: str, handle: str, *, bio_only: bool = False, newest_only: bool = False) -> PublicProfile:
     db.commit()  # Gives the database connection back while we wait for the platform.
     try:
-        p = ADAPTERS[platform].fetch_bio(handle) if bio_only else ADAPTERS[platform].fetch(handle)
+        adapter = ADAPTERS[platform]
+        p = (adapter.fetch_bio if bio_only else adapter.fetch_newest if newest_only else adapter.fetch)(handle)
     except Unavailable as e:
         record(db, platform, error=e.kind != "not_found")
         raise
@@ -125,9 +126,8 @@ def charge_llm(db: Session, cfg: dict, before: float, tokens: tuple[int, int], e
 # Saving ----------------------------------------------------------------------------------------------------------------
 
 
-def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
-    """Writes the public numbers and today's snapshot. Needs the creator to be in the database already."""
-    now = datetime.now(timezone.utc)
+def read_stats(c: Creator, p: PublicProfile, cfg: dict, now: datetime) -> dict:
+    """Puts the public numbers on the creator and returns the metrics. Works for someone who isn't in the database too."""
     m = metrics.compute(p.posts, p.followers, complete=p.posts_complete, now=now)
     m |= metrics.ads_against_rest(p.posts, estimate.is_ad, now)
     m["basis"]["source"] = f"{c.platform} API"
@@ -139,6 +139,13 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
     used = [x for x in metrics.window(p.posts, now) if None not in (x.views, x.likes, x.comments)]
     c.recent_posts = [{"label": f"{x.at.day} {x.at:%b}", "views": x.views, "likes": x.likes, "comments": x.comments, "url": x.url} for x in reversed(used)]
     c.page = public_page(p)
+    return m | {"facts": {**p.facts, "follows": p.follows}}
+
+
+def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
+    """Writes the public numbers and today's snapshot. Needs the creator to be in the database already."""
+    now = datetime.now(timezone.utc)
+    m = read_stats(c, p, cfg, now)
     estimate.fill_rates(c)
     today = datetime.now(IST).date()
     snap = db.get(CreatorSnapshot, (c.id, today)) or CreatorSnapshot(creator_id=c.id, day=today)
@@ -148,7 +155,6 @@ def apply_stats(db: Session, c: Creator, p: PublicProfile, cfg: dict) -> None:
     snap.posts = [{"at": x.at.isoformat(), "views": x.views, "likes": x.likes, "comments": x.comments, "url": x.url, "video": x.is_video, "kind": x.kind, "ad": estimate.is_ad(x.caption), "paid": estimate.paid_confidence(x.caption)} for x in newest]
     db.add(snap)
     db.flush()  # The history below includes today.
-    m["facts"] = {**p.facts, "follows": p.follows}
     rate_creator(db, c, p.posts, m, cfg, lambda x: estimate.is_ad(x.caption), now)
 
 

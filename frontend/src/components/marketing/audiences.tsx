@@ -11,14 +11,14 @@ const [isha, jai, nitara] = ["isha", "jai", "nitara"].map((id) => tableSamples.f
 
 const Title = ({ children, note }: { children: React.ReactNode; note: string }) => <p className="flex items-baseline justify-between gap-3 pb-3 font-medium">{children}<span className="text-small font-normal text-muted-foreground">{note}</span></p>;
 const Row = ({ c }: { c: typeof isha }) => (
-  <p className="flex items-center gap-3 border-t py-2.5"><Avatar name={c.name} src={`/portraits/${c.id}.webp`} /><span className="min-w-0 flex-1 text-sm font-medium">{maskName(c.name)}<span className="block text-xs font-normal text-muted-foreground">{c.category}, {c.city}</span></span><span className="figures text-small">{inr(c.price)}</span></p>
+  <p className="flex items-center gap-3 border-t py-2.5"><Avatar name={c.name} src={`/portraits/${c.id}.webp`} /><span className="min-w-0 flex-1 text-sm font-medium">{maskName(c.name)}<span className="block text-xs font-normal text-muted-foreground">{c.category}, {c.city}</span></span><span className="text-small">{inr(c.price)}</span></p>
 );
 
 // What each kind of client has on screen, drawn with the example creators.
 const audiences: { photo: PhotoName; title: string; text: string; link: [string, string]; screen: React.ReactNode }[] = [
   {
     photo: "palette", title: "D2C and online brands", text: "Find creators who sell in your category and city, and know the cost of a campaign before you start it.", link: ["Start free", "/signup"],
-    screen: <><Title note="2 creators">Lipstick launch</Title><Row c={nitara} /><Row c={isha} /><p className="flex justify-between border-t pt-3 text-sm font-medium">One reel each<span className="figures">{inr(nitara.price + isha.price)}</span></p></>,
+    screen: <><Title note="2 creators">Lipstick launch</Title><Row c={nitara} /><Row c={isha} /><p className="flex justify-between border-t pt-3 text-sm font-medium">One reel each<span>{inr(nitara.price + isha.price)}</span></p></>,
   },
   {
     photo: "chai", title: "Agencies", text: "Keep every client's lists apart, share them with your team, and show brands numbers they can check.", link: ["See agency features", "/agencies"],

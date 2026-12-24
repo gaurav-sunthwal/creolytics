@@ -57,7 +57,7 @@ CREATOR_JOIN = "/creator/join"  # The creator portal calls this first, so a new 
 
 
 def _first_sign_in(db: Session, claims: dict, creator: bool) -> Profile:
-    """A creator if they came through the creator portal. Otherwise joins an analyst invite or a brand invite, or opens a new brand account with the Free plan's credits."""
+    """A creator if they came through the creator portal. Otherwise joins an analyst invite or a brand invite, or opens a new brand account with the Basic plan's credits."""
     uid, name = claims["uid"], claims.get("name")
     if creator:
         return Profile(uid=uid, email=(claims.get("email") or "").lower() or None, name=name, role="creator")
@@ -70,8 +70,8 @@ def _first_sign_in(db: Session, claims: dict, creator: bool) -> Profile:
     if email and (member := db.scalar(select(Member).where(Member.email == email, Member.status == "invited"))):
         member.status = "active"
         return Profile(uid=uid, email=email, name=name or member.name, role="client", client_id=member.client_id)
-    free = next((p["credits"] for p in load_settings(db)["plans"] if p["name"] == "Free"), 0)  # The pricing page promises these.
-    client = Client(id=f"CL-{uuid.uuid4().hex[:10]}", company=name or email or "New brand", credits=free)
+    free = next((p["credits"] for p in load_settings(db)["plans"] if p["name"] == "Basic"), 0)  # The pricing page promises these.
+    client = Client(id=f"CL-{uuid.uuid4().hex[:10]}", company=name or email or "New brand", credits=free, needs_setup=True)
     db.add(client)
     db.flush()
     if email:
