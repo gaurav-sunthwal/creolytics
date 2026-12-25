@@ -12,6 +12,8 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.creolytics.in",
   /** The creators' portal. */
   creatorsUrl: process.env.NEXT_PUBLIC_CREATORS_URL ?? "https://creators.creolytics.in",
+  /** The analysts' portal. It sends signed-out visitors to its login page. */
+  analystUrl: "https://employee.creolytics.in",
 };
 
 export const roles: Record<Role, { title: string; path: string }> = {
