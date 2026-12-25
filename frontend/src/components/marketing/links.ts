@@ -42,6 +42,6 @@ export const plainLinks: [string, string][] = [["Pricing", "/pricing"], creators
 export const footerLinks = [
   ["Features", [...features.flatMap(([, items]) => items).filter((f) => !f.soon).map((f) => [f.title, f.href]), ["Pricing", "/pricing"]]],
   ["Free tools", [["All tools", "/free-tools"], ...toolLinks.map((t) => [t.title, t.href])]],
-  ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], creators]],
+  ["Company", [["About", "/about"], ["Contact", "/contact"], ["Book a demo", "/book-demo"], creators, ["Analyst portal", site.analystUrl]]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Credits", "/photo-credits"]]],
 ] as [string, [string, string][]][];
